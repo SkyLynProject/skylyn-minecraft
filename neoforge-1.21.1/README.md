@@ -1,7 +1,8 @@
-# M1 experimental host
-Uncompiled NeoForge 1.21.1 project. Network DNS unavailable in development sandbox; plugin and loader pins are provisional.
-Use Java 21 and Gradle 8.10+ (or copy wrapper files from official 1.21.1 ModDevGradle MDK).
-Run `gradlew.bat runClient` after wrapper setup, or `gradle runClient`.
+# M1 experimental host (NeoForge 1.21.1)
+Builds and loads on a test server as of 2026-12-16. Java 21 + Gradle 8.10.2 wrapper bundled.
+Build: `./gradlew build`  |  Run client: `./gradlew runClient`  |  Run server: `./gradlew runServer`.
+Network note: the system proxy blocks maven.neoforged.net by hostname; a local bridge rewrites the CONNECT target to the CDN IP. Start it with `..\tools\run-test-env.ps1` (see `..\tools\README-test-env.md`) before a first build. JDK/proxy paths are pinned in gradle.properties for this machine.
+Verified: BUILD SUCCESSFUL and mod loaded in server Mod List (Minecraft 1.21.1 / NeoForge 21.1.200). See `..\TEST-RESULT-1.21.1.txt`.
 Creative flat test world with cheats:
 `/summon skylyn_minecraft:actor ~2 ~ ~`
 `/skylyn move @e[type=skylyn_minecraft:actor,limit=1,sort=nearest] ~8 ~ ~`

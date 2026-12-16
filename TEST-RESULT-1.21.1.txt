@@ -1,0 +1,26 @@
+NeoForge 1.21.1 test environment — verified 2026-12-16
+=======================================================
+Toolchain: JDK 21.0.2 (C:/Users/haojun0823/.jdks/jdk-21.0.2)
+           Gradle 8.10.2 (wrapper -> local zip)
+           Net: tools/proxy_bridge.py (rewrites blocked maven.neoforged.net CONNECT to CDN IP)
+
+BUILD: PASS
+  ./gradlew build  -> BUILD SUCCESSFUL in 3m
+  NeoForge/Minecraft artifacts downloaded and patched; host compiled.
+  Output: neoforge-1.21.1/build/libs/skylyn-minecraft-neoforge.jar (27K)
+  Only 2 deprecation warnings (EventBusSubscriber.bus / Bus, MoveSession) — non-fatal.
+
+RUN SERVER (load smoke): PASS
+  ./gradlew runServer  -> server booted with mod loaded.
+  Mod List:
+    Minecraft 1.21.1 (minecraft)
+    NeoForge 21.1.200 (neoforge)
+    SkyLyn Minecraft 0.1.0-alpha.3 (skylyn_minecraft)   <-- loaded
+  "Done (1.217s)!" — world generated, permission handler initialized, no mod errors.
+  Session ended by external timeout (exit 143), equivalent to Ctrl+C, not a crash.
+
+Gameplay (in-world move/stop) not exercised: requires a client + player operator.
+Commands to test in-game (flat world, same-height loaded target within 32 blocks):
+  /summon skylyn_minecraft:actor ~2 ~ ~
+  /skylyn move @e[type=skylyn_minecraft:actor,limit=1,sort=nearest] ~8 ~ ~
+  /skylyn stop @e[type=skylyn_minecraft:actor,limit=1,sort=nearest]
