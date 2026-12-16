@@ -1,0 +1,20 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+[[mods]]
+modId="skylyn_minecraft"
+version="0.1.0-alpha.3"
+displayName="SkyLyn Minecraft"
+description="Experimental independent actor runtime"
+[[dependencies.skylyn_minecraft]]
+modId="neoforge"
+type="required"
+versionRange="[21.1,21.2)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.skylyn_minecraft]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.21.2)"
+ordering="NONE"
+side="BOTH"

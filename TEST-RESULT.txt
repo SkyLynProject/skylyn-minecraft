@@ -1,0 +1,10 @@
+Smoke: exit 0
+PASS: pending planner, no reentry, revoked result excluded, 100 actors submitted
+
+LifecycleSmoke: exit 0
+PASS: cross-epoch exclusion, expiry, single task, partial progress retained
+
+MoveSmoke: exit 0
+PASS: immutable target, directional proposal, arrival produces no proposal
+
+NeoForge: NOT COMPILED (DNS unavailable)
