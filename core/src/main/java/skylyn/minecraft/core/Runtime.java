@@ -7,10 +7,13 @@ import java.util.function.*;
 /** Host-thread owned registry; workers only receive immutable values. */
 public final class Runtime implements AutoCloseable {
  public record Lease(UUID actor,long epoch,long revision,UUID task) {}
- public record Observation(Lease lease,long tick,int x,int y,int z,boolean grounded,int targetX,int targetY,int targetZ) {
+ public record Observation(Lease lease,long tick,int x,int y,int z,boolean grounded,int targetX,int targetY,int targetZ,Terrain terrain) {
+ public Observation(Lease l,long t,int x,int y,int z,boolean g,int tx,int ty,int tz){this(l,t,x,y,z,g,tx,ty,tz,null);}
  public Observation(Lease l,long t,int x,int y,int z,boolean g){this(l,t,x,y,z,g,x,y,z);}
  }
- public record Intent(Lease lease,long observedTick,long expiresTick,int dx,int dz) {}
+ public record Intent(Lease lease,long observedTick,long expiresTick,int dx,int dz,Integer originX,Integer originZ) {
+ public Intent(Lease l,long o,long e,int dx,int dz){this(l,o,e,dx,dz,null,null);}
+ }
  public enum Result { SUBMITTED, REJECTED, STALE, FAILED }
  public interface Host {
    boolean valid(Intent intent);
@@ -26,17 +29,19 @@ public final class Runtime implements AutoCloseable {
  private final Map<UUID,Slot> slots=new LinkedHashMap<>();
  private final ConcurrentHashMap<UUID,Slot> inFlight=new ConcurrentHashMap<>();
  private final ThreadPoolExecutor pool;
+ private final boolean ownsPool;
  private final Function<Observation,Intent> planner;
  private long epoch;
  private boolean closed;
  private int cursor;
  public final LongAdder rejected=new LongAdder(), failures=new LongAdder();
  public Runtime(int workers,int capacity,Function<Observation,Intent> planner){
-   this.planner=Objects.requireNonNull(planner);
-   pool=new ThreadPoolExecutor(workers,workers,0,TimeUnit.MILLISECONDS,
+   this(new ThreadPoolExecutor(workers,workers,0,TimeUnit.MILLISECONDS,
       new ArrayBlockingQueue<>(capacity),r->{Thread t=new Thread(r,"skylyn-cognition");t.setDaemon(true);return t;},
-      new ThreadPoolExecutor.AbortPolicy());
+      new ThreadPoolExecutor.AbortPolicy()),planner,true);
  }
+ public Runtime(ThreadPoolExecutor pool,Function<Observation,Intent> planner){this(pool,planner,false);}
+ private Runtime(ThreadPoolExecutor pool,Function<Observation,Intent> planner,boolean ownsPool){this.pool=Objects.requireNonNull(pool);this.planner=Objects.requireNonNull(planner);this.ownsPool=ownsPool;}
  private void check(){if(Thread.currentThread()!=owner)throw new IllegalStateException("host thread only");}
  public Lease authorize(UUID actor,UUID task,long revision){
    check();if(closed)throw new IllegalStateException("closed");
@@ -72,5 +77,5 @@ public final class Runtime implements AutoCloseable {
    return done;
  }
  public int queued(){return pool.getQueue().size();}
- @Override public void close(){check();closed=true;slots.clear();pool.shutdownNow();}
+ @Override public void close(){check();closed=true;slots.clear();if(ownsPool)pool.shutdownNow();}
 }

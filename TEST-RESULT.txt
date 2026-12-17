@@ -1,10 +1,32 @@
-Smoke: exit 0
-PASS: pending planner, no reentry, revoked result excluded, 100 actors submitted
+alpha.50 Core: javac --release 17 PASS
+Smoke: exit=0 PASS: pending planner, no reentry, revoked result excluded, 100 actors submitted
+LifecycleSmoke: exit=0 PASS: cross-epoch exclusion, expiry, single task, partial progress retained
+MoveSmoke: exit=0 PASS: immutable target, directional proposal, arrival produces no proposal
+RouteSmoke: exit=0 PASS: obstacle detour, immutable terrain, bounded search, unknown and disconnected terrain, origin-bound intent
+VoxelSmoke: exit=0 PASS: 3D ascent/descent, head clearance, immutable evidence, bounded search, inventory count
+ProductionSmoke: exit=0 PASS: multi-step crafting, shared ingredient accounting, alternative backtracking, station constraints, bounded search
+PickupSmoke: exit=0 PASS: immutable pickup observations, item filter, nearest candidate, range, epoch and expiry
+MiningSmoke: exit=0 PASS: mining estimate, unbreakable and harvest constraints, progressive timing, invalidation, single submission
+ProductionFlowSmoke: exit=0 PASS: dependency scope, grid demand, stale revision, multi-step progress, observed completion, failure and cancellation
+GatherSmoke: exit=0 PASS: objective phase transitions, stale revision, observed completion, timeout, cancellation, shared pool ownership
+ResourceSmoke: exit=0 PASS: resource chain, tool prerequisites, station constraints, budget, exclusive claims, stale release, tool selection
+ReplanSmoke: exit=0 PASS: observed effect, stale feedback, bounded replanning, goal acceptance
+BootstrapSmoke: exit=0 PASS: stationless bootstrap, eligible recipe scope, existing station inventory
+SmeltingSmoke: exit=0 PASS: fuel rounding, remaining burn, cooking duration
+AcquisitionSmoke: exit=0 PASS: resource mapping, unsupported resource rejection, total objective timeout
+FacilitySmoke: exit=0 PASS: batch output acceptance, identity invalidation, unexpected output
+BatchClaimSmoke: exit=0 PASS: exclusive batch claim, stale release, partial transfer, cancellation
+ToolGoalSmoke: exit=0 PASS: stone goal dependency plan, observed replanning, stale revision, existing goal
+IronGoalSmoke: exit=0 PASS: iron dependency order and missing furnace
+StationGoalSmoke: exit=0 PASS: table and furnace dependency goals
+VoxelIntegrationSmoke: exit=0 PASS: ascent/descent, head clearance, immutable evidence, budget, unknown goal
+CombatRiskSmoke: exit=0 CombatRiskSmoke OK (11 cases)
+ProjectileSmoke: exit=0 ProjectileSmoke OK (10 cases)
+EvasionSmoke: exit=0 EvasionSmoke OK (9 checks)
+CombatEvidenceSmoke: exit=0 CombatEvidenceSmoke OK (8 checks)
+GuardSmoke: exit=0 GuardSmoke OK (8 checks)
+TeamSmoke: exit=0 TeamSmoke OK (12 checks)
+StrategySmoke: exit=0 StrategySmoke OK (15 checks)
+OutcomeSmoke: exit=0 OutcomeSmoke OK (12 checks)
 
-LifecycleSmoke: exit 0
-PASS: cross-epoch exclusion, expiry, single task, partial progress retained
-
-MoveSmoke: exit 0
-PASS: immutable target, directional proposal, arrival produces no proposal
-
-NeoForge: NOT COMPILED (DNS unavailable)
+NeoForge host: BLOCKED (Gradle/dependencies unavailable); runtime UNTESTED

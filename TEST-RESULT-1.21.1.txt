@@ -1,26 +1,40 @@
-NeoForge 1.21.1 test environment — verified 2026-12-16
-=======================================================
-Toolchain: JDK 21.0.2 (C:/Users/haojun0823/.jdks/jdk-21.0.2)
+NeoForge 1.21.1 build & install record
+=====================================
+Latest: M50 / alpha.50 runtime test candidate — 2026-12-17
+
+M50 SOURCE MERGE
+  Merged m50.zip over the repo (core 6 -> ~40 classes, host 3 -> ~19 classes).
+  Kept local test-env infra: wrapper, proxy bridge, gradle.properties (JDK/proxy pins).
+  84 files changed; committed as one merge commit.
+
+CORE REGRESSION (test-core.ps1): 29/29 PASS, exit 0
+  Smoke, LifecycleSmoke, MoveSmoke, RouteSmoke, VoxelSmoke, ProductionSmoke,
+  PickupSmoke, MiningSmoke, ProductionFlowSmoke, GatherSmoke, ResourceSmoke,
+  ReplanSmoke, BootstrapSmoke, SmeltingSmoke, AcquisitionSmoke, FacilitySmoke,
+  BatchClaimSmoke, ToolGoalSmoke, IronGoalSmoke, StationGoalSmoke,
+  VoxelIntegrationSmoke, CombatRiskSmoke, ProjectileSmoke, EvasionSmoke,
+  CombatEvidenceSmoke, GuardSmoke, TeamSmoke, StrategySmoke, OutcomeSmoke.
+
+HOST BUILD: PASS (14s, cached deps)
+  ./gradlew build -> BUILD SUCCESSFUL
+  Output: build/libs/skylyn-minecraft-neoforge.jar (234K, 132 classes)
+  Only 2 deprecation warnings (EventBusSubscriber.bus / Bus) — non-fatal.
+  M50's duplicate-variable defect in MoveSession.assignApproach was fixed upstream.
+
+INSTALLED TO GAME INSTANCE
+  Target: E:/LocalGames/Minecraft/Minecraft-1.21.1/.minecraft/
+          versions/1.21.1-NeoForge_21.1.252/mods/skylyn-minecraft-neoforge.jar
+  PCL2 version-isolated instance; mods dir lives inside the version folder.
+  Game: MC 1.21.1 / NeoForge 21.1.252 — compatible with mods.toml range [21.1,21.2).
+  MD5 verified identical to build output: 4ce31b3579aa1e5e2918104a0ee50a10
+  No other mods present (clean test environment).
+
+NOTE (upstream inconsistency): mods.toml declares version="0.1.0-alpha.20" while
+  docs/articles call this alpha.50. Source kept as-is; in-game mod list may show alpha.20.
+
+STATUS: awaiting real-client gameplay test by user (T01-T09).
+  Earlier M3 server load smoke (2026-12-16) proved host loads in NeoForge 21.1.200.
+
+Toolchain: JDK 21.0.2 C:/Users/haojun0823/.jdks/jdk-21.0.2
            Gradle 8.10.2 (wrapper -> local zip)
            Net: tools/proxy_bridge.py (rewrites blocked maven.neoforged.net CONNECT to CDN IP)
-
-BUILD: PASS
-  ./gradlew build  -> BUILD SUCCESSFUL in 3m
-  NeoForge/Minecraft artifacts downloaded and patched; host compiled.
-  Output: neoforge-1.21.1/build/libs/skylyn-minecraft-neoforge.jar (27K)
-  Only 2 deprecation warnings (EventBusSubscriber.bus / Bus, MoveSession) — non-fatal.
-
-RUN SERVER (load smoke): PASS
-  ./gradlew runServer  -> server booted with mod loaded.
-  Mod List:
-    Minecraft 1.21.1 (minecraft)
-    NeoForge 21.1.200 (neoforge)
-    SkyLyn Minecraft 0.1.0-alpha.3 (skylyn_minecraft)   <-- loaded
-  "Done (1.217s)!" — world generated, permission handler initialized, no mod errors.
-  Session ended by external timeout (exit 143), equivalent to Ctrl+C, not a crash.
-
-Gameplay (in-world move/stop) not exercised: requires a client + player operator.
-Commands to test in-game (flat world, same-height loaded target within 32 blocks):
-  /summon skylyn_minecraft:actor ~2 ~ ~
-  /skylyn move @e[type=skylyn_minecraft:actor,limit=1,sort=nearest] ~8 ~ ~
-  /skylyn stop @e[type=skylyn_minecraft:actor,limit=1,sort=nearest]

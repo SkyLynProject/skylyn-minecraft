@@ -1,0 +1,49 @@
+package skylyn.minecraft.host;
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.*;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import skylyn.minecraft.core.CraftGrid;
+/** Restricted native crafting backend. No fake player, no output before recipe match. */
+final class CraftBackend {
+ static boolean station(SkyLynMod.Actor a,ServerLevel l,BlockPos p){
+   if(!a.isAlive()||a.isRemoved()||a.level()!=l||l.getEntity(a.getUUID())!=a||!l.hasChunkAt(p)||!l.getWorldBorder().isWithinBounds(p)||!l.getBlockState(p).is(Blocks.CRAFTING_TABLE)||a.getEyePosition().distanceToSqr(Vec3.atCenterOf(p))>9)return false;
+   var hit=l.clip(new net.minecraft.world.level.ClipContext(a.getEyePosition(),Vec3.atCenterOf(p),net.minecraft.world.level.ClipContext.Block.OUTLINE,net.minecraft.world.level.ClipContext.Fluid.NONE,a));
+   return hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK&&hit.getBlockPos().equals(p);
+ }
+ static String craft(SkyLynMod.Actor a,ServerLevel l,BlockPos p,CraftGrid grid,String expectedRecipe,String expectedOutput,int expectedCount){
+   if(p==null){if(!a.isAlive()||a.isRemoved()||a.level()!=l||l.getEntity(a.getUUID())!=a||grid.width()>2||grid.height()>2)return "PERSONAL_GRID_INVALID";}
+   else if(!station(a,l,p))return "STATION_INVALID";
+   var staged=a.inventory().stage();var cells=new ArrayList<ItemStack>();
+   for(String key:grid.cells()){
+     if(key.isEmpty()){cells.add(ItemStack.EMPTY);continue;}
+     ItemStack chosen=ItemStack.EMPTY;
+     for(int i=0;i<staged.getContainerSize();i++){
+       var stack=staged.getItem(i);
+       if(!stack.isEmpty()&&stack.getComponentsPatch().isEmpty()&&BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals(key)){
+         chosen=stack.copyWithCount(1);stack.shrink(1);break;
+       }
+     }
+     if(chosen.isEmpty())return "MISSING_INPUT";
+     cells.add(chosen);
+   }
+   var input=CraftingInput.of(grid.width(),grid.height(),cells);
+   var match=l.getRecipeManager().getRecipeFor(RecipeType.CRAFTING,input,l);
+   if(match.isEmpty())return "NO_MATCH";
+   var holder=match.get();var recipe=holder.value();
+   if(expectedRecipe!=null&&!holder.id().toString().equals(expectedRecipe))return "RECIPE_CHANGED";
+   if(recipe.getClass()!=ShapedRecipe.class&&recipe.getClass()!=ShapelessRecipe.class)return "UNSUPPORTED_RECIPE";
+   var output=recipe.assemble(input,l.registryAccess());
+   if(output.isEmpty())return "EMPTY_OUTPUT";
+   if(expectedOutput!=null&&(!BuiltInRegistries.ITEM.getKey(output.getItem()).toString().equals(expectedOutput)||output.getCount()!=expectedCount))return "OUTPUT_CHANGED";
+   var remainders=recipe.getRemainingItems(input);
+   for(var stack:remainders)if(!stack.isEmpty()&&!staged.addItem(stack.copy()).isEmpty())return "NO_REMAINDER_SPACE";
+   if(!staged.addItem(output.copy()).isEmpty())return "NO_OUTPUT_SPACE";
+   a.inventory().commit(staged);
+   return "COMMITTED";
+ }
+}
