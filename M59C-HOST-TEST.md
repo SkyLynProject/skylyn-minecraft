@@ -1,0 +1,2 @@
+# After successful host build
+Disposable world, alpha.59.6, two nearby actors with auto_survival grants, one with surplus supported food, other below reserve. /skylyn aid_disclosure <actor> true for each, /skylyn aid_query <recipient>. Verify candidate and no inventory mutation. Test opt-out, insufficient donor reserve, full recipient, obstruction, distance, revoked grant. SettlementAdvisor currently core only. No runtime results.

@@ -1,0 +1,4 @@
+# M53 — rule bridge / admission foundation
+Implemented: bounded deterministic expansion of existing RuleCatalog ingredient alternatives into L0 mechanism candidates; preserves revision and truncation flag. No recursive planning; recipe remainder, component and special mechanism semantics not represented. Existing provider remains unchanged.
+AdmissionPolicy: pure fail-closed checklist with denied and unknown separately reported. Not wired to native operations; cannot claim AUTH or EXEC conformance. Host must supply fresh authoritative checks and integrate every mutation path.
+Core 32/32 smoke programs pass. Host not compiled or tested; internal mod version remains M51. Next: integrate fresh host checks and legal observations, native rule reload and semantic protection before autonomous mutation.

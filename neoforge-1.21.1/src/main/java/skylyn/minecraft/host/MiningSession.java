@@ -26,6 +26,7 @@ final class MiningSession implements AutoCloseable {
  private boolean valid(SkyLynMod.Actor a,ServerLevel l,BlockPos p,BlockState original){
    if(!a.isAlive()||a.isRemoved()||a.level()!=l||l.getEntity(a.getUUID())!=a||!a.onGround()||a.isInWater()||!a.getMainHandItem().isEmpty()||!a.getActiveEffects().isEmpty())return false;
    if(!l.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING)||!l.hasChunkAt(p)||!l.getWorldBorder().isWithinBounds(p)||a.getEyePosition().distanceToSqr(Vec3.atCenterOf(p))>9)return false;
+   if(!MiningAuthority.allowed(a,l,p))return false;
    if(!l.getBlockState(p).equals(original)||!(original.is(BlockTags.LOGS)||original.is(net.minecraft.world.level.block.Blocks.STONE)||original.is(net.minecraft.world.level.block.Blocks.COBBLESTONE)||original.is(net.minecraft.world.level.block.Blocks.IRON_ORE)||original.is(net.minecraft.world.level.block.Blocks.DEEPSLATE_IRON_ORE)||original.is(net.minecraft.world.level.block.Blocks.COAL_ORE)||original.is(net.minecraft.world.level.block.Blocks.DEEPSLATE_COAL_ORE))||original.hasBlockEntity())return false;
    if(!BuiltInRegistries.BLOCK.getKey(original.getBlock()).getNamespace().equals("minecraft"))return false;
    var hit=l.clip(new ClipContext(a.getEyePosition(),Vec3.atCenterOf(p),ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,a));
@@ -85,15 +86,19 @@ final class MiningSession implements AutoCloseable {
        // Explicit tool loot context for the restricted vanilla stone backend.
        // Capture drops before mutation; emit only after confirmed removal.
        try {
-       var drops=j.slot<0?java.util.List.<net.minecraft.world.item.ItemStack>of():net.minecraft.world.level.block.Block.getDrops(j.original,j.level,j.pos,null,j.actor,j.tool);
-       boolean accepted=j.level.destroyBlock(j.pos,j.slot<0,j.actor);
-       boolean changed=!j.level.getBlockState(j.pos).equals(j.original);
-       if(accepted&&changed&&j.slot>=0){
-         j.actor.inventory().wearTool(j.slot,j.tool);
-         for(var stack:drops)net.minecraft.world.level.block.Block.popResource(j.level,j.pos,stack);
-       }
+       var result=MiningExecution.run(j.actor,j.level,j.pos,j.original,
+         ()->claims.valid(j.claim,tick)&&valid(j.actor,j.level,j.pos,j.original)&&(j.slot<0||j.actor.inventory().sameTool(j.slot,j.tool)),
+         ()->{
+           var drops=j.slot<0?java.util.List.<net.minecraft.world.item.ItemStack>of():net.minecraft.world.level.block.Block.getDrops(j.original,j.level,j.pos,null,j.actor,j.tool);
+           boolean accepted=j.level.destroyBlock(j.pos,j.slot<0,j.actor);
+           if(accepted&&j.level.getBlockState(j.pos).isAir()&&j.slot>=0){
+             j.actor.inventory().wearTool(j.slot,j.tool);
+             for(var stack:drops)net.minecraft.world.level.block.Block.popResource(j.level,j.pos,stack);
+           }
+           return accepted;
+         });
        jobs.remove(id);progress.remove(id);claims.release(j.claim);
-       statuses.put(id,accepted&&changed?"BLOCK_REMOVED_LOOT_UNVERIFIED":"BREAK_NOT_CONFIRMED");
+       statuses.put(id,result);
        }catch(RuntimeException ex){stop(j.actor);statuses.put(id,"EXECUTION_ERROR_EFFECT_UNKNOWN");}
      }else statuses.put(id,"MINING ticks="+p.elapsed());
    }

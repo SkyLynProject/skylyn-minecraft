@@ -12,6 +12,27 @@ import java.util.*;
 /** Server-owned storage; vanilla stack merging preserves components. */
 final class ActorInventory {
  private final SimpleContainer items=new SimpleContainer(36);
+ private static int nutrition(ItemStack s){
+   if(s.is(net.minecraft.world.item.Items.BREAD))return 5;
+   if(s.is(net.minecraft.world.item.Items.APPLE)||s.is(net.minecraft.world.item.Items.CARROT))return 4;
+   if(s.is(net.minecraft.world.item.Items.POTATO))return 1;
+   if(s.is(net.minecraft.world.item.Items.COOKED_BEEF))return 8;
+   return 0;
+ }
+ boolean hasFood(){for(int i=0;i<items.getContainerSize();i++)if(nutrition(items.getItem(i))>0)return true;return false;}
+ int eatFood(){for(int i=0;i<items.getContainerSize();i++){int n=nutrition(items.getItem(i));if(n>0){items.removeItem(i,1);return n;}}return 0;}
+ void take(net.minecraft.world.item.Item item,int count){for(int i=0;i<items.getContainerSize()&&count>0;i++)if(items.getItem(i).is(item)){int n=Math.min(count,items.getItem(i).getCount());items.removeItem(i,n);count-=n;}}
+ boolean deposit(net.minecraft.world.Container chest){
+   for(var item:java.util.List.of(net.minecraft.world.item.Items.OAK_LOG,net.minecraft.world.item.Items.OAK_PLANKS,net.minecraft.world.item.Items.COBBLESTONE)){
+     int total=0;for(int i=0;i<items.getContainerSize();i++)if(items.getItem(i).is(item))total+=items.getItem(i).getCount();
+     if(total<=16)continue;
+     for(int i=0;i<items.getContainerSize();i++){var stack=items.getItem(i);if(!stack.is(item))continue;
+       for(int j=0;j<chest.getContainerSize();j++){var dest=chest.getItem(j);if(!dest.isEmpty()||!chest.canPlaceItem(j,stack))continue;
+         int n=Math.min(total-16,stack.getCount());chest.setItem(j,stack.copyWithCount(n));items.removeItem(i,n);chest.setChanged();return true;
+       }
+     }
+   }return false;
+ }
  ItemStack insert(ItemStack input){return items.addItem(input.copy());}
  SimpleContainer stage(){
    var copy=new SimpleContainer(items.getContainerSize());

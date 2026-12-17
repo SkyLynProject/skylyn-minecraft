@@ -297,3 +297,123 @@ programs passed (15 new checks). NeoForge host build and game tests outstanding.
 
 ## M50 / alpha.50 — first runtime-test candidate
 See M50-实机测试指南.md and CONFORMANCE-M50.md. Reserved outcome mailbox, centralized direct-task cancellation, member-loss pause, and movement compile defect fixes. Core 29/29; host build not verified. No JAR supplied.
+
+## M51 / alpha.51 autonomous bootstrap
+See M51-自治测试.md. Spawn-default autonomy, hunger, food consumption, bounded combat/retreat, wood gathering, personal crafting, local table/chest placement and surplus deposit. Farming and closed food loop NOT implemented. Host unverified.
+
+## M52 research baseline
+See M52-RESEARCH-PLAN.md. Core knowledge contracts only; host remains M51 experimental behavior.
+
+## M53
+Read SKYLYN-RESEARCH-MEMO.md and M53-STATUS.md. Core foundations only; host behavior unchanged.
+
+## M53b
+See M53B-STATUS.md. Legacy automatic dispatcher disconnected; read-only rules_query added. Manual sessions unchanged.
+
+## M54
+See M54-STATUS.md. Semantic evidence and detached structure foundation; M53b research hold remains.
+
+## M54b
+See M54B-STATUS.md. Scoped observation diagnostic and spatial advice foundation; no automatic world mutation enabled.
+
+## M54c
+See M54C-STATUS.md. Experimental human-touch protection for mining; autonomy hold remains.
+
+## M54d
+See M54D-STATUS.md. Mining requires explicit session grant; autonomy hold remains.
+
+## M55
+See M55-STATUS.md. General bounded dependency search, advisory only.
+
+## M55b
+See M55B-STATUS.md. Dynamic condition search and read-only solve_query diagnostic.
+
+## M55c
+See M55C-STATUS.md. Evidence-bearing multidimensional candidate advice.
+
+## M56
+See M56-STATUS.md. Versioned strategic decision contract and advisory selection.
+
+## M56b
+See M56B-STATUS.md. Scoped need discovery and advisory goal arbitration.
+
+## M57
+See M57-STATUS.md. In-memory L2 commitment ledger.
+
+## M57b
+See M57B-STATUS.md. Versioned task checkpoint and conservative recovery.
+
+## M57c
+See M57C-STATUS.md. Bilateral cooperation and separate contribution records.
+
+## M58
+See M58-STATUS.md. Persistent local intent and admission bridge.
+
+## M58b
+See M58B-STATUS.md. Operator-only native observation bridge.
+
+## M58b2
+See M58B2-STATUS.md. Restricted mining completion bridge.
+
+## M58b3
+See M58B3-STATUS.md and HOST-TEST.md. Build readiness, not a validated host release.
+
+## M58b4
+See M58B4-STATUS.md. Pickup conservation evidence.
+
+## M58b5
+See M58B5-STATUS.md. Explicit pickup approach experiment.
+
+## M58c
+See M58C-STATUS.md. Bounded goal execution prototype.
+
+## M58c2
+See M58C2-STATUS.md. Native production feedback and replanning, partial integration.
+
+## M58c2b
+See M58C2B-STATUS.md. Production-scoped commitment and admission.
+
+## M58c3
+See M58C3-STATUS.md. Maintenance objective scheduling prototype.
+
+## M58c4
+See M58C4-STATUS.md. Diagnostic maintenance scheduling on native self-state.
+
+## M58c5
+See M58C5-STATUS.md and M58C5-HOST-TEST.md. Restricted nutrition experiment.
+
+## M58c6
+See M58C6-STATUS.md and M58C6-HOST-TEST.md. Explicit offered resource acquisition.
+
+## M58c7
+See M58C7-STATUS.md and M58C7-HOST-TEST.md. Effect-directed nutrition production.
+
+## M58c8
+See M58C8-STATUS.md and M58C8-HOST-TEST.md. Counterfactual resource acquisition and restricted crop adapter.
+
+## M59a
+See M59A-STATUS.md and M59A-HOST-TEST.md. Explicit survival delegation and priority preemption.
+
+## M59b
+See M59B-STATUS.md and M59B-HOST-TEST.md. Renewable resource experiment.
+
+## M59b2
+See M59B2-STATUS.md and M59B2-HOST-TEST.md.
+
+## M59b3
+See M59B3-STATUS.md and M59B3-HOST-TEST.md.
+
+## M59b4
+See M59B4-STATUS.md and M59B4-HOST-TEST.md.
+
+## M59c
+See M59C-STATUS.md and M59C-HOST-TEST.md.
+
+## M59c2
+See M59C2-STATUS.md and M59C2-HOST-TEST.md.
+
+## M59d
+See M59D-STATUS.md and M59D-HOST-TEST.md.
+
+## M59d2
+See M60-TEST-GATE.md. Build and runtime gates pending.

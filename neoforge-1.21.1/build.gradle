@@ -12,3 +12,5 @@ neoForge {
  mods { skylyn_minecraft { sourceSet sourceSets.main } }
 }
 sourceSets.main.java.srcDir '../core/src/main/java'
+
+version = '0.1.0-alpha.59.9'

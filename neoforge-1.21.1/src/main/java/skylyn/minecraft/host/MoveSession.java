@@ -155,6 +155,30 @@ final class MoveSession implements AutoCloseable {
    if(!supported(actor.blockPosition(),target)){statuses.put(actor.getUUID(),"UNSUPPORTED_RANGE");return false;}
    jobs.put(actor.getUUID(),new Job(actor,level,target,ignoredThreat,tick));statuses.put(actor.getUUID(),"ACTIVE");return true;
  }
+ /** Start only when no other movement owns this actor. Opaque handle prevents cancelling replacement jobs. */
+ Optional<Object> approachDrop(SkyLynMod.Actor actor,net.minecraft.world.entity.item.ItemEntity drop){
+   if(active(actor)||!(actor.level() instanceof ServerLevel level)||drop.level()!=level||!drop.isAlive()||!actor.hasLineOfSight(drop)||actor.distanceToSqr(drop)>64)return Optional.empty();
+   var threats=observeHostiles(level,actor,null);if(threats.saturated())return Optional.empty();
+   var sources=threatSources(threats.hostiles(),actor);
+   BlockPos best=null;double cost=Double.POSITIVE_INFINITY;
+   for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)for(int dy=-1;dy<=1;dy++){
+     var q=drop.blockPosition().offset(dx,dy,dz);
+     if(!supported(actor.blockPosition(),q)||!stand(level,q)||!visibleCell(actor,level,q)||!outsideThreats(q,sources))continue;
+     double x=q.getX()+.5-drop.getX(),y=q.getY()-drop.getY(),z=q.getZ()+.5-drop.getZ();
+     if(x*x+y*y+z*z>2.25)continue;
+     double d=actor.blockPosition().distSqr(q);
+     if(d<cost){cost=d;best=q;}
+   }
+   if(best==null||!start(actor,level,best,null))return Optional.empty();
+   return Optional.of(jobs.get(actor.getUUID()));
+ }
+ Optional<Object> retreatOwned(SkyLynMod.Actor actor,boolean projectile){
+   if(active(actor))return Optional.empty();
+   boolean started=projectile?assignProjectileRetreat(actor):assignRetreat(actor);
+   return started?Optional.ofNullable(jobs.get(actor.getUUID())):Optional.empty();
+ }
+ boolean owns(SkyLynMod.Actor actor,Object handle){return jobs.get(actor.getUUID())==handle;}
+ void stopOwned(SkyLynMod.Actor actor,Object handle){if(owns(actor,handle))stop(actor);}
  void assign(SkyLynMod.Actor actor,BlockPos target){
    stop(actor);
    if(actor.level() instanceof ServerLevel level)start(actor,level,target,null);else statuses.put(actor.getUUID(),"UNSUPPORTED_RANGE");

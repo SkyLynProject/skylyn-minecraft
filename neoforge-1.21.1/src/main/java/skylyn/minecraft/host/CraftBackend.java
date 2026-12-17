@@ -10,6 +10,11 @@ import net.minecraft.world.phys.Vec3;
 import skylyn.minecraft.core.CraftGrid;
 /** Restricted native crafting backend. No fake player, no output before recipe match. */
 final class CraftBackend {
+ static Map<String,Integer> plainStock(net.minecraft.world.SimpleContainer inv){
+   var stock=new HashMap<String,Integer>();
+   for(int i=0;i<inv.getContainerSize();i++){var stack=inv.getItem(i);if(!stack.isEmpty()&&stack.getComponentsPatch().isEmpty())stock.merge(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),stack.getCount(),Integer::sum);}
+   return Map.copyOf(stock);
+ }
  static boolean station(SkyLynMod.Actor a,ServerLevel l,BlockPos p){
    if(!a.isAlive()||a.isRemoved()||a.level()!=l||l.getEntity(a.getUUID())!=a||!l.hasChunkAt(p)||!l.getWorldBorder().isWithinBounds(p)||!l.getBlockState(p).is(Blocks.CRAFTING_TABLE)||a.getEyePosition().distanceToSqr(Vec3.atCenterOf(p))>9)return false;
    var hit=l.clip(new net.minecraft.world.level.ClipContext(a.getEyePosition(),Vec3.atCenterOf(p),net.minecraft.world.level.ClipContext.Block.OUTLINE,net.minecraft.world.level.ClipContext.Fluid.NONE,a));
@@ -18,6 +23,7 @@ final class CraftBackend {
  static String craft(SkyLynMod.Actor a,ServerLevel l,BlockPos p,CraftGrid grid,String expectedRecipe,String expectedOutput,int expectedCount){
    if(p==null){if(!a.isAlive()||a.isRemoved()||a.level()!=l||l.getEntity(a.getUUID())!=a||grid.width()>2||grid.height()>2)return "PERSONAL_GRID_INVALID";}
    else if(!station(a,l,p))return "STATION_INVALID";
+   var before=plainStock(a.inventory().stage());
    var staged=a.inventory().stage();var cells=new ArrayList<ItemStack>();
    for(String key:grid.cells()){
      if(key.isEmpty()){cells.add(ItemStack.EMPTY);continue;}
@@ -43,7 +49,16 @@ final class CraftBackend {
    var remainders=recipe.getRemainingItems(input);
    for(var stack:remainders)if(!stack.isEmpty()&&!staged.addItem(stack.copy()).isEmpty())return "NO_REMAINDER_SPACE";
    if(!staged.addItem(output.copy()).isEmpty())return "NO_OUTPUT_SPACE";
+   var consumed=new HashMap<String,Integer>();var produced=new HashMap<String,Integer>();
+   for(var key:grid.cells())if(!key.isEmpty())consumed.merge(key,1,Integer::sum);
+   if(!output.getComponentsPatch().isEmpty())return "UNSUPPORTED_OUTPUT_COMPONENTS";
+   produced.merge(BuiltInRegistries.ITEM.getKey(output.getItem()).toString(),output.getCount(),Integer::sum);
+   for(var stack:remainders)if(!stack.isEmpty()){
+     if(!stack.getComponentsPatch().isEmpty())return "UNSUPPORTED_REMAINDER_COMPONENTS";
+     produced.merge(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),stack.getCount(),Integer::sum);
+   }
+   if(!skylyn.minecraft.core.InventoryTransition.matches(before,plainStock(staged),consumed,produced))return "STAGED_EFFECT_INCONSISTENT";
    a.inventory().commit(staged);
-   return "COMMITTED";
+   return skylyn.minecraft.core.InventoryTransition.matches(before,plainStock(a.inventory().stage()),consumed,produced)?"COMMITTED":"EFFECT_UNCONFIRMED";
  }
 }

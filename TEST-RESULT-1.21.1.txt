@@ -1,39 +1,39 @@
 NeoForge 1.21.1 build & install record
 =====================================
-Latest: M50 / alpha.50 runtime test candidate — 2026-12-17
+Latest: M59d2 / alpha.59.9 runtime test candidate — 2026-12-17
 
-M50 SOURCE MERGE
-  Merged m50.zip over the repo (core 6 -> ~40 classes, host 3 -> ~19 classes).
+M59d2 SOURCE MERGE
+  Merged m59d2.zip over the repo (core 78 classes, 61 core tests, 33 host classes).
+  Added 50 milestone STATUS/HOST-TEST docs (M51-M60) + reference/skylyn-v1 specs.
   Kept local test-env infra: wrapper, proxy bridge, gradle.properties (JDK/proxy pins).
-  84 files changed; committed as one merge commit.
+  159 files changed; committed as one merge commit.
 
-CORE REGRESSION (test-core.ps1): 29/29 PASS, exit 0
-  Smoke, LifecycleSmoke, MoveSmoke, RouteSmoke, VoxelSmoke, ProductionSmoke,
-  PickupSmoke, MiningSmoke, ProductionFlowSmoke, GatherSmoke, ResourceSmoke,
-  ReplanSmoke, BootstrapSmoke, SmeltingSmoke, AcquisitionSmoke, FacilitySmoke,
-  BatchClaimSmoke, ToolGoalSmoke, IronGoalSmoke, StationGoalSmoke,
-  VoxelIntegrationSmoke, CombatRiskSmoke, ProjectileSmoke, EvasionSmoke,
-  CombatEvidenceSmoke, GuardSmoke, TeamSmoke, StrategySmoke, OutcomeSmoke.
+  Build fix (local, source defect): AutonomySession.java:19 assigned inv.count()
+  (long) to int -> compile error. Narrowed with (int)Math.min(count, Integer.MAX_VALUE).
+  This is an upstream M59d2 source defect, same class of bug as M50's duplicates.
+
+CORE REGRESSION (test-core.ps1): 61/61 PASS, exit 0
 
 HOST BUILD: PASS (14s, cached deps)
   ./gradlew build -> BUILD SUCCESSFUL
-  Output: build/libs/skylyn-minecraft-neoforge.jar (234K, 132 classes)
+  Output: build/libs/skylyn-minecraft-neoforge-0.1.0-alpha.59.9.jar (575K, 321 classes)
+  M60 build gate satisfied: exactly one matching JAR; mods.toml version 0.1.0-alpha.59.9
+  matches build.gradle; SkyLynMod.class present.
   Only 2 deprecation warnings (EventBusSubscriber.bus / Bus) — non-fatal.
-  M50's duplicate-variable defect in MoveSession.assignApproach was fixed upstream.
 
 INSTALLED TO GAME INSTANCE
   Target: E:/LocalGames/Minecraft/Minecraft-1.21.1/.minecraft/
-          versions/1.21.1-NeoForge_21.1.252/mods/skylyn-minecraft-neoforge.jar
+          versions/1.21.1-NeoForge_21.1.252/mods/skylyn-minecraft-neoforge-0.1.0-alpha.59.9.jar
+  Old M50 jar (skylyn-minecraft-neoforge.jar) REMOVED first (M60 G1: no two versions).
   PCL2 version-isolated instance; mods dir lives inside the version folder.
   Game: MC 1.21.1 / NeoForge 21.1.252 — compatible with mods.toml range [21.1,21.2).
-  MD5 verified identical to build output: 4ce31b3579aa1e5e2918104a0ee50a10
+  MD5 verified identical to build output: de915acb36d5121c5886c178642da44b
+  SHA256: 617f7871b4cc48b0b239cdb76c7f52168cb07e4a94aea0e1284754c4bd2a6b68
   No other mods present (clean test environment).
 
-NOTE (upstream inconsistency): mods.toml declares version="0.1.0-alpha.20" while
-  docs/articles call this alpha.50. Source kept as-is; in-game mod list may show alpha.20.
-
-STATUS: awaiting real-client gameplay test by user (T01-T09).
-  Earlier M3 server load smoke (2026-12-16) proved host loads in NeoForge 21.1.200.
+STATUS: awaiting real-client gameplay test by user (M60 gate G1-G4).
+  Nothing claimed as runtime-verified; host build/load/behavior all pending user test.
+  Earlier M3 server smoke (2026-12-16) proved host loads in NeoForge 21.1.200.
 
 Toolchain: JDK 21.0.2 C:/Users/haojun0823/.jdks/jdk-21.0.2
            Gradle 8.10.2 (wrapper -> local zip)

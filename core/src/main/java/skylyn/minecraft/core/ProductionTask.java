@@ -22,6 +22,12 @@ public final class ProductionTask {
    if(actualGoalCount>=quantity){state=State.COMPLETED;return;}
    if(++cursor>=steps.size())state=State.BLOCKED;
  }
+ public void replanAfterObservedStep(long rev,boolean committed,long actualGoalCount){
+   if(rev!=revision||state!=State.EXECUTING)return;
+   revision++;
+   steps=List.of();cursor=0;
+   state=!committed?State.BLOCKED:actualGoalCount>=quantity?State.COMPLETED:State.PLANNING;
+ }
  public void initialObservation(long count){if(state==State.PLANNING&&count>=quantity)state=State.COMPLETED;}
  public void cancel(){if(state!=State.COMPLETED){revision++;state=State.CANCELLED;}}
  public String goal(){return goal;}

@@ -1,0 +1,5 @@
+# M54b — observation and spatial advice
+ObservationFrame: scoped detached snapshot, explicit truncation, freshness checks.
+WorldObservation: operator diagnostic `/skylyn observe_block <actor> <x> <y> <z>`; same level, loaded target, three-block eye reach, first outline ray hit, block registry ID and tags. No automatic scanning, no persistent observation store. Diagnostic scope is not a permission token. Host API not compiled.
+SpatialProtection: dimension-qualified protected boxes, provenance categories and conservative advice. Human modification or protected region -> PROTECT; unknown/stale/conflicting evidence -> REVIEW; other cases only eligible for further authority checks. No provenance collection, persistence, region registration or mutation integration yet. Natural origin must be supplied by actual evidence, never absence of human records.
+Core 34/34 pass. M53b automatic dispatcher hold remains. Manual mutation paths remain experimental and not protected by this module. No host build or JAR. Next: actual provenance capture, scoped feature extraction, and enforce protection at mutation entry points before resuming autonomy.

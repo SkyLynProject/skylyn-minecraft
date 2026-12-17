@@ -20,7 +20,9 @@ import net.minecraft.network.chat.Component;
 public final class SkyLynMod {
  public static final DeferredRegister<EntityType<?>> TYPES=DeferredRegister.create(Registries.ENTITY_TYPE,"skylyn_minecraft");
  public static final java.util.function.Supplier<EntityType<Actor>> ACTOR=TYPES.register("actor",()->EntityType.Builder.of(Actor::new,MobCategory.MISC).sized(0.6f,1.8f).build("skylyn_minecraft:actor"));
+ private static SkyLynMod instance;
  private MoveSession session;
+ private MaintenanceSession maintenance;
  private PickupSession pickup;
  private MiningSession mining;
  private ProductionSession production;
@@ -33,23 +35,178 @@ public final class SkyLynMod {
  private StrategySession strategy;
  private java.util.concurrent.ThreadPoolExecutor cognition;
  public SkyLynMod(IEventBus bus){
-   TYPES.register(bus);bus.addListener(this::attributes);
+   instance=this;TYPES.register(bus);bus.addListener(this::attributes);
    NeoForge.EVENT_BUS.addListener(this::started);
    NeoForge.EVENT_BUS.addListener(this::stopping);
    NeoForge.EVENT_BUS.addListener(this::tick);
    NeoForge.EVENT_BUS.addListener(this::commands);
+   NeoForge.EVENT_BUS.addListener(this::humanBreak);
+   NeoForge.EVENT_BUS.addListener(this::humanPlace);
  }
- private void started(ServerStartedEvent e){cognition=new java.util.concurrent.ThreadPoolExecutor(4,4,0,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<>(64),new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());session=new MoveSession(cognition);pickup=new PickupSession(cognition);mining=new MiningSession(cognition);production=new ProductionSession(cognition);gather=new GatherSession(session,mining,pickup,production);smelt=new SmeltSession();toolGoal=new ToolGoalSession(cognition,gather,production,session,smelt);combat=new CombatSession(session);guard=new GuardSession(session,this::busy);team=new TeamSession(session,this::busy);strategy=new StrategySession(team);}
- private void stopping(ServerStoppingEvent e){if(session!=null){strategy.close();strategy=null;team.close();team=null;guard.close();guard=null;combat.close();combat=null;toolGoal.close();toolGoal=null;smelt.close();smelt=null;gather.close();gather=null;session.close();session=null;pickup.close();pickup=null;mining.close();mining=null;production.close();production=null;cognition.shutdownNow();cognition=null;}}
- private void tick(ServerTickEvent.Post e){if(session!=null){session.tick(e.getServer());pickup.tick();mining.tick();production.tick();gather.tick();smelt.tick();toolGoal.tick();combat.tick();team.tick();strategy.tick();guard.tick();if(e.getServer().getTickCount()%20==0)cognition.purge();}}
- private boolean busy(Actor a){return session.active(a)||pickup.active(a)||mining.active(a)||production.active(a)
+ private void humanBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e){
+   if(e.getLevel() instanceof net.minecraft.server.level.ServerLevel l)HumanProtection.touch(l,e.getPos());
+ }
+ private void humanPlace(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent e){
+   if(e.getEntity() instanceof net.minecraft.world.entity.player.Player && e.getLevel() instanceof net.minecraft.server.level.ServerLevel l){
+     if(e instanceof net.neoforged.neoforge.event.level.BlockEvent.EntityMultiPlaceEvent multi){
+       for(var snapshot:multi.getReplacedBlockSnapshots())HumanProtection.touch(l,snapshot.getPos());
+     }else HumanProtection.touch(l,e.getPos());
+   }
+ }
+ private void started(ServerStartedEvent e){HumanProtection.open(e.getServer());MiningAuthority.clear();cognition=new java.util.concurrent.ThreadPoolExecutor(4,4,0,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<>(64),new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());session=new MoveSession(cognition);maintenance=new MaintenanceSession(this::legacyBusy,this::legacyOtherBusy,session,cognition);pickup=new PickupSession(cognition,session);mining=new MiningSession(cognition);production=new ProductionSession(cognition);gather=new GatherSession(session,mining,pickup,production);smelt=new SmeltSession();toolGoal=new ToolGoalSession(cognition,gather,production,session,smelt);combat=new CombatSession(session);guard=new GuardSession(session,this::busy);team=new TeamSession(session,this::busy);strategy=new StrategySession(team);}
+ private void stopping(ServerStoppingEvent e){if(maintenance!=null){maintenance.close();maintenance=null;}HumanProtection.close();MiningAuthority.clear();if(session!=null){strategy.close();strategy=null;team.close();team=null;guard.close();guard=null;combat.close();combat=null;toolGoal.close();toolGoal=null;smelt.close();smelt=null;gather.close();gather=null;pickup.close();pickup=null;session.close();session=null;mining.close();mining=null;production.close();production=null;cognition.shutdownNow();cognition=null;}}
+ private void tick(ServerTickEvent.Post e){if(session!=null){maintenance.beforeMovement();session.tick(e.getServer());pickup.tick();mining.tick();production.tick();gather.tick();smelt.tick();toolGoal.tick();combat.tick();team.tick();strategy.tick();guard.tick();if(e.getServer().getTickCount()%20==0){cognition.purge();maintenance.tick();}}}
+ private boolean busy(Actor a){return (maintenance!=null&&maintenance.reserved(a))||legacyBusy(a);}
+ private boolean legacyBusy(Actor a){return session.active(a)||legacyOtherBusy(a);}
+ private boolean legacyOtherBusy(Actor a){return pickup.active(a)||mining.active(a)||production.active(a)
    ||gather.active(a)||smelt.active(a)||toolGoal.active(a)||combat.busy(a);}
  private void stopTasks(Actor a){
+   a.autonomous=false;
+   if(maintenance!=null)maintenance.revoke(a);
    team.preempt(a);combat.stop(a);toolGoal.stop(a);gather.stop(a);smelt.stop(a);
    production.stop(a);mining.stop(a);pickup.stop(a);session.stop(a);
  }
  private void commands(RegisterCommandsEvent e){
    e.getDispatcher().register(Commands.literal("skylyn").requires(s->s.hasPermission(2))
+     .then(Commands.literal("version").executes(c->{
+       c.getSource().sendSuccess(()->Component.literal("SkyLyn M59d2 / 0.1.0-alpha.59.9; renewable resource experiment"),false);
+       return 1;
+     }))
+     .then(Commands.literal("mine_grant").then(Commands.argument("actor",EntityArgument.entity())
+       .then(Commands.argument("min",BlockPosArgument.blockPos()).then(Commands.argument("max",BlockPosArgument.blockPos()).executes(c->{
+         if(!(EntityArgument.getEntity(c,"actor") instanceof Actor a))return 0;
+         if(mining!=null)mining.stop(a);
+         return MiningAuthority.grant(a,c.getSource().getLevel(),BlockPosArgument.getLoadedBlockPos(c,"min"),BlockPosArgument.getLoadedBlockPos(c,"max"))?1:0;
+       })))))
+     .then(Commands.literal("mine_revoke").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
+       if(!(EntityArgument.getEntity(c,"actor") instanceof Actor a))return 0;
+       MiningAuthority.revoke(a.getUUID());if(mining!=null)mining.stop(a);return 1;
+     })))
+     .then(Commands.literal("observe_block").then(Commands.argument("actor",EntityArgument.entity())
+       .then(Commands.argument("target",BlockPosArgument.blockPos()).executes(c->{
+         if(!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
+         var result=ObservationExecution.run(a,c.getSource().getLevel(),BlockPosArgument.getLoadedBlockPos(c,"target"),c.getSource().hasPermission(2));
+         c.getSource().sendSuccess(()->Component.literal(result),false);
+         return result.endsWith("taskAccepted=true")?1:0;
+       }))))
+     .then(Commands.literal("solve_query").then(Commands.argument("actor",EntityArgument.entity())
+       .then(Commands.argument("output",com.mojang.brigadier.arguments.StringArgumentType.word())
+       .then(Commands.argument("quantity",com.mojang.brigadier.arguments.IntegerArgumentType.integer(1,64))
+       .then(Commands.argument("station",BlockPosArgument.blockPos()).executes(c->{
+         if(!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel()||!a.isAlive())return 0;
+         var result=RuleQuery.solve(a,c.getSource().getLevel(),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"output"),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"quantity"),BlockPosArgument.getLoadedBlockPos(c,"station"));
+         c.getSource().sendSuccess(()->Component.literal(result),false);return 1;
+       }))))))
+     .then(Commands.literal("rules_query").then(Commands.argument("output",com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c->{
+       String output=com.mojang.brigadier.arguments.StringArgumentType.getString(c,"output");
+       String result=RuleQuery.describe(c.getSource().getServer(),output);
+       c.getSource().sendSuccess(()->Component.literal(result),false);return 1;
+     })))
+     .then(Commands.literal("auto_enable").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
+       if(session==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
+       stopTasks(a);a.autonomous=maintenance.grant(a);a.autoStatus=a.autonomous?"NUTRITION_GRANTED":"NUTRITION_DENIED";return a.autonomous?1:0;
+     })))
+     .then(Commands.literal("spawn_survival").executes(c->{
+       if(maintenance==null)return 0;
+       var l=c.getSource().getLevel();var pos=c.getSource().getPosition();
+       Actor a=ACTOR.get().create(l);if(a==null)return 0;
+       a.moveTo(pos.x,pos.y,pos.z,0,0);
+       if(!l.noCollision(a)||!l.getWorldBorder().isWithinBounds(a.blockPosition())||!l.addFreshEntity(a))return 0;
+       a.autonomous=maintenance.grant(a,true);
+       if(!a.autonomous){a.discard();return 0;}
+       a.autoStatus="SURVIVAL_GRANTED";
+       c.getSource().sendSuccess(()->Component.literal("Spawned scoped survival actor "+a.getUUID()),false);return 1;
+     }))
+     .then(Commands.literal("auto_survival").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
+       if(session==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
+       stopTasks(a);a.autonomous=maintenance.grant(a,true);a.autoStatus=a.autonomous?"SURVIVAL_GRANTED":"SURVIVAL_DENIED";return a.autonomous?1:0;
+     })))
+     .then(Commands.literal("aid_transfer").then(Commands.argument("donor",EntityArgument.entity())
+       .then(Commands.argument("recipient",EntityArgument.entity())
+       .then(Commands.argument("item",com.mojang.brigadier.arguments.StringArgumentType.string()).executes(c->{
+        if(maintenance==null||!(EntityArgument.getEntity(c,"donor") instanceof Actor a)||!(EntityArgument.getEntity(c,"recipient") instanceof Actor b)||a.level()!=c.getSource().getLevel())return 0;
+        String result=maintenance.aidTransfer(a,b,com.mojang.brigadier.arguments.StringArgumentType.getString(c,"item"));
+        c.getSource().sendSuccess(()->net.minecraft.network.chat.Component.literal(result),false);return result.startsWith("OBSERVED ")?1:0;
+       })))))
+     .then(Commands.literal("aid_disclosure").then(Commands.argument("actor",EntityArgument.entity())
+       .then(Commands.argument("enabled",com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(c->{
+        if(maintenance==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a))return 0;
+        return maintenance.aidDisclosure(a,com.mojang.brigadier.arguments.BoolArgumentType.getBool(c,"enabled"))?1:0;
+       }))))
+     .then(Commands.literal("aid_query").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
+       if(maintenance==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a))return 0;
+       c.getSource().sendSuccess(()->net.minecraft.network.chat.Component.literal(maintenance.aidAdvice(a)),false);return 1;
+     })))
+     .then(Commands.literal("plot_grant").then(Commands.argument("actor",EntityArgument.entity())
+       .then(Commands.argument("min",BlockPosArgument.blockPos())
+       .then(Commands.argument("max",BlockPosArgument.blockPos())
+       .then(Commands.argument("expected",com.mojang.brigadier.arguments.StringArgumentType.string())
+       .then(Commands.argument("seed",com.mojang.brigadier.arguments.StringArgumentType.string()).executes(c->{
+        if(maintenance==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
+        return maintenance.plot(a,BlockPosArgument.getLoadedBlockPos(c,"min"),BlockPosArgument.getLoadedBlockPos(c,"max"),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"expected"),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"seed"))?1:0;
+       })))))))
+     .then(Commands.literal("plot_revoke").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
+       if(maintenance==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a))return 0;
+       maintenance.revokePlot(a);return 1;
+     })))
+     .then(Commands.literal("storage_grant").then(Commands.argument("actor",EntityArgument.entity())
+       .then(Commands.argument("chest",BlockPosArgument.blockPos())
+       .then(Commands.argument("withdraw",com.mojang.brigadier.arguments.BoolArgumentType.bool())
+       .then(Commands.argument("deposit",com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(c->{
+        if(maintenance==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
+        return maintenance.storage(a,BlockPosArgument.getLoadedBlockPos(c,"chest"),com.mojang.brigadier.arguments.BoolArgumentType.getBool(c,"withdraw"),com.mojang.brigadier.arguments.BoolArgumentType.getBool(c,"deposit"))?1:0;
+       }))))))
+     .then(Commands.literal("storage_revoke").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
+       if(maintenance==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a))return 0;
+       maintenance.revokeStorage(a);return 1;
+     })))
+     .then(Commands.literal("nutrition_renewal").then(Commands.argument("actor",EntityArgument.entity())
+       .then(Commands.argument("source",BlockPosArgument.blockPos())
+       .then(Commands.argument("expected",com.mojang.brigadier.arguments.StringArgumentType.string())
+       .then(Commands.argument("seed",com.mojang.brigadier.arguments.StringArgumentType.string()).executes(c->{
+         if(maintenance==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
+         return maintenance.cropSource(a,BlockPosArgument.getLoadedBlockPos(c,"source"),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"expected"),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"seed"))?1:0;
+       }))))))
+     .then(Commands.literal("nutrition_crop").then(Commands.argument("actor",EntityArgument.entity())
+       .then(Commands.argument("source",BlockPosArgument.blockPos())
+       .then(Commands.argument("expected",com.mojang.brigadier.arguments.StringArgumentType.string()).executes(c->{
+         if(maintenance==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
+         return maintenance.cropSource(a,BlockPosArgument.getLoadedBlockPos(c,"source"),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"expected"))?1:0;
+       })))))
+     .then(Commands.literal("nutrition_crop_revoke").then(Commands.argument("source",BlockPosArgument.blockPos()).executes(c->{
+       if(maintenance==null)return 0;
+       maintenance.withdrawCrop(c.getSource().getLevel(),BlockPosArgument.getLoadedBlockPos(c,"source"));return 1;
+     })))
+     .then(Commands.literal("nutrition_station").then(Commands.argument("actor",EntityArgument.entity())
+       .then(Commands.argument("station",BlockPosArgument.blockPos()).executes(c->{
+         if(maintenance==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
+         return maintenance.station(a,BlockPosArgument.getLoadedBlockPos(c,"station"))?1:0;
+       }))))
+     .then(Commands.literal("nutrition_personal_grid").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
+       if(maintenance==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
+       maintenance.personalGrid(a);return 1;
+     })))
+     .then(Commands.literal("offer_drop").then(Commands.argument("actor",EntityArgument.entity())
+       .then(Commands.argument("drop",EntityArgument.entity()).executes(c->{
+         if(maintenance==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel()||!(EntityArgument.getEntity(c,"drop") instanceof net.minecraft.world.entity.item.ItemEntity drop))return 0;
+         return maintenance.offer(a,drop)?1:0;
+       }))))
+     .then(Commands.literal("withdraw_drop").then(Commands.argument("drop",EntityArgument.entity()).executes(c->{
+       if(maintenance==null||!(EntityArgument.getEntity(c,"drop") instanceof net.minecraft.world.entity.item.ItemEntity drop))return 0;
+       maintenance.withdraw(drop.getUUID());return 1;
+     })))
+     .then(Commands.literal("auto_revoke").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
+       if(session==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
+       stopTasks(a);a.autoStatus="REVOKED";return 1;
+     })))
+     .then(Commands.literal("auto_tasks").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
+       if(maintenance==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
+       c.getSource().sendSuccess(()->Component.literal(maintenance.taskStatus(a)),false);return 1;
+     })))
+     .then(Commands.literal("auto_status").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
+       if(!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
+       c.getSource().sendSuccess(()->Component.literal("auto="+a.autonomous+" hunger="+a.hunger+" health="+a.getHealth()+"/"+a.getMaxHealth()+" action="+a.autoStatus),false);return 1;
+     })))
      .then(Commands.literal("goal_move").then(Commands.argument("goal",com.mojang.brigadier.arguments.StringArgumentType.word())
        .then(Commands.argument("team",com.mojang.brigadier.arguments.StringArgumentType.word())
        .then(Commands.argument("target",BlockPosArgument.blockPos()).executes(c->{
@@ -117,7 +274,7 @@ public final class SkyLynMod {
          String item=com.mojang.brigadier.arguments.StringArgumentType.getString(c,"item");
          var id=net.minecraft.resources.ResourceLocation.tryParse(item);
          if(id==null||!net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(id))return 0;
-         stopTasks(a);pickup.assign(a,id.toString(),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"count"));return 1;
+         stopTasks(a);pickup.assignApproaching(a,id.toString(),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"count"));return 1;
        })))))
      .then(Commands.literal("pickup_status").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
        if(pickup==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a))return 0;
@@ -317,20 +474,32 @@ public final class SkyLynMod {
      })))
      .then(Commands.literal("stop").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
        if(session==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a))return 0;
-       guard.revoke(a);team.leave(a);stopTasks(a);return 1;
+       a.autonomous=false;guard.revoke(a);team.leave(a);stopTasks(a);return 1;
      }))));
  }
  private void attributes(EntityAttributeCreationEvent e){e.put(ACTOR.get(),Mob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,0.25).add(Attributes.ATTACK_DAMAGE,2.0).build());}
  public static final class Actor extends PathfinderMob {
+   boolean autonomous=false;
+   net.minecraft.core.BlockPos worksite,chest; // session-local; never claim arbitrary existing containers
+   int hunger=20;
+   int hungerTicks;
+   String autoStatus="NEW",autoDimension="";
+   @Override public void tick(){
+     super.tick();
+     if(!(level() instanceof net.minecraft.server.level.ServerLevel l)||!isAlive())return;
+     // Research hold: legacy autonomous world mutation is not admitted yet.
+     // Diagnostic status is updated by MaintenanceSession; no native autonomous actions.
+   }
    private final ActorInventory inventory=new ActorInventory();
    ActorInventory inventory(){return inventory;}
    public Actor(EntityType<? extends PathfinderMob> type,Level level){super(type,level);}
    @Override public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag){
-     super.addAdditionalSaveData(tag);
+     super.addAdditionalSaveData(tag);tag.putBoolean("SkyLynAuto",autonomous);tag.putInt("SkyLynHunger",hunger);tag.putInt("SkyLynHungerTicks",hungerTicks);
      var data=new net.minecraft.nbt.CompoundTag();inventory.save(data,registryAccess());tag.put("SkyLynInventory",data);
    }
    @Override public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag){
-     super.readAdditionalSaveData(tag);inventory.load(tag.getCompound("SkyLynInventory"),registryAccess());
+     super.readAdditionalSaveData(tag);autonomous=false; // delegation is never restored from entity NBT
+     if(tag.contains("SkyLynHunger"))hunger=Math.max(0,Math.min(20,tag.getInt("SkyLynHunger")));hungerTicks=Math.max(0,Math.min(199,tag.getInt("SkyLynHungerTicks")));inventory.load(tag.getCompound("SkyLynInventory"),registryAccess());
      for(var slot:java.util.List.of(EquipmentSlot.MAINHAND,EquipmentSlot.OFFHAND,EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET))
        if(!getItemBySlot(slot).isEmpty())setGuaranteedDrop(slot);
    }
