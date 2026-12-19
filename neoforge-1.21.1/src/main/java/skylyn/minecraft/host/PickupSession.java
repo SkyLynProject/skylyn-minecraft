@@ -85,12 +85,15 @@ final class PickupSession implements AutoCloseable {
        if(planned.status()!=skylyn.minecraft.core.TransferEvidence.Status.CONFIRMED){stop(j.actor);status.put(j.actor.getUUID(),"TRANSFER_PLAN_INCONSISTENT");continue;}
        try{
          j.actor.inventory().commit(staged);
+         // Vanilla pickup packet while the entity still exists; presentation only.
+         if(countMatching(j.actor.inventory().stage(),offered)-before==moved)try{j.actor.take(e,moved);}catch(RuntimeException presentationError){/* never interrupt source debit for animation */}
          if(left.isEmpty())e.discard();else e.setItem(left);
          var actual=skylyn.minecraft.core.TransferEvidence.verify(sourceBefore,e.isRemoved()?0:e.getItem().getCount(),before,countMatching(j.actor.inventory().stage(),offered),requested);
          if(actual.status()!=skylyn.minecraft.core.TransferEvidence.Status.CONFIRMED||actual.quantity()!=moved){
            stop(j.actor);status.put(j.actor.getUUID(),"TRANSFER_EFFECT_UNCONFIRMED");continue;
          }
        }catch(RuntimeException ex){stop(j.actor);status.put(j.actor.getUUID(),"TRANSFER_EFFECT_UNCONFIRMED");continue;}
+       j.actor.present(skylyn.minecraft.core.ActionPresentation.PICKUP,offered,e.blockPosition(),12,true);
        int remaining=j.remaining-moved;
        if(remaining==0){clearApproach(j.actor);roaming.remove(j.actor.getUUID());jobs.remove(j.actor.getUUID());limits.remove(j.actor.getUUID());status.put(j.actor.getUUID(),"COMPLETED");}
        else{jobs.put(j.actor.getUUID(),new Job(j.actor,j.epoch,j.item,remaining));status.put(j.actor.getUUID(),"ACTIVE remaining="+remaining);}

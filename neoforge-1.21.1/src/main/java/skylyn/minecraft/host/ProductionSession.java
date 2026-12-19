@@ -146,7 +146,10 @@ final class ProductionSession implements AutoCloseable {
      for(int i=0;i<layout.positions.size();i++)cells.set(layout.positions.get(i),step.consumed().get(i));
      String result=execute(j,new CraftGrid(layout.width,layout.height,cells),step);
      j.task.replanAfterObservedStep(j.task.revision(),result.equals("COMMITTED"),CraftBackend.plainStock(j.actor.inventory().stage()).getOrDefault(j.task.goal(),0));
-     if(result.equals("COMMITTED"))j.committedSteps++;
+     if(result.equals("COMMITTED")){
+       j.committedSteps++;
+       j.actor.present(ActionPresentation.CRAFT,j.actor.inventory().presentationStack(step.output()),j.station,14,true);
+     }
      if(j.task.state()==ProductionTask.State.PLANNING&&j.committedSteps<64){j.future=null;j.plan=null;statuses.put(id,"REPLANNING");return;}
      if(j.task.state()==ProductionTask.State.PLANNING){finish(j,"STEP_BUDGET_EXHAUSTED",false);return;}
      statuses.put(id,j.task.state().name()+" "+result);

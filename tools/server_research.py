@@ -4,8 +4,9 @@ Requires an already installed and EULA-accepted *disposable* server, with this b
 in mods/. Console never directs actor work. No client or RCON is needed.
 """
 import argparse, collections, hashlib, json, os, pathlib, queue, re, subprocess, sys, threading, time, zipfile
-VERSION = "0.1.0-alpha.60.0"
+VERSION = "0.1.0-alpha.60.1"
 EVENT = re.compile(r"SKYLYN_WORK tick=(\d+) actor=([0-9a-f-]+) task=(\S+) event=(\S+) pos=([^\n]*)")
+MOVE = re.compile(r"SKYLYN_MOVE actor=([0-9a-f-]+) target=.*? result=(\S+) continuous=(\d+) retries=(\d+) peer_waits=(\d+)")
 def digest(p):
     h=hashlib.sha256()
     with p.open("rb") as f:
@@ -23,8 +24,13 @@ def read_mods(root):
         except (OSError,zipfile.BadZipFile) as e: raise ValueError(f"invalid mod {p}: {e}")
     return mods
 def evaluate(lines):
-    actors={}; events=collections.Counter(); outcomes=collections.Counter()
+    actors={}; events=collections.Counter(); outcomes=collections.Counter(); movement={}
     for line in lines:
+        mm=MOVE.search(line)
+        if mm:
+            actor,result,continuous,retries,waits=mm.groups()
+            stats=movement.setdefault(actor,{"results":collections.Counter(),"continuous_transitions":0,"retries":0,"peer_waits":0})
+            stats["results"][result]+=1;stats["continuous_transitions"]+=int(continuous);stats["retries"]+=int(retries);stats["peer_waits"]+=int(waits)
         m=EVENT.search(line)
         if not m: continue
         tick,actor,task,event,detail=m.groups()
@@ -33,14 +39,14 @@ def evaluate(lines):
         if event in ("EFFECT_OBSERVED","TASK_BLOCKED","COMBAT_REPORT","BLOCK_OBSERVED"):
             kind=re.search(r"kind=(\w+)",detail);key=f"{event}:{kind.group(1) if kind else 'unspecified'}";outcomes[key]+=1
             if event=="EFFECT_OBSERVED" and kind:v["kinds_observed"][kind.group(1)]+=1
-    return {"actors":actors,"events":events,"outcomes":outcomes,
+    return {"actors":actors,"events":events,"outcomes":outcomes,"movement":movement,
             "note":"Host telemetry labels are not independent verification of block/inventory effects, causal contributions or survival."}
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--server-dir",type=pathlib.Path,required=True)
     p.add_argument("--disposable-test-world",action="store_true",required=True)
     p.add_argument("--java",default="java")
-    p.add_argument("--actors",type=int,default=1,choices=range(1,9))
+    p.add_argument("--actors",type=int,default=1,choices=range(1,17))
     p.add_argument("--x",type=int,default=0);p.add_argument("--z",type=int,default=0)
     p.add_argument("--ticks",type=int,default=24000)
     p.add_argument("--startup-timeout",type=int,default=240)
@@ -89,8 +95,7 @@ def main():
         with (out/"server.log").open("w",encoding="utf-8") as f:
             while time.monotonic()<deadline:
                 if spawn_at is not None and time.monotonic()>=spawn_at:
-                    for i in range(a.actors):
-                        console(f"execute in minecraft:overworld positioned {a.x+i*2+.5} 0 {a.z+.5} positioned over motion_blocking_no_leaves run skylyn spawn_survival")
+                    console(f"execute in minecraft:overworld positioned {a.x+.5} 0 {a.z+.5} positioned over motion_blocking_no_leaves run skylyn spawn_survival {a.actors}")
                     spawn_at=None
                 try: line=q.get(timeout=.5)
                 except queue.Empty:continue

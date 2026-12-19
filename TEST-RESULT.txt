@@ -1,113 +1,66 @@
-M60 core compile (Java 21 compiler module: -source 17 -target 17) PASS; assertion-enabled smoke 62/62 PASS.
-Parse-only 176 Java files PASS; Python evaluator 1/1 PASS.
-NeoForge host build / server experiment NOT RUN: Gradle and native dependencies unavailable.
-AcquisitionAdvisorSmoke: PASS
-AcquisitionSmoke: PASS
-PASS: resource mapping, unsupported resource rejection, total objective timeout
-AidAdvisorSmoke: PASS
-AidCommitmentSmoke: PASS
-BatchClaimSmoke: PASS
-PASS: exclusive batch claim, stale release, partial transfer, cancellation
-BootstrapSmoke: PASS
-PASS: stationless bootstrap, eligible recipe scope, existing station inventory
-CandidateAdvisorSmoke: PASS
-CandidateAdvisorSmoke OK
-CombatEvidenceSmoke: PASS
-CombatEvidenceSmoke OK (8 checks)
-CombatRiskSmoke: PASS
-CombatRiskSmoke OK (11 cases)
-CommitmentSmoke: PASS
-CommitmentSmoke OK
-ConditionSmoke: PASS
-ConditionSmoke OK
-CooperationSmoke: PASS
-CooperationSmoke OK
-DependencySmoke: PASS
-DependencySmoke OK
-EffectProductionAdvisorSmoke: PASS
-EvasionSmoke: PASS
-EvasionSmoke OK (9 checks)
-FacilitySmoke: PASS
-PASS: batch output acceptance, identity invalidation, unexpected output
-GatherSmoke: PASS
-PASS: objective phase transitions, stale revision, observed completion, timeout, cancellation, shared pool ownership
-GoalExecutionSmoke: PASS
-GoalExecutionSmoke OK
-GuardSmoke: PASS
-GuardSmoke OK (8 checks)
-IntentRuntimeSmoke: PASS
-IntentRuntimeSmoke OK
-InventoryTransitionSmoke: PASS
-IronGoalSmoke: PASS
-PASS: iron dependency order and missing furnace
-KnowledgeSmoke: PASS
-KnowledgeSmoke OK
-LifecycleSmoke: PASS
-PASS: cross-epoch exclusion, expiry, single task, partial progress retained
-MiningSmoke: PASS
-PASS: mining estimate, unbreakable and harvest constraints, progressive timing, invalidation, single submission
-MoveSmoke: PASS
-PASS: immutable target, directional proposal, arrival produces no proposal
-NeedArbiterSmoke: PASS
-NeedArbiterSmoke OK
-NeedSchedulerSmoke: PASS
-ObservationSmoke: PASS
-ObservationSmoke OK
-OutcomeSmoke: PASS
-OutcomeSmoke OK (12 checks)
-PickupSmoke: PASS
-PASS: immutable pickup observations, item filter, nearest candidate, range, epoch and expiry
-PlotAdvisorSmoke: PASS
-ProductionFlowSmoke: PASS
-PASS: dependency scope, grid demand, stale revision, multi-step progress, observed completion, failure and cancellation
-ProductionSmoke: PASS
-PASS: multi-step crafting, shared ingredient accounting, alternative backtracking, station constraints, bounded search
-ProjectileSmoke: PASS
-ProjectileSmoke OK (10 cases)
-ProtectionSmoke: PASS
-ProtectionSmoke OK
-RecoverySmoke: PASS
-RecoverySmoke OK
-RenewalAdvisorSmoke: PASS
-ReplanSmoke: PASS
-PASS: observed effect, stale feedback, bounded replanning, goal acceptance
-ReserveAdvisorSmoke: PASS
-ResourceOfferLedgerSmoke: PASS
-ResourceSmoke: PASS
-PASS: resource chain, tool prerequisites, station constraints, budget, exclusive claims, stale release, tool selection
-RestorationAdvisorSmoke: PASS
-RouteSmoke: PASS
-PASS: obstacle detour, immutable terrain, bounded search, unknown and disconnected terrain, origin-bound intent
-RuleBridgeSmoke: PASS
-RuleBridgeSmoke OK
-SemanticSmoke: PASS
-SemanticSmoke OK
-SettlementAdvisorSmoke: PASS
-SmeltingSmoke: PASS
-PASS: fuel rounding, remaining burn, cooking duration
-Smoke: PASS
-PASS: pending planner, no reentry, revoked result excluded, 100 actors submitted
-SpatialAuthoritySmoke: PASS
-SpatialAuthoritySmoke OK
-StationGoalSmoke: PASS
-PASS: table and furnace dependency goals
-StorageAdvisorSmoke: PASS
-StrategicDecisionSmoke: PASS
-StrategicDecisionSmoke OK
-StrategySmoke: PASS
-StrategySmoke OK (15 checks)
-SurvivalSchedulingSmoke: PASS
-SurvivalSmoke: PASS
-SurvivalSmoke OK (9 checks)
-TeamSmoke: PASS
-TeamSmoke OK (12 checks)
-ToolGoalSmoke: PASS
-PASS: stone goal dependency plan, observed replanning, stale revision, existing goal
-TransferEvidenceSmoke: PASS
-TransferEvidenceSmoke OK
-VoxelIntegrationSmoke: PASS
-PASS: ascent/descent, head clearance, immutable evidence, budget, unknown goal
-VoxelSmoke: PASS
-PASS: 3D ascent/descent, head clearance, immutable evidence, bounded search, inventory count
-WorkDirectorSmoke: PASS
-WorkDirectorSmoke OK
+M60b core compile (Java 21 compiler module: -source 17 -target 17) PASS; assertion-enabled smoke 63/63 PASS.
+Java source parse-only 180 files PASS; Python evaluator 2/2 PASS; four 64x64 RGBA textures verified.
+NeoForge host build / dedicated server / client rendering NOT RUN: Gradle and native dependencies unavailable.
+PASS AcquisitionAdvisorSmoke
+PASS AcquisitionSmoke
+PASS AidAdvisorSmoke
+PASS AidCommitmentSmoke
+PASS BatchClaimSmoke
+PASS BootstrapSmoke
+PASS CandidateAdvisorSmoke
+PASS CombatEvidenceSmoke
+PASS CombatRiskSmoke
+PASS CommitmentSmoke
+PASS ConditionSmoke
+PASS ContinuousRouteSmoke
+PASS CooperationSmoke
+PASS DependencySmoke
+PASS EffectProductionAdvisorSmoke
+PASS EvasionSmoke
+PASS FacilitySmoke
+PASS GatherSmoke
+PASS GoalExecutionSmoke
+PASS GuardSmoke
+PASS IntentRuntimeSmoke
+PASS InventoryTransitionSmoke
+PASS IronGoalSmoke
+PASS KnowledgeSmoke
+PASS LifecycleSmoke
+PASS MiningSmoke
+PASS MoveSmoke
+PASS NeedArbiterSmoke
+PASS NeedSchedulerSmoke
+PASS ObservationSmoke
+PASS OutcomeSmoke
+PASS PickupSmoke
+PASS PlotAdvisorSmoke
+PASS ProductionFlowSmoke
+PASS ProductionSmoke
+PASS ProjectileSmoke
+PASS ProtectionSmoke
+PASS RecoverySmoke
+PASS RenewalAdvisorSmoke
+PASS ReplanSmoke
+PASS ReserveAdvisorSmoke
+PASS ResourceOfferLedgerSmoke
+PASS ResourceSmoke
+PASS RestorationAdvisorSmoke
+PASS RouteSmoke
+PASS RuleBridgeSmoke
+PASS SemanticSmoke
+PASS SettlementAdvisorSmoke
+PASS SmeltingSmoke
+PASS Smoke
+PASS SpatialAuthoritySmoke
+PASS StationGoalSmoke
+PASS StorageAdvisorSmoke
+PASS StrategicDecisionSmoke
+PASS StrategySmoke
+PASS SurvivalSchedulingSmoke
+PASS SurvivalSmoke
+PASS TeamSmoke
+PASS ToolGoalSmoke
+PASS TransferEvidenceSmoke
+PASS VoxelIntegrationSmoke
+PASS VoxelSmoke
+PASS WorkDirectorSmoke

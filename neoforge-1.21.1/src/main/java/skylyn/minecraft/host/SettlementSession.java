@@ -44,6 +44,7 @@ final class SettlementSession {
  private final ProductionSession production;private final CombatSession combat;private final SmeltSession smelt;
  private int cursor;
  SettlementSession(MoveSession m,MiningSession n,PickupSession p,ProductionSession c,CombatSession b,SmeltSession s){move=m;mine=n;pickup=p;production=c;combat=b;smelt=s;}
+ int availableSlots(){return Math.max(0,MAX_ACTORS-workers.size());}
  boolean owns(SkyLynMod.Actor a){return workers.containsKey(a.getUUID());}
  boolean grant(SkyLynMod.Actor a){
    if(!(a.level() instanceof ServerLevel l)||!a.isAlive()||workers.size()>=MAX_ACTORS)return false;
@@ -54,7 +55,7 @@ final class SettlementSession {
    a.autoStatus=event+" "+safe;
    System.out.println("SKYLYN_WORK tick="+w.level.getGameTime()+" actor="+a.getUUID()+" task="+(w.task==null?"none":w.task.id())+" event="+event+" pos="+a.blockPosition().toShortString()+" "+safe);
  }
- String status(SkyLynMod.Actor a){var w=workers.get(a.getUUID());return w==null?"no production lease":"phase="+w.phase+" task="+(w.task==null?"none":w.task.id()+" "+w.task.offer().identity())+" observed="+w.resources.size()+" roads="+w.traffic.size()+" warehouses="+w.warehouses.size()+" until="+w.expires;}
+ String status(SkyLynMod.Actor a){var w=workers.get(a.getUUID());return w==null?"no production lease":"phase="+w.phase+" task="+(w.task==null?"none":w.task.id()+" "+w.task.offer().identity())+" observed="+w.resources.size()+" roads="+w.traffic.size()+" warehouses="+w.warehouses.size()+" movement="+move.diagnostic(a)+" until="+w.expires;}
  private static boolean live(Worker w){var a=w.actor;var l=w.level;return a.autonomous&&a.isAlive()&&!a.isRemoved()&&a.level()==l&&l.getEntity(a.getUUID())==a&&l.getGameTime()<=w.expires;}
  private static boolean inside(Worker w,BlockPos p){return Math.abs(p.getX()-w.home.getX())<=HORIZONTAL&&Math.abs(p.getZ()-w.home.getZ())<=HORIZONTAL&&Math.abs(p.getY()-w.home.getY())<=VERTICAL;}
  private static boolean known(Worker w,BlockPos p){return inside(w,p)&&!w.level.isOutsideBuildHeight(p)&&w.level.hasChunkAt(p)&&w.level.getWorldBorder().isWithinBounds(p);}
@@ -86,7 +87,7 @@ final class SettlementSession {
  private void halt(Worker w){move.stop(w.actor);mine.stop(w.actor);MiningAuthority.revoke(w.actor.getUUID());pickup.stop(w.actor);production.stop(w.actor);combat.stop(w.actor);smelt.stop(w.actor);}
  void revoke(SkyLynMod.Actor a){
    var w=workers.remove(a.getUUID());if(w==null)return;
-   halt(w);if(w.task!=null)ledger.finish(w.task);w.task=null;a.autonomous=false;report(w,"REVOKED","production lease lost");
+   halt(w);a.clearPresentation(a.visualAction());if(w.task!=null)ledger.finish(w.task);w.task=null;a.autonomous=false;report(w,"REVOKED","production lease lost");
  }
  void close(){for(var w:List.copyOf(workers.values()))revoke(w.actor);}
  /** Run before all native jobs each tick, so stale authority cannot submit. */
@@ -124,7 +125,7 @@ final class SettlementSession {
    }
    try{
      observe(w);
-     if(now-w.lastHeartbeat>=100){w.lastHeartbeat=now;report(w,"OBSERVE","phase="+w.phase+" hunger="+w.actor.hunger+" hp="+w.actor.getHealth()+" inventory="+w.actor.inventory().snapshot().slots()+" resources="+w.resources.size());}
+     if(now-w.lastHeartbeat>=100){w.lastHeartbeat=now;report(w,"OBSERVE","phase="+w.phase+" movement="+move.diagnostic(w.actor)+" hunger="+w.actor.hunger+" hp="+w.actor.getHealth()+" inventory="+w.actor.inventory().snapshot().slots()+" resources="+w.resources.size());}
      var threat=threat(w);
      if(threat==null&&w.actor.hunger>=18&&w.actor.getHealth()<w.actor.getMaxHealth()&&now-w.lastHeal>=200){
        w.lastHeal=now;w.actor.hunger--;w.actor.heal(1.0f);
@@ -343,7 +344,7 @@ final class SettlementSession {
    report(w,ok?"EFFECT_OBSERVED":"TASK_BLOCKED",outcome+" kind="+w.selected.offer().kind()+" target="+w.selected.offer().target());
    w.cooldown.put(w.selected.offer().identity(),w.level.getGameTime()+(ok?30:180));
    if(w.cooldown.size()>1024)w.cooldown.clear();
-   halt(w);ledger.finish(w.task);w.task=null;w.selected=null;w.phase="IDLE";w.food=null;w.expected=null;w.priorDrops.clear();w.ready=0;
+   if(!ok&&w.actor.visualAction()==ActionPresentation.EAT)w.actor.clearPresentation(ActionPresentation.EAT);halt(w);ledger.finish(w.task);w.task=null;w.selected=null;w.phase="IDLE";w.food=null;w.expected=null;w.priorDrops.clear();w.ready=0;
    if(outcome.contains("UNCONFIRMED")||outcome.contains("UNKNOWN")||outcome.startsWith("EXCEPTION_"))revoke(w.actor);
  }
  private boolean freeHand(Worker w){
@@ -396,13 +397,14 @@ final class SettlementSession {
      finish(w,production.status(a).equals("COMPLETED"),production.status(a));return;
    }
    if(w.phase.equals("EAT")){
-     if(now<w.ready)return;
+     if(!FoodExecution.valid(a,w.food)){a.clearPresentation(ActionPresentation.EAT);finish(w,false,"FOOD_STALE");return;}
+     if(now<w.ready){a.present(ActionPresentation.EAT,w.food.expected(),null,Math.min(200,(int)(w.ready-now)+3),false);return;}
      String result=FoodExecution.finish(a,w.level,w.food);finish(w,result.equals("NUTRITION_OBSERVED"),result);return;
    }
    switch(c.offer().kind()){
      case DEFEND -> {if(combat.assign(a,c.enemy()))w.phase="COMBAT";else if(!a.isWithinMeleeAttackRange(c.enemy())&&move.assignApproach(a,c.enemy()))w.phase="COMBAT_APPROACH";else if(move.assignRetreat(a))w.phase="EVADE";else finish(w,false,"DEFENSE_UNAVAILABLE");}
      case EVADE -> {if(move.assignRetreat(a))w.phase="EVADE";else finish(w,false,"RETREAT_UNAVAILABLE");}
-     case EAT -> {w.food=FoodExecution.choose(a,16).orElse(null);if(w.food==null)finish(w,false,"FOOD_STALE");else{w.ready=now+w.food.duration();w.phase="EAT";}}
+     case EAT -> {w.food=FoodExecution.choose(a,16).orElse(null);if(w.food==null)finish(w,false,"FOOD_STALE");else{w.ready=now+w.food.duration();w.phase="EAT";a.present(ActionPresentation.EAT,w.food.expected(),null,w.food.duration(),false);}}
      case SCOUT -> {move.assign(a,c.pos());if(move.active(a))w.phase="SCOUT";else finish(w,false,"SCOUT_NO_ROUTE");}
      case ACQUIRE_FOOD -> {
        if(c.drop()!=null){pickup.assignScoped(a,c.item(),1,e->land(w,e.blockPosition())&&e.getUUID().equals(c.drop()));w.phase="PICKUP";return;}
@@ -443,11 +445,12 @@ final class SettlementSession {
    var block=road?Blocks.COBBLESTONE:c.item().equals("minecraft:torch")?Blocks.TORCH:c.item().equals("minecraft:chest")?Blocks.CHEST:c.item().equals("minecraft:furnace")?Blocks.FURNACE:Blocks.CRAFTING_TABLE;
    if(block==Blocks.CHEST&&!chestClear(w,p))return "CHEST_SPACING";
    var state=block.defaultBlockState();if(!state.canSurvive(l,p))return "SUPPORT_INVALID";
-   var staged=w.actor.inventory().stage();boolean found=false;
-   for(int i=0;i<staged.getContainerSize();i++){var s=staged.getItem(i);if(!s.isEmpty()&&s.getComponentsPatch().isEmpty()&&item(s).equals(c.item())){s.shrink(1);found=true;break;}}
+   var staged=w.actor.inventory().stage();boolean found=false;ItemStack shown=ItemStack.EMPTY;
+   for(int i=0;i<staged.getContainerSize();i++){var s=staged.getItem(i);if(!s.isEmpty()&&s.getComponentsPatch().isEmpty()&&item(s).equals(c.item())){shown=s.copyWithCount(1);s.shrink(1);found=true;break;}}
    if(!found)return "INPUT_MISSING";
    w.actor.inventory().commit(staged);
    if(!l.setBlock(p,state,Block.UPDATE_ALL)||!l.getBlockState(p).is(block))return "PLACEMENT_UNCONFIRMED_INPUT_CONSUMED";
+   w.actor.present(ActionPresentation.PLACE,shown,p,12,true);
    if(block==Blocks.CRAFTING_TABLE)w.station=p.immutable();
    if(block==Blocks.FURNACE)w.furnace=p.immutable();
    if(block==Blocks.CHEST&&l.getBlockEntity(p) instanceof ChestBlockEntity chest){
@@ -472,6 +475,7 @@ final class SettlementSession {
    if(!young.canSurvive(l,p)||!land(w,p)||!l.getBlockState(p).equals(old)||!StorageExecution.same(before,a.inventory().stage()))return "FOOD_STALE";
    if(!l.setBlock(p,young,Block.UPDATE_ALL)||!l.getBlockState(p).equals(young))return "HARVEST_UNCONFIRMED";
    a.inventory().commit(staged);w.resources.remove(p);
+   if(StorageExecution.same(staged,a.inventory().stage()))a.present(ActionPresentation.HARVEST,a.inventory().presentationStack("minecraft:sweet_berries"),p,12,true);
    return StorageExecution.same(staged,a.inventory().stage())?"RENEWAL_OBSERVED":"HARVEST_UNCONFIRMED";
  }
  private String transfer(Worker w,Candidate c){
@@ -483,7 +487,7 @@ final class SettlementSession {
    for(int i=0;i<src.getContainerSize();i++){
      var s=src.getItem(i);if(s.isEmpty()||!item(s).equals(c.item())||!s.getComponentsPatch().isEmpty())continue;
      int n=Math.min(s.getCount(),take?c.quantity():InfrastructureAdvisor.surplus(total,reserve(w,s),c.quantity()));if(n==0)return "NO_SURPLUS";
-     var remainder=dst.addItem(s.copyWithCount(n));int moved=n-remainder.getCount();if(moved<=0)return "WAREHOUSE_FULL";
+     var shown=s.copyWithCount(1);var remainder=dst.addItem(s.copyWithCount(n));int moved=n-remainder.getCount();if(moved<=0)return "WAREHOUSE_FULL";
      s.shrink(moved);
      if(!warehouseLive(w,dest)||!StorageExecution.same(before,w.actor.inventory().stage())||!StorageExecution.same(chestBefore,StorageExecution.snapshot(dest.identity())))return "STALE_TRANSFER";
      if(take){
@@ -492,7 +496,7 @@ final class SettlementSession {
        w.actor.inventory().commit(local);if(!StorageExecution.same(local,w.actor.inventory().stage()))return "TRANSFER_UNCONFIRMED";StorageExecution.write(dest.identity(),chest);
      }
      if(!StorageExecution.same(chest,StorageExecution.snapshot(dest.identity()))||!StorageExecution.same(local,w.actor.inventory().stage()))return "TRANSFER_UNCONFIRMED";
-     dest.observed().clear();dest.observed().putAll(CraftBackend.plainStock(chest));return "TRANSFER_OBSERVED";
+     dest.observed().clear();dest.observed().putAll(CraftBackend.plainStock(chest));w.actor.present(ActionPresentation.TRANSFER,shown,c.pos(),14,true);return "TRANSFER_OBSERVED";
    }dest.observed().clear();dest.observed().putAll(CraftBackend.plainStock(chest));return "NO_STOCK";
  }
  boolean infrastructureAt(ServerLevel l,BlockPos p){

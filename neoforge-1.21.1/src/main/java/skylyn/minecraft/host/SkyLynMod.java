@@ -75,7 +75,7 @@ public final class SkyLynMod {
  private void commands(RegisterCommandsEvent e){
    e.getDispatcher().register(Commands.literal("skylyn").requires(s->s.hasPermission(2))
      .then(Commands.literal("version").executes(c->{
-       c.getSource().sendSuccess(()->Component.literal("SkyLyn M60 / 0.1.0-alpha.60.0; autonomous work candidate"),false);
+       c.getSource().sendSuccess(()->Component.literal("SkyLyn M60b / 0.1.0-alpha.60.1; autonomous work candidate"),false);
        return 1;
      }))
      .then(Commands.literal("mine_grant").then(Commands.argument("actor",EntityArgument.entity())
@@ -113,16 +113,10 @@ public final class SkyLynMod {
        if(session==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
        stopTasks(a);a.autonomous=maintenance.grant(a);a.autoStatus=a.autonomous?"NUTRITION_GRANTED":"NUTRITION_DENIED";return a.autonomous?1:0;
      })))
-     .then(Commands.literal("spawn_survival").executes(c->{
-       if(settlement==null)return 0;
-       var l=c.getSource().getLevel();var pos=c.getSource().getPosition();
-       Actor a=ACTOR.get().create(l);if(a==null)return 0;
-       a.moveTo(pos.x,pos.y,pos.z,0,0);a.setPersistenceRequired();
-       if(!l.noCollision(a)||!l.getWorldBorder().isWithinBounds(a.blockPosition())||!l.addFreshEntity(a))return 0;
-       a.autonomous=settlement.grant(a);
-       if(!a.autonomous){a.discard();return 0;}
-       c.getSource().sendSuccess(()->Component.literal("Spawned M60 work actor "+a.getUUID()+"; operator grants local work zone radius 24, vertical 12; use fresh designated land"),false);return 1;
-     }))
+     .then(Commands.literal("spawn_survival")
+       .executes(c->spawnSurvival(c.getSource(),1))
+       .then(Commands.argument("count",com.mojang.brigadier.arguments.IntegerArgumentType.integer(1,skylyn.minecraft.core.SpawnBatchPlanner.MAX))
+         .executes(c->spawnSurvival(c.getSource(),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"count")))))
      .then(Commands.literal("auto_survival").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
        if(session==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
        stopTasks(a);a.autonomous=settlement.grant(a);return a.autonomous?1:0;
@@ -483,8 +477,65 @@ public final class SkyLynMod {
        a.autonomous=false;guard.revoke(a);team.leave(a);stopTasks(a);return 1;
      }))));
  }
+ /** Bounded group spawn; no stacking, forcing chunks, or fabricated successes. */
+ private int spawnSurvival(net.minecraft.commands.CommandSourceStack source,int requested){
+   if(settlement==null)return 0;
+   var l=source.getLevel();var origin=net.minecraft.core.BlockPos.containing(source.getPosition());
+   int allowed=Math.min(requested,settlement.availableSlots()),spawned=0;
+   for(var offset:skylyn.minecraft.core.SpawnBatchPlanner.offsets(requested)){
+     if(spawned>=allowed)break;
+     for(int dy:new int[]{0,1,-1,2,-2,3,-3}){
+       var p=origin.offset(offset.x(),dy,offset.z());var below=p.below();var above=p.above();
+       if(l.isOutsideBuildHeight(p)||l.isOutsideBuildHeight(above)||l.isOutsideBuildHeight(below)||!l.hasChunkAt(p)||!l.getWorldBorder().isWithinBounds(p))continue;
+       var floor=l.getBlockState(below);
+       if(!floor.isFaceSturdy(l,below,net.minecraft.core.Direction.UP)||!floor.getFluidState().isEmpty()||floor.is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK)||!l.getBlockState(p).isAir()||!l.getBlockState(above).isAir())continue;
+       Actor a=ACTOR.get().create(l);if(a==null)continue;
+       a.moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,source.getRotation().y,0);a.setPersistenceRequired();
+       if(!l.noCollision(a)||!l.getEntities(a,a.getBoundingBox().inflate(.15)).isEmpty()){a.discard();continue;}
+       a.setCustomName(Component.literal("SkyLyn-"+a.getUUID().toString().substring(0,4)));
+       if(!l.addFreshEntity(a)){a.discard();continue;}
+       if(!settlement.grant(a)){a.discard();continue;}
+       spawned++;break;
+     }
+   }
+   final int actual=spawned;
+   source.sendSuccess(()->Component.literal("SkyLyn M60b spawned "+actual+"/"+requested+" working actors; local bounded work-zone grants; use designated fresh land"),false);
+   return actual;
+ }
  private void attributes(EntityAttributeCreationEvent e){e.put(ACTOR.get(),Mob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,0.25).add(Attributes.ATTACK_DAMAGE,2.0).build());}
  public static final class Actor extends PathfinderMob {
+   // Replicated presentation only; never equip a fake/copy tool into game inventory.
+   private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> VISUAL_ACTION=
+     net.minecraft.network.syncher.SynchedEntityData.defineId(Actor.class,net.minecraft.network.syncher.EntityDataSerializers.INT);
+   private static final net.minecraft.network.syncher.EntityDataAccessor<net.minecraft.world.item.ItemStack> VISUAL_ITEM=
+     net.minecraft.network.syncher.SynchedEntityData.defineId(Actor.class,net.minecraft.network.syncher.EntityDataSerializers.ITEM_STACK);
+   private int visualUntil;
+   @Override protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder){
+     super.defineSynchedData(builder);builder.define(VISUAL_ACTION,skylyn.minecraft.core.ActionPresentation.IDLE.id());builder.define(VISUAL_ITEM,net.minecraft.world.item.ItemStack.EMPTY);
+   }
+   public skylyn.minecraft.core.ActionPresentation visualAction(){return skylyn.minecraft.core.ActionPresentation.fromId(getEntityData().get(VISUAL_ACTION));}
+   public net.minecraft.world.item.ItemStack visualItem(){return getEntityData().get(VISUAL_ITEM);}
+   void present(skylyn.minecraft.core.ActionPresentation action,net.minecraft.world.item.ItemStack actual,net.minecraft.core.BlockPos target,int ticks,boolean swingNow){
+     if(level().isClientSide||!isAlive())return;
+     var shown=actual.isEmpty()?net.minecraft.world.item.ItemStack.EMPTY:actual.copyWithCount(1);
+     if(visualAction()!=action)getEntityData().set(VISUAL_ACTION,action.id());
+     if(!net.minecraft.world.item.ItemStack.matches(visualItem(),shown))getEntityData().set(VISUAL_ITEM,shown);
+     visualUntil=tickCount+Math.max(1,Math.min(200,ticks));
+     if(target!=null){
+       double dx=target.getX()+.5-getX(),dz=target.getZ()+.5-getZ();
+       if(dx*dx+dz*dz>.01){
+         float yaw=(float)(Math.atan2(dz,dx)*180/Math.PI)-90f;
+         setYRot(yaw);setYBodyRot(yaw);
+       }
+       getLookControl().setLookAt(target.getX()+.5,target.getY()+.5,target.getZ()+.5,45,45);
+     }
+     if(swingNow)swing(net.minecraft.world.InteractionHand.MAIN_HAND,true);
+   }
+   void clearPresentation(skylyn.minecraft.core.ActionPresentation expected){
+     if(level().isClientSide||visualAction()!=expected)return;
+     getEntityData().set(VISUAL_ACTION,skylyn.minecraft.core.ActionPresentation.IDLE.id());
+     getEntityData().set(VISUAL_ITEM,net.minecraft.world.item.ItemStack.EMPTY);visualUntil=0;
+   }
    boolean autonomous=false;
    net.minecraft.core.BlockPos worksite,chest; // session-local; never claim arbitrary existing containers
    int hunger=20;
@@ -493,6 +544,7 @@ public final class SkyLynMod {
    @Override public void tick(){
      super.tick();
      if(!(level() instanceof net.minecraft.server.level.ServerLevel l)||!isAlive())return;
+     if(visualAction()!=skylyn.minecraft.core.ActionPresentation.IDLE&&tickCount>=visualUntil)clearPresentation(visualAction());
      // Research hold: legacy autonomous world mutation is not admitted yet.
      // Diagnostic status is updated by MaintenanceSession; no native autonomous actions.
    }

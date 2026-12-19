@@ -1,43 +1,54 @@
 NeoForge 1.21.1 build & install record
 =====================================
-Latest: M60 / 0.1.0-alpha.60.0 autonomous work candidate — 2026-12-19
+Latest: M60b / 0.1.0-alpha.60.1 continuous-motion & presentation candidate — 2026-12-19
 
-M60 SOURCE MERGE
-  Merged m60.zip over the repo (core 80 classes, 62 core tests, 34 host classes).
-  Architecture upgrade: WorkDirector + Ledger + SettlementSession orchestration
-  replaces M59d2 fixed AutonomySession progression. New: InfrastructureAdvisor,
-  structured SKYLYN_WORK events, tools/server_research.py (dedicated-server harness).
-  Added M60-STATUS.md / M60-HOST-TEST.md; kept upstream tools/ scripts alongside
-  local infra (proxy_bridge.py / run-test-env.ps1 / README-test-env.md).
-  Kept local test-env infra: wrapper, gradle.properties (JDK/proxy pins).
+M60b SOURCE MERGE
+  Merged m60b.zip over the repo (core 83 classes, 63 core tests, 34 host classes).
+  Fixes from M60 user report (tree chopping / workbench worked, but stuttery
+  per-cell movement and no visible animations):
+    - ContinuousRoute: same-height same-direction handoff per tick, keeps native
+      geometry/standing/hostile checks; next-cell reservation + exclusivity.
+      SKYLYN_MOVE logs continuous / retries / peer_waits.
+    - Real action presentation: player-proportion PlayerModel, 4 original worker
+      skins, held-item + armor layers, swing/crack stages on mine/combat/etc.
+      Client and server MUST run the same JAR.
+    - /skylyn spawn_survival [count] 1-16 (default 1), max 16 autonomous actors
+      per session, 2-block grid spacing with collision/border checks.
+  New: ContinuousRoute.java, ActionPresentation.java, SpawnBatchPlanner.java,
+  4 skin textures under assets/skylyn_minecraft/textures/entity/worker_*.png.
+  Added M60B-STATUS.md / M60B-HOST-TEST.md.
+  Kept local test-env infra: wrapper, gradle.properties (JDK/proxy pins),
+  proxy_bridge.py / run-test-env.ps1 / README-test-env.md alongside upstream tools.
 
-  Build fix (local, recurring upstream defect): AutonomySession.java:19 again had
-  inv.count() (long) assigned to int — the M60 drop reintroduced the M59d2 bug.
-  Re-applied (int)Math.min(count, Integer.MAX_VALUE). Same class of defect each drop.
+  Build fix (local, recurring upstream defect — 3rd time): AutonomySession.java:19
+  again had inv.count() (long) assigned to int. Re-applied
+  (int)Math.min(count, Integer.MAX_VALUE). Expect this every new source drop.
 
-CORE REGRESSION (test-core.ps1, now with -ea assertions): 62/62 PASS, exit 0
+CORE REGRESSION (test-core.ps1, -ea assertions): 63/63 PASS, exit 0
 
-HOST BUILD: PASS (19s, cached deps)
+HOST BUILD: PASS (18s, cached deps)
   ./gradlew clean build -> BUILD SUCCESSFUL
-  Output: build/libs/skylyn-minecraft-neoforge-0.1.0-alpha.60.0.jar (615K, 335 classes)
-  Build gate satisfied: exactly one matching JAR; mods.toml version 0.1.0-alpha.60.0
-  matches build.gradle; SkyLynMod.class present.
+  Output: build/libs/skylyn-minecraft-neoforge-0.1.0-alpha.60.1.jar (644K, 344 classes)
+  Build gate satisfied: exactly one matching JAR; mods.toml version 0.1.0-alpha.60.1
+  matches build.gradle; SkyLynMod.class present; all 4 worker_*.png textures packed.
   Only 2 deprecation warnings (EventBusSubscriber.bus / Bus) — non-fatal.
+  Client-side model/presentation code compiled with the host — type-checked OK.
 
 INSTALLED TO GAME INSTANCE
   Target: E:/LocalGames/Minecraft/Minecraft-1.21.1/.minecraft/
-          versions/1.21.1-NeoForge_21.1.252/mods/skylyn-minecraft-neoforge-0.1.0-alpha.60.0.jar
-  Old M59d2 jar (alpha.59.9) REMOVED first (only one version installed).
+          versions/1.21.1-NeoForge_21.1.252/mods/skylyn-minecraft-neoforge-0.1.0-alpha.60.1.jar
+  Old M60 jar (alpha.60.0) REMOVED first (only one version installed).
   PCL2 version-isolated instance; mods dir lives inside the version folder.
   Game: MC 1.21.1 / NeoForge 21.1.252 — compatible with mods.toml range [21.1,21.2).
-  MD5 verified identical to build output: 3eb1a42c5e314a86adbb3ba956cb458e
-  SHA256: 013ffd4fb5c8605bf67e61cd228735b58231fac41e3f2ff8959a641c66110555
+  MD5 verified identical to build output: 8dd114a7ee2f4c00dcc1790487c7d9eb
+  SHA256: c8c6318410a92ebe71ae4422945fc665c5657c91c5007bf6d25198acf89b856b
   No other mods present (clean test environment).
 
-STATUS: awaiting real-client gameplay test by user (M60 gates G0-G6).
-  M60 is a work-candidate: spawn_survival grants 24-block horizontal / 12 vertical
-  scope, 7 game days, max 16 workers. No runtime result claimed; prior M59d2
-  evidence must NOT be reused as M60 proof.
+STATUS: awaiting real-client gameplay test by user (M60B host-test items 1-5).
+  Focus: continuous (non-stutter) straight-line movement, visible mining swing +
+  crack stages, held-item display, 4-actor batch spawn and mutual path/task
+  exclusivity. Record latest.log + short video; SKYLYN_MOVE continuous/retries/
+  peer_waits are the L3/L4 diagnostic keys. No runtime result claimed.
 
 Toolchain: JDK 21.0.2 C:/Users/haojun0823/.jdks/jdk-21.0.2
            Gradle 8.10.2 (wrapper -> local zip)

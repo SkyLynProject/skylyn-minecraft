@@ -160,7 +160,7 @@ final class CombatSession implements AutoCloseable {
 
   stopGuard(job);
   job.attempts++;
-  actor.swing(InteractionHand.MAIN_HAND);
+  actor.present(skylyn.minecraft.core.ActionPresentation.ATTACK,actor.getMainHandItem(),target.blockPosition(),9,true);
   float targetEffectiveHealth=effectiveHealth(target);
   boolean damaged=actor.doHurtTarget(target);
   float observedDamage=Math.max(0.0f,targetEffectiveHealth-effectiveHealth(target));

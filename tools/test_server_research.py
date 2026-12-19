@@ -11,4 +11,12 @@ class EvidenceTest(unittest.TestCase):
         self.assertEqual(result["actors"]["aa"]["kinds_observed"],{"ACQUIRE":1})
         self.assertEqual(result["outcomes"]["TASK_BLOCKED:ROAD"],1)
         self.assertEqual(result["actors"]["aa"]["last_tick"],4)
+    def test_movement_evidence(self):
+        text=["SKYLYN_MOVE actor=aa target=2, 0, 3 result=ARRIVED continuous=5 retries=0 peer_waits=1",
+              "SKYLYN_MOVE actor=aa target=4, 0, 5 result=BLOCKED_RETRY_LIMIT continuous=2 retries=4 peer_waits=3"]
+        result=evaluate(text)
+        self.assertEqual(result["movement"]["aa"]["continuous_transitions"],7)
+        self.assertEqual(result["movement"]["aa"]["peer_waits"],4)
+        self.assertEqual(result["movement"]["aa"]["results"]["ARRIVED"],1)
+        self.assertEqual(result["actors"],{})
 if __name__=="__main__":unittest.main()

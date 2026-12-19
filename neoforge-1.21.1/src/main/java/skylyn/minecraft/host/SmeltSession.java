@@ -24,7 +24,7 @@ final class SmeltSession implements AutoCloseable {
    try{result=FurnaceBackend.load(a,p,count);}catch(RuntimeException ex){result="TRANSFER_EFFECT_UNKNOWN";}
    batch.loaded(result.equals("LOADED_NOT_COOKED"));
    if(batch.state()!=FacilityBatch.State.WAIT_OUTPUT){claims.release(claim.get());statuses.put(a.getUUID(),result);return false;}
-   jobs.put(a.getUUID(),new Job(a,p.immutable(),f,claim.get(),batch,count));return true;
+   a.present(ActionPresentation.SMELT,new net.minecraft.world.item.ItemStack(Items.RAW_IRON),p,14,true);jobs.put(a.getUUID(),new Job(a,p.immutable(),f,claim.get(),batch,count));return true;
  }
  void stop(SkyLynMod.Actor a){var j=jobs.remove(a.getUUID());if(j!=null){j.batch.cancel();claims.release(j.claim);statuses.put(a.getUUID(),"CANCELLED_MATERIALS_LEFT_IN_FURNACE");}}
  private void finish(Job j,String status){jobs.remove(j.actor.getUUID());claims.release(j.claim);statuses.put(j.actor.getUUID(),status);}
@@ -47,6 +47,7 @@ final class SmeltSession implements AutoCloseable {
        if(result.equals("INVENTORY_FULL"))return;
        long delta=j.actor.inventory().snapshot().count("minecraft:iron_ingot")-before;
        j.batch.collected(result.equals("COLLECTED "+j.count)&&delta==j.count?j.count:0);
+       if(j.batch.state()==FacilityBatch.State.COMPLETE)j.actor.present(ActionPresentation.SMELT,j.actor.inventory().presentationStack("minecraft:iron_ingot"),j.pos,14,true);
        finish(j,j.batch.state().name());
      }
    }catch(RuntimeException ex){finish(j,"UNKNOWN_EXECUTION_EFFECT");}

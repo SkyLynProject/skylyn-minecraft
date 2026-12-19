@@ -33,6 +33,11 @@ final class ActorInventory {
      }
    }return false;
  }
+ /** Copy for presentation only; no inventory mutation or equipment insertion. */
+ ItemStack presentationStack(String key){
+   for(int i=0;i<items.getContainerSize();i++){var s=items.getItem(i);if(!s.isEmpty()&&BuiltInRegistries.ITEM.getKey(s.getItem()).toString().equals(key))return s.copyWithCount(1);}
+   return ItemStack.EMPTY;
+ }
  ItemStack insert(ItemStack input){return items.addItem(input.copy());}
  SimpleContainer stage(){
    var copy=new SimpleContainer(items.getContainerSize());

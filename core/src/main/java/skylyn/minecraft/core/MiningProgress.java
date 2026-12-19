@@ -15,5 +15,7 @@ public final class MiningProgress {
  public void cancel(){if(state!=State.SUBMITTED)state=State.CANCELLED;}
  public boolean submit(){if(state!=State.READY)return false;state=State.SUBMITTED;return true;}
  public int elapsed(){return elapsed;}
+ /** UI crack stage, 0..9; negative clears a cancelled/submitted overlay. */
+ public int crackStage(){return state==State.CANCELLED||state==State.SUBMITTED?-1:(int)Math.min(9,10L*elapsed/required);}
  public State state(){return state;}
 }

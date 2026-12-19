@@ -17,6 +17,7 @@ final class MiningSession implements AutoCloseable {
  private record Job(SkyLynMod.Actor actor,ServerLevel level,BlockPos pos,BlockState original,Future<MiningAdvisor.Estimate> estimate,skylyn.minecraft.core.ResourceClaims.Claim claim,int slot,net.minecraft.world.item.ItemStack tool,skylyn.minecraft.core.ActionGate.Ticket ticket){}
  private final Map<UUID,Job> jobs=new LinkedHashMap<>();
  private final Map<UUID,MiningProgress> progress=new HashMap<>();
+ private final Map<UUID,Integer> crackStages=new HashMap<>();
  private final Map<UUID,String> statuses=new HashMap<>();
  private final ExecutorService worker;
  private final skylyn.minecraft.core.ResourceClaims claims=new skylyn.minecraft.core.ResourceClaims();
@@ -39,17 +40,18 @@ final class MiningSession implements AutoCloseable {
    if(!valid(a,l,p,state))return false;
    int slot=-1;
    var tool=net.minecraft.world.item.ItemStack.EMPTY;
-   if(state.requiresCorrectToolForDrops()){
+   {
      var candidates=new ArrayList<skylyn.minecraft.core.ToolAdvisor.Tool>();
      for(int i=0;i<36;i++){
        var stack=a.inventory().toolAt(i);
        if(stack.isEmpty()||!stack.isDamageableItem())continue;
        if(!BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace().equals("minecraft")||stack.isEnchanted()||stack.getCount()!=1)continue;
-       candidates.add(new skylyn.minecraft.core.ToolAdvisor.Tool(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),i,stack.getDestroySpeed(state),stack.isCorrectToolForDrops(state),stack.getMaxDamage()-stack.getDamageValue(),true));
+       if(!state.requiresCorrectToolForDrops()&&stack.getDestroySpeed(state)<=1)continue;
+       candidates.add(new skylyn.minecraft.core.ToolAdvisor.Tool(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),i,stack.getDestroySpeed(state),!state.requiresCorrectToolForDrops()||stack.isCorrectToolForDrops(state),stack.getMaxDamage()-stack.getDamageValue(),true));
      }
      var selected=skylyn.minecraft.core.ToolAdvisor.choose(candidates,state.getDestroySpeed(l,p));
-     if(selected.isEmpty())return false;
-     slot=selected.get().slot();tool=a.inventory().toolAt(slot);
+     if(selected.isEmpty()&&state.requiresCorrectToolForDrops())return false;
+     if(selected.isPresent()){slot=selected.get().slot();tool=a.inventory().toolAt(slot);}
    }
    var evidence=new MiningAdvisor.Evidence(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(),state.getDestroySpeed(l,p),slot<0?1:tool.getDestroySpeed(state),true,true);
    var claim=claims.acquire(l.dimension().location()+":"+p.asLong(),a.getUUID(),UUID.randomUUID(),tick,1200);
@@ -60,8 +62,11 @@ final class MiningSession implements AutoCloseable {
    }catch(RejectedExecutionException ex){claims.release(claim.get());return false;}
  }
  void stop(SkyLynMod.Actor a){
-   var id=a.getUUID();gate.revoke(id);var j=jobs.remove(id);if(j!=null){j.estimate.cancel(true);claims.release(j.claim); }
+   var id=a.getUUID();gate.revoke(id);var j=jobs.remove(id);if(j!=null){j.estimate.cancel(true);claims.release(j.claim);clearCracks(j);a.clearPresentation(skylyn.minecraft.core.ActionPresentation.MINE);}
    var p=progress.remove(id);if(p!=null)p.cancel();statuses.put(id,"STOPPED");
+ }
+ private void clearCracks(Job j){
+   if(crackStages.remove(j.actor.getUUID())!=null)j.level.destroyBlockProgress(j.actor.getId(),j.pos,-1);
  }
  boolean active(SkyLynMod.Actor a){return jobs.containsKey(a.getUUID());}
  String status(SkyLynMod.Actor a){return statuses.getOrDefault(a.getUUID(),"IDLE");}
@@ -80,7 +85,13 @@ final class MiningSession implements AutoCloseable {
        }catch(InterruptedException ex){Thread.currentThread().interrupt();return;}
         catch(ExecutionException|CancellationException ex){stop(j.actor);statuses.put(id,"PLANNER_ERROR");continue;}
      }
-     if(p.advance(true)==MiningProgress.State.READY&&p.submit()){
+     var state=p.advance(true);
+     // The arm, displayed inventory tool and crack overlay reflect real admitted progress.
+     j.actor.present(skylyn.minecraft.core.ActionPresentation.MINE,j.tool,j.pos,8,p.elapsed()==1||p.elapsed()%6==0);
+     int stage=p.crackStage();
+     var old=crackStages.put(id,stage);
+     if(old==null||old!=stage)j.level.destroyBlockProgress(j.actor.getId(),j.pos,stage);
+     if(state==MiningProgress.State.READY&&p.submit()){
        // Native block destruction and loot context, not player break-event parity.
        if(!gate.admit(j.ticket,j.claim.epoch(),tick)){stop(j.actor);statuses.put(id,"ADMISSION_REJECTED");continue;}
        // Explicit tool loot context for the restricted vanilla stone backend.
@@ -97,7 +108,7 @@ final class MiningSession implements AutoCloseable {
            }
            return accepted;
          });
-       jobs.remove(id);progress.remove(id);claims.release(j.claim);
+       clearCracks(j);jobs.remove(id);progress.remove(id);claims.release(j.claim);
        statuses.put(id,result);
        }catch(RuntimeException ex){stop(j.actor);statuses.put(id,"EXECUTION_ERROR_EFFECT_UNKNOWN");}
      }else statuses.put(id,"MINING ticks="+p.elapsed());

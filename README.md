@@ -1,6 +1,6 @@
-# M60 / alpha.60.0 实战自治候选
+# M60b / alpha.60.1 连续动作与多人协调实验
 
-请先阅读 **M60-HOST-TEST.md** 与 **M60-STATUS.md**。旧版以下文档仅供历史参考。M60 使用 /skylyn spawn_survival 进入新运行时；勿用旧的诊断指令替代自治。
+请先阅读 **M60B-HOST-TEST.md** 与 **M60B-STATUS.md**。原 M60 文档为历史参考。使用 /skylyn spawn_survival 4 一次召唤最多 16 个自治 Actor；无需逐项指挥。客户端和服务端必须安装同版本。
 
 # SkyLyn Minecraft — M4.2f / alpha.42 development
 Java 17 core / NeoForge 1.21.1 Java 21. Forge 1.20.1 reserved. This archive carries alpha.41 forward with directional projectile threat observation.
