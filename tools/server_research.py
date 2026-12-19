@@ -4,9 +4,10 @@ Requires an already installed and EULA-accepted *disposable* server, with this b
 in mods/. Console never directs actor work. No client or RCON is needed.
 """
 import argparse, collections, hashlib, json, os, pathlib, queue, re, subprocess, sys, threading, time, zipfile
-VERSION = "0.1.0-alpha.60.1"
+VERSION = "0.1.0-alpha.60.2"
 EVENT = re.compile(r"SKYLYN_WORK tick=(\d+) actor=([0-9a-f-]+) task=(\S+) event=(\S+) pos=([^\n]*)")
-MOVE = re.compile(r"SKYLYN_MOVE actor=([0-9a-f-]+) target=.*? result=(\S+) continuous=(\d+) retries=(\d+) peer_waits=(\d+)")
+MOVE = re.compile(r"SKYLYN_MOVE actor=([0-9a-f-]+) target=.*? result=(\S+) continuous=(\d+) retries=(\d+) peer_waits=(\d+)(?: drive_ticks=(\d+) wait_ticks=(\d+) distance=([0-9.]+))?")
+PERF = re.compile(r"SKYLYN_PERF tick=(\d+) actors=(\d+) mod_avg_ms=([0-9.]+) mod_max_ms=([0-9.]+) move_avg_ms=([0-9.]+) production_avg_ms=([0-9.]+) settlement_avg_ms=([0-9.]+) queue=(\d+) catalog=(\S+) interval_ms=([0-9.]+)")
 def digest(p):
     h=hashlib.sha256()
     with p.open("rb") as f:
@@ -24,23 +25,36 @@ def read_mods(root):
         except (OSError,zipfile.BadZipFile) as e: raise ValueError(f"invalid mod {p}: {e}")
     return mods
 def evaluate(lines):
-    actors={}; events=collections.Counter(); outcomes=collections.Counter(); movement={}
+    actors={}; events=collections.Counter(); outcomes=collections.Counter(); movement={}; performance=[]; facilities={}; station_users={}
     for line in lines:
+        perf=PERF.search(line)
+        if perf:
+            tick,count,mean,peak,move,production,settlement,q,catalog,interval=perf.groups()
+            performance.append({"tick":int(tick),"actors":int(count),"mod_avg_ms":float(mean),"mod_max_ms":float(peak),
+                                "move_avg_ms":float(move),"production_avg_ms":float(production),"settlement_avg_ms":float(settlement),
+                                "queue":int(q),"catalog":catalog,"post_tick_interval_ms":float(interval)})
         mm=MOVE.search(line)
         if mm:
-            actor,result,continuous,retries,waits=mm.groups()
-            stats=movement.setdefault(actor,{"results":collections.Counter(),"continuous_transitions":0,"retries":0,"peer_waits":0})
+            actor,result,continuous,retries,waits,drive,waiting,distance=mm.groups()
+            stats=movement.setdefault(actor,{"results":collections.Counter(),"continuous_transitions":0,"retries":0,"peer_waits":0,"drive_ticks":0,"wait_ticks":0,"distance_blocks":0.0})
             stats["results"][result]+=1;stats["continuous_transitions"]+=int(continuous);stats["retries"]+=int(retries);stats["peer_waits"]+=int(waits)
+            if drive is not None:stats["drive_ticks"]+=int(drive);stats["wait_ticks"]+=int(waiting);stats["distance_blocks"]+=float(distance)
         m=EVENT.search(line)
         if not m: continue
         tick,actor,task,event,detail=m.groups()
         v=actors.setdefault(actor,{"events":collections.Counter(),"first_tick":int(tick),"last_tick":int(tick),"kinds_observed":collections.Counter()})
         events[event]+=1;v["events"][event]+=1;v["last_tick"]=int(tick)
+        if event=="FACILITY_SHARED":
+            group=re.search(r"group=(\S+)",detail);role=re.search(r"role=(\S+)",detail)
+            if group and role:facilities.setdefault(group.group(1),collections.Counter())[role.group(1)]+=1
+        if event=="DECISION" and "kind=PRODUCE " in detail:
+            site=re.search(r"site=(-?\d+)",detail)
+            if site:station_users.setdefault(site.group(1),set()).add(actor)
         if event in ("EFFECT_OBSERVED","TASK_BLOCKED","COMBAT_REPORT","BLOCK_OBSERVED"):
             kind=re.search(r"kind=(\w+)",detail);key=f"{event}:{kind.group(1) if kind else 'unspecified'}";outcomes[key]+=1
             if event=="EFFECT_OBSERVED" and kind:v["kinds_observed"][kind.group(1)]+=1
-    return {"actors":actors,"events":events,"outcomes":outcomes,"movement":movement,
-            "note":"Host telemetry labels are not independent verification of block/inventory effects, causal contributions or survival."}
+    return {"actors":actors,"events":events,"outcomes":outcomes,"movement":movement,"performance":performance,"confirmed_facility_events":facilities,"production_site_decision_actors":{k:sorted(v) for k,v in station_users.items()},
+            "note":"Host telemetry labels are not independent verification of effects or survival. mod_* is measured hook cost, not full server MSPT; post_tick_interval_ms includes pauses."}
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--server-dir",type=pathlib.Path,required=True)

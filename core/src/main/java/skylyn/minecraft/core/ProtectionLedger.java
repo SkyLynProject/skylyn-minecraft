@@ -9,6 +9,7 @@ public final class ProtectionLedger {
  public ProtectionLedger(int capacity){if(capacity<1)throw new IllegalArgumentException();this.capacity=capacity;}
  public void touch(Cell cell){Objects.requireNonNull(cell);if(touched.contains(cell))return;if(touched.size()>=capacity){saturated=true;return;}touched.add(cell);}
  public boolean protectedAt(Cell cell){return saturated||touched.contains(cell);}
+ public boolean empty(){return !saturated&&touched.isEmpty();}
  public boolean saturated(){return saturated;}
  public Set<Cell> snapshot(){return Set.copyOf(touched);}
  public void failClosed(){saturated=true;}

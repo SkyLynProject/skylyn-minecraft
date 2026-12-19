@@ -28,7 +28,7 @@ final class PickupSession implements AutoCloseable {
  void assignScoped(SkyLynMod.Actor a,String item,int count,java.util.function.Predicate<ItemEntity> limit){assignApproaching(a,item,count);limits.put(a.getUUID(),limit);}
  private boolean permitted(Job j,ItemEntity e){var f=limits.get(j.actor.getUUID());return f==null||f.test(e);}
  private void clearApproach(SkyLynMod.Actor a){var x=approaches.remove(a.getUUID());if(x!=null)move.stopOwned(a,x.handle());}
- void stop(SkyLynMod.Actor a){clearApproach(a);roaming.remove(a.getUUID());limits.remove(a.getUUID());jobs.remove(a.getUUID());status.put(a.getUUID(),"STOPPED");}
+ void stop(SkyLynMod.Actor a){clearApproach(a);roaming.remove(a.getUUID());limits.remove(a.getUUID());jobs.remove(a.getUUID());var f=pending.remove(a.getUUID());if(f!=null)f.cancel(true);status.put(a.getUUID(),"STOPPED");}
  boolean active(SkyLynMod.Actor a){return jobs.containsKey(a.getUUID());}
  String status(SkyLynMod.Actor a){return status.getOrDefault(a.getUUID(),"IDLE");}
  private static String key(ItemEntity e){return BuiltInRegistries.ITEM.getKey(e.getItem().getItem()).toString();}
@@ -100,9 +100,11 @@ final class PickupSession implements AutoCloseable {
      }catch(InterruptedException ex){Thread.currentThread().interrupt();}
       catch(ExecutionException|CancellationException ex){status.put(entry.getKey(),"PLANNER_ERROR");}
    }
-   if(tick%4!=0||jobs.isEmpty())return;
-   var active=List.copyOf(jobs.values());Job j=active.get(Math.floorMod(cursor++,active.size()));
-   if(pending.containsKey(j.actor.getUUID())||!live(j))return;
+   if(jobs.isEmpty())return;
+   var active=List.copyOf(jobs.values());int n=Math.min(4,active.size());
+   for(int i=0;i<n;i++){Job j=active.get(Math.floorMod(cursor++,active.size()));if(!pending.containsKey(j.actor.getUUID())&&live(j))observe(j);}
+ }
+ private void observe(Job j){
    var drops=new ArrayList<PickupAdvisor.Drop>();
    int inspected=0;
    for(var e:j.actor.level().getEntitiesOfClass(ItemEntity.class,j.actor.getBoundingBox().inflate(1.5),x->x.isAlive()&&!x.hasPickUpDelay()&&key(x).equals(j.item))){
@@ -124,8 +126,7 @@ final class PickupSession implements AutoCloseable {
      }
    }
    var q=new PickupAdvisor.Query(j.actor.getUUID(),j.epoch,tick,j.item,drops);
-   try{pending.put(q.actor(),worker.submit(()->new Reply(q.actor(),q.epoch(),PickupAdvisor.choose(q))));}
-   catch(RejectedExecutionException ignored){}
+   if(!drops.isEmpty())pending.put(q.actor(),CompletableFuture.completedFuture(new Reply(q.actor(),q.epoch(),PickupAdvisor.choose(q))));
  }
  @Override public void close(){for(var j:List.copyOf(jobs.values()))stop(j.actor);jobs.clear();pending.values().forEach(f->f.cancel(true));pending.clear();status.clear();}
 }

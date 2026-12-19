@@ -49,16 +49,17 @@ public final class ClientRegistration {
      var offPose=a.getOffhandItem().isEmpty()?ArmPose.EMPTY:ArmPose.ITEM;
      if(a.isUsingItem()&&a.getUsedItemHand()==net.minecraft.world.InteractionHand.OFF_HAND&&a.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD))offPose=ArmPose.BLOCK;
      rightArmPose=right?activePose:offPose;leftArmPose=right?offPose:activePose;
+     body.yRot=0;rightArm.zRot=0;leftArm.zRot=0;
      super.setupAnim(a,limbSwing,limbAmount,age,yaw,pitch);
      ModelPart active=right?rightArm:leftArm,off=right?leftArm:rightArm;
      float direction=right?1f:-1f;
-     // Mining and melee retain native server-triggered swing interpolation.
-     // Only presentation poses are overridden; no client-side effects or task advancement.
-     switch(action){
-       case EAT -> {active.xRot=-1.65f+.12f*(float)Math.sin(age*.65f);active.yRot=-.38f*direction;active.zRot=.12f*direction;}
-       case CRAFT, TRANSFER, SMELT -> {off.xRot=-.75f;off.yRot=.20f*direction;}
-       case PICKUP, HARVEST, PLACE -> {if(attackTime<.01f)active.xRot=-.65f;}
-       default -> {}
+     // Explicit pose from authoritative synchronized action; independent of native swing update timing.
+     var work=skylyn.minecraft.core.ActionPose.at(action,a.presentationAge(age));
+     if(work!=null){
+       active.xRot=work.mainX();active.yRot=work.mainY()*direction;active.zRot=.12f*direction;
+       off.xRot=work.otherX();body.yRot=work.bodyYaw()*direction;
+       head.xRot=Math.max(-1.5f,Math.min(1.5f,head.xRot+work.headPitch()));
+       jacket.copyFrom(body);hat.copyFrom(head);
      }
      rightSleeve.copyFrom(rightArm);leftSleeve.copyFrom(leftArm);
    }

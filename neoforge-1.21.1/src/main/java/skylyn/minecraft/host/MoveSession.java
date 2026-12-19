@@ -32,7 +32,7 @@ final class MoveSession implements AutoCloseable {
  private enum EdgeCheck { CLEAR, BLOCKED, THREAT_DENSITY_LIMIT }
  private static final class Job {
  final SkyLynMod.Actor actor;final ServerLevel level;final BlockPos target;final UUID ignoredThreat;final long deadline;
- Scan scan;Future<VoxelSearch.Answer> future;BlockPos origin,stepOrigin,step;long stepDeadline,waitSince=-1;String reservedCell;int uninterruptedTransitions,peerWaits;boolean shortcutChecked;
+ Scan scan;Future<VoxelSearch.Answer> future;BlockPos origin,stepOrigin,step;long stepDeadline,waitSince=-1;String reservedCell;int uninterruptedTransitions,peerWaits,driveTicks,waitTicks;double traveled;Vec3 lastPosition;boolean shortcutChecked;
  final ArrayDeque<Cell> route=new ArrayDeque<>();final LinkedHashMap<Cell,VoxelObservation> memory=new LinkedHashMap<>();final Set<Cell> visitedWaypoints=new HashSet<>();Cell pendingWaypoint;int failures;
  Job(SkyLynMod.Actor a,ServerLevel l,BlockPos p,UUID ignored,long t){actor=a;level=l;target=p.immutable();ignoredThreat=ignored;deadline=t+2400;}
  }
@@ -54,7 +54,11 @@ final class MoveSession implements AutoCloseable {
  private static Cell cell(BlockPos p){return new Cell(p.getX(),p.getY(),p.getZ());}
  private static BlockPos pos(Cell c){return new BlockPos(c.x(),c.y(),c.z());}
  private static boolean known(ServerLevel l,BlockPos p){return !l.isOutsideBuildHeight(p)&&l.hasChunkAt(p)&&l.getWorldBorder().isWithinBounds(p);}
- private static boolean air(ServerLevel l,BlockPos p){return known(l,p)&&l.getBlockState(p).isAir();}
+ // Air in the voxel solver means body clearance, not a literal air block.
+ private static boolean clearBody(ServerLevel l,BlockPos p,BlockState state){
+   return state.isAir()||state.getFluidState().isEmpty()&&state.getCollisionShape(l,p).isEmpty();
+ }
+ private static boolean air(ServerLevel l,BlockPos p){return known(l,p)&&clearBody(l,p,l.getBlockState(p));}
  private static boolean hazardous(BlockState state){
    return state.is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK)
        ||state.is(net.minecraft.world.level.block.Blocks.CACTUS)
@@ -69,13 +73,13 @@ final class MoveSession implements AutoCloseable {
  }
  private static boolean visibleCell(SkyLynMod.Actor a,ServerLevel l,BlockPos p){
    if(!known(l,p))return false;
-   var hit=l.clip(new net.minecraft.world.level.ClipContext(a.getEyePosition(),Vec3.atCenterOf(p),net.minecraft.world.level.ClipContext.Block.OUTLINE,net.minecraft.world.level.ClipContext.Fluid.NONE,a));
+   var hit=l.clip(new net.minecraft.world.level.ClipContext(a.getEyePosition(),Vec3.atCenterOf(p),net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,a));
    return hit.getType()==net.minecraft.world.phys.HitResult.Type.MISS
        ||hit instanceof net.minecraft.world.phys.BlockHitResult block&&block.getBlockPos().equals(p);
  }
  private static boolean occupiable(ServerLevel l,BlockPos p){return air(l,p)&&air(l,p.above())&&known(l,p.below())
      &&l.getBlockState(p.below()).isFaceSturdy(l,p.below(),Direction.UP);}
- private static boolean stand(ServerLevel l,BlockPos p){return occupiable(l,p)&&!hazardous(l.getBlockState(p))
+ static boolean stand(ServerLevel l,BlockPos p){return occupiable(l,p)&&!hazardous(l.getBlockState(p))
      &&!hazardous(l.getBlockState(p.above()))&&!hazardous(l.getBlockState(p.below()));}
  private static ThreatObservation observeHostiles(ServerLevel level,SkyLynMod.Actor actor,UUID ignoredThreat){
    var candidates=level.getEntitiesOfClass(Mob.class,actor.getBoundingBox().inflate(SENSOR_RADIUS),mob->mob.isAlive()&&mob instanceof Enemy
@@ -168,16 +172,27 @@ final class MoveSession implements AutoCloseable {
    var start=cell(j.actor.blockPosition());var goal=cell(j.target);
    var seen=observeHostiles(j.level,j.actor,j.ignoredThreat);if(seen.saturated())return false;
    var threats=threatSources(seen.hostiles(),j.actor);
+   List<Cell> best=List.of();
    for(boolean xFirst:new boolean[]{true,false}){
-     var path=ContinuousRoute.corridor(start,goal,xFirst,7);
-     if(path.isEmpty())continue;
-     boolean clear=true;
+     var path=ContinuousRoute.prefix(start,goal,xFirst,7);
+     var accepted=new ArrayList<Cell>();
      for(int i=1;i<path.size();i++){
        var a=pos(path.get(i-1));var b=pos(path.get(i));
-       if(!geometry(j.level,a,b,j.actor)||!visibleCell(j.actor,j.level,b)||!visibleCell(j.actor,j.level,b.above())||!threatSafeEdge(a,b,threats)||peerBlocked(j,b)){clear=false;break;}
+       if(!geometry(j.level,a,b,j.actor)||!visibleCell(j.actor,j.level,b)||!visibleCell(j.actor,j.level,b.above())||!threatSafeEdge(a,b,threats)||peerBlocked(j,b)||j.visitedWaypoints.contains(path.get(i)))break;
+       accepted.add(path.get(i));
      }
-     if(clear){j.route.addAll(path.subList(1,path.size()));return true;}
-   }return false;
+     if(accepted.size()>best.size())best=List.copyOf(accepted);
+   }
+   if(best.isEmpty()||best.size()<2&&!best.get(0).equals(goal))return false;
+   j.route.addAll(best);
+   var endpoint=best.get(best.size()-1);if(!endpoint.equals(goal))j.pendingWaypoint=endpoint;
+   return true;
+ }
+ boolean destinationAvailable(SkyLynMod.Actor a,BlockPos p){
+   if(!(a.level() instanceof ServerLevel l))return false;
+   if(!transit.free(l.dimension().location()+":"+p.asLong(),a.getUUID(),tick))return false;
+   for(var j:jobs.values())if(j.actor!=a&&j.level==l&&j.target.equals(p))return false;
+   return l.getEntitiesOfClass(SkyLynMod.Actor.class,new net.minecraft.world.phys.AABB(p),peer->peer!=a&&peer.isAlive()).isEmpty();
  }
  /** Issue the next already accepted edge immediately; sensing is never a per-step barrier. */
  private boolean beginNext(Job j){
@@ -193,7 +208,7 @@ final class MoveSession implements AutoCloseable {
      return false;
    }
    j.waitSince=-1;j.reservedCell=key;j.route.removeFirst();j.stepOrigin=from.immutable();j.step=next;j.stepDeadline=tick+60;
-   var v=Vec3.atBottomCenterOf(next);j.actor.getMoveControl().setWantedPosition(v.x,v.y,v.z,1.0);
+   var v=Vec3.atBottomCenterOf(next);j.actor.getMoveControl().setWantedPosition(v.x,v.y,v.z,1.10);
    if(next.getY()>from.getY())j.actor.getJumpControl().jump();
    return true;
  }
@@ -315,7 +330,7 @@ final class MoveSession implements AutoCloseable {
  private void halt(SkyLynMod.Actor a){a.getNavigation().stop();a.getMoveControl().setWantedPosition(a.getX(),a.getY(),a.getZ(),0);}
  void stop(SkyLynMod.Actor a){var j=jobs.remove(a.getUUID());if(j!=null){releaseStep(j);if(j.future!=null)j.future.cancel(true);}halt(a);statuses.put(a.getUUID(),"STOPPED");}
  private void finish(Job j,String s){
-   System.out.println("SKYLYN_MOVE actor="+j.actor.getUUID()+" target="+j.target.toShortString()+" result="+s+" continuous="+j.uninterruptedTransitions+" retries="+j.failures+" peer_waits="+j.peerWaits);
+   SkyLynMod.LOG.info("SKYLYN_MOVE actor="+j.actor.getUUID()+" target="+j.target.toShortString()+" result="+s+" continuous="+j.uninterruptedTransitions+" retries="+j.failures+" peer_waits="+j.peerWaits+" drive_ticks="+j.driveTicks+" wait_ticks="+j.waitTicks+" distance="+Math.round(j.traveled*100)/100.0);
    stop(j.actor);statuses.put(j.actor.getUUID(),s);
  }
  private boolean live(Job j){return j.actor.isAlive()&&!j.actor.isRemoved()&&j.actor.level()==j.level&&j.level.getEntity(j.actor.getUUID())==j.actor;}
@@ -333,7 +348,7 @@ final class MoveSession implements AutoCloseable {
  if(visibleCell(j.actor,j.level,q)){
    var c=cell(q);s.observed.add(c);
    var state=j.level.getBlockState(q);
-   if(state.isAir())s.air.add(c);
+   if(clearBody(j.level,q,state))s.air.add(c);
    if(hazardous(state))s.hazardous.add(c);
  }
  }
@@ -341,9 +356,9 @@ final class MoveSession implements AutoCloseable {
  var observedThreats=observeHostiles(j.level,j.actor,j.ignoredThreat);
  if(observedThreats.saturated()){finish(j,"THREAT_DENSITY_LIMIT");return;}
  var threats=threatSources(observedThreats.hostiles(),j.actor);
- s.observed.add(cell(p));s.air.remove(cell(p));s.hazardous.remove(cell(p));if(known(j.level,p)){var state=j.level.getBlockState(p);if(state.isAir()||hazardous(state))s.air.add(cell(p));if(hazardous(state))s.hazardous.add(cell(p));}
- var head=p.above();s.observed.add(cell(head));s.air.remove(cell(head));s.hazardous.remove(cell(head));if(known(j.level,head)){var state=j.level.getBlockState(head);if(state.isAir()||hazardous(state))s.air.add(cell(head));if(hazardous(state))s.hazardous.add(cell(head));}
- var currentSupport=p.below();s.observed.add(cell(currentSupport));s.air.remove(cell(currentSupport));s.hazardous.remove(cell(currentSupport));if(known(j.level,currentSupport)){var state=j.level.getBlockState(currentSupport);if(state.isAir())s.air.add(cell(currentSupport));if(hazardous(state))s.hazardous.add(cell(currentSupport));}
+ s.observed.add(cell(p));s.air.remove(cell(p));s.hazardous.remove(cell(p));if(known(j.level,p)){var state=j.level.getBlockState(p);if(clearBody(j.level,p,state)||hazardous(state))s.air.add(cell(p));if(hazardous(state))s.hazardous.add(cell(p));}
+ var head=p.above();s.observed.add(cell(head));s.air.remove(cell(head));s.hazardous.remove(cell(head));if(known(j.level,head)){var state=j.level.getBlockState(head);if(clearBody(j.level,head,state)||hazardous(state))s.air.add(cell(head));if(hazardous(state))s.hazardous.add(cell(head));}
+ var currentSupport=p.below();s.observed.add(cell(currentSupport));s.air.remove(cell(currentSupport));s.hazardous.remove(cell(currentSupport));if(known(j.level,currentSupport)){var state=j.level.getBlockState(currentSupport);if(clearBody(j.level,currentSupport,state))s.air.add(cell(currentSupport));if(hazardous(state))s.hazardous.add(cell(currentSupport));}
  if(j.actor.isOnFire())s.hazardous.add(cell(p));
  s.standingChecked.add(cell(p));if(s.air.contains(cell(p))&&s.air.contains(cell(head))&&known(j.level,currentSupport)
      &&j.level.getBlockState(currentSupport).isFaceSturdy(j.level,currentSupport,Direction.UP))s.standing.add(cell(p));
@@ -378,6 +393,8 @@ final class MoveSession implements AutoCloseable {
  // Every actor consumes its ready route at native tick cadence. Full scans remain globally budgeted.
  for(var j:List.copyOf(jobs.values())){
    if(!live(j)||tick>j.deadline){finish(j,"INVALID_OR_TIMEOUT");continue;}
+   var current=j.actor.position();if(j.lastPosition!=null){double dx=current.x-j.lastPosition.x,dz=current.z-j.lastPosition.z;j.traveled+=Math.sqrt(dx*dx+dz*dz);}
+   j.lastPosition=current;if(j.step!=null)j.driveTicks++;else j.waitTicks++;
    if(centered(j,j.target)||j.step==null&&j.actor.onGround()&&j.actor.blockPosition().equals(j.target)){finish(j,"ARRIVED");continue;}
    if(j.step!=null){
      var next=j.route.peekFirst();boolean reached=ContinuousRoute.advance(cell(j.stepOrigin),cell(j.step),next,cell(j.actor.blockPosition()),j.actor.onGround(),centered(j,j.step));
@@ -396,7 +413,7 @@ final class MoveSession implements AutoCloseable {
        // A newly occupied cell invalidates forward movement. Wait/replan rather than push through.
        retry(j);continue;
      }
-     var v=Vec3.atBottomCenterOf(j.step);j.actor.getMoveControl().setWantedPosition(v.x,v.y,v.z,1.0);
+     var v=Vec3.atBottomCenterOf(j.step);j.actor.getMoveControl().setWantedPosition(v.x,v.y,v.z,1.10);
      continue;
    }
    if(!j.route.isEmpty())beginNext(j);
@@ -417,10 +434,13 @@ final class MoveSession implements AutoCloseable {
    }catch(InterruptedException ex){Thread.currentThread().interrupt();finish(j,"INTERRUPTED");return;}
     catch(ExecutionException|RuntimeException ex){finish(j,"MOVEMENT_ERROR");}
  }
- var scanning=jobs.values().stream().filter(j->j.step==null&&j.route.isEmpty()&&j.future==null).toList();if(scanning.isEmpty())return;
+ int quick=0;
+ for(var j:List.copyOf(jobs.values()))if(j.step==null&&j.route.isEmpty()&&j.future==null&&!j.shortcutChecked&&quick++<4){
+   try{if(shortcut(j))beginNext(j);}catch(RuntimeException ex){finish(j,"MOVEMENT_ERROR");}
+ }
+ var scanning=jobs.values().stream().filter(j->j.step==null&&j.route.isEmpty()&&j.future==null&&j.shortcutChecked).toList();if(scanning.isEmpty())return;
  var j=scanning.get(Math.floorMod(cursor++,scanning.size()));
- try{if(shortcut(j))beginNext(j);else capture(j);}
- catch(RuntimeException ex){finish(j,"MOVEMENT_ERROR");}
+ try{capture(j);}catch(RuntimeException ex){finish(j,"MOVEMENT_ERROR");}
  }
  public void close(){for(var j:List.copyOf(jobs.values()))stop(j.actor);statuses.clear();}
 }

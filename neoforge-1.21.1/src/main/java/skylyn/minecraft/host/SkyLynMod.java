@@ -18,6 +18,7 @@ import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.network.chat.Component;
 @Mod("skylyn_minecraft")
 public final class SkyLynMod {
+ static final org.slf4j.Logger LOG=org.slf4j.LoggerFactory.getLogger("SkyLynMinecraft");
  public static final DeferredRegister<EntityType<?>> TYPES=DeferredRegister.create(Registries.ENTITY_TYPE,"skylyn_minecraft");
  public static final java.util.function.Supplier<EntityType<Actor>> ACTOR=TYPES.register("actor",()->EntityType.Builder.of(Actor::new,MobCategory.MISC).sized(0.6f,1.8f).build("skylyn_minecraft:actor"));
  private static SkyLynMod instance;
@@ -58,9 +59,25 @@ public final class SkyLynMod {
  private void humanInteract(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e){
    if(settlement!=null&&e.getLevel() instanceof net.minecraft.server.level.ServerLevel l&&settlement.infrastructureAt(l,e.getPos()))HumanProtection.touch(l,e.getPos());
  }
- private void started(ServerStartedEvent e){HumanProtection.open(e.getServer());MiningAuthority.clear();cognition=new java.util.concurrent.ThreadPoolExecutor(4,4,0,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<>(64),new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());session=new MoveSession(cognition);maintenance=new MaintenanceSession(this::legacyBusy,this::legacyOtherBusy,session,cognition);pickup=new PickupSession(cognition,session);mining=new MiningSession(cognition);production=new ProductionSession(cognition);gather=new GatherSession(session,mining,pickup,production);smelt=new SmeltSession();toolGoal=new ToolGoalSession(cognition,gather,production,session,smelt);combat=new CombatSession(session);guard=new GuardSession(session,this::busy);team=new TeamSession(session,this::busy);strategy=new StrategySession(team);settlement=new SettlementSession(session,mining,pickup,production,combat,smelt);}
+ private void started(ServerStartedEvent e){HumanProtection.open(e.getServer());MiningAuthority.clear();cognition=new java.util.concurrent.ThreadPoolExecutor(4,4,0,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<>(64),new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());session=new MoveSession(cognition);maintenance=new MaintenanceSession(this::legacyBusy,this::legacyOtherBusy,session,cognition);pickup=new PickupSession(cognition,session);mining=new MiningSession(cognition);production=new ProductionSession(cognition);production.warm(e.getServer().overworld());gather=new GatherSession(session,mining,pickup,production);smelt=new SmeltSession();toolGoal=new ToolGoalSession(cognition,gather,production,session,smelt);combat=new CombatSession(session);guard=new GuardSession(session,this::busy);team=new TeamSession(session,this::busy);strategy=new StrategySession(team);settlement=new SettlementSession(session,mining,pickup,production,combat,smelt);}
  private void stopping(ServerStoppingEvent e){if(settlement!=null){settlement.close();settlement=null;}if(maintenance!=null){maintenance.close();maintenance=null;}HumanProtection.close();MiningAuthority.clear();if(session!=null){strategy.close();strategy=null;team.close();team=null;guard.close();guard=null;combat.close();combat=null;toolGoal.close();toolGoal=null;smelt.close();smelt=null;gather.close();gather=null;pickup.close();pickup=null;session.close();session=null;mining.close();mining=null;production.close();production=null;cognition.shutdownNow();cognition=null;}}
- private void tick(ServerTickEvent.Post e){if(session!=null){settlement.beforeTick();maintenance.beforeMovement();session.tick(e.getServer());pickup.tick();mining.tick();production.tick();gather.tick();smelt.tick();toolGoal.tick();combat.tick();team.tick();strategy.tick();guard.tick();settlement.tick();if(e.getServer().getTickCount()%20==0){cognition.purge();maintenance.tick();}}}
+ private long perfSum,perfMax,perfMove,perfProduction,perfSettlement,perfWindowStart;private int perfSamples;
+ private void tick(ServerTickEvent.Post e){
+   if(session==null)return;
+   long start=System.nanoTime();if(perfSamples==0)perfWindowStart=start;settlement.beforeTick();maintenance.beforeMovement();
+   long stamp=System.nanoTime();session.tick(e.getServer());perfMove+=System.nanoTime()-stamp;
+   pickup.tick();mining.tick();stamp=System.nanoTime();production.tick();perfProduction+=System.nanoTime()-stamp;
+   gather.tick();smelt.tick();toolGoal.tick();combat.tick();team.tick();strategy.tick();guard.tick();
+   stamp=System.nanoTime();settlement.tick();perfSettlement+=System.nanoTime()-stamp;
+   if(e.getServer().getTickCount()%20==0){cognition.purge();maintenance.tick();}
+   long elapsed=System.nanoTime()-start;perfSum+=elapsed;perfMax=Math.max(perfMax,elapsed);perfSamples++;
+   if(perfSamples>=100){
+     if(settlement.size()>0)LOG.info("SKYLYN_PERF tick={} actors={} mod_avg_ms={} mod_max_ms={} move_avg_ms={} production_avg_ms={} settlement_avg_ms={} queue={} catalog={} interval_ms={}",
+       e.getServer().getTickCount(),settlement.size(),millis(perfSum/perfSamples),millis(perfMax),millis(perfMove/perfSamples),millis(perfProduction/perfSamples),millis(perfSettlement/perfSamples),cognition.getQueue().size(),production.catalogStatus(),millis((start-perfWindowStart)/(perfSamples-1)));
+     perfSamples=0;perfSum=perfMax=perfMove=perfProduction=perfSettlement=0;
+   }
+ }
+ private static double millis(long ns){return Math.round(ns/1000.0)/1000.0;}
  private boolean busy(Actor a){return (settlement!=null&&settlement.owns(a))||(maintenance!=null&&maintenance.reserved(a))||legacyBusy(a);}
  private boolean legacyBusy(Actor a){return session.active(a)||legacyOtherBusy(a);}
  private boolean legacyOtherBusy(Actor a){return pickup.active(a)||mining.active(a)||production.active(a)
@@ -75,7 +92,7 @@ public final class SkyLynMod {
  private void commands(RegisterCommandsEvent e){
    e.getDispatcher().register(Commands.literal("skylyn").requires(s->s.hasPermission(2))
      .then(Commands.literal("version").executes(c->{
-       c.getSource().sendSuccess(()->Component.literal("SkyLyn M60b / 0.1.0-alpha.60.1; autonomous work candidate"),false);
+       c.getSource().sendSuccess(()->Component.literal("SkyLyn M60c / 0.1.0-alpha.60.2; autonomous work candidate"),false);
        return 1;
      }))
      .then(Commands.literal("mine_grant").then(Commands.argument("actor",EntityArgument.entity())
@@ -119,7 +136,7 @@ public final class SkyLynMod {
          .executes(c->spawnSurvival(c.getSource(),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"count")))))
      .then(Commands.literal("auto_survival").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
        if(session==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
-       stopTasks(a);a.autonomous=settlement.grant(a);return a.autonomous?1:0;
+       stopTasks(a);a.autonomous=settlement.grant(a,new SettlementSession.Group((net.minecraft.server.level.ServerLevel)a.level()));return a.autonomous?1:0;
      })))
      .then(Commands.literal("aid_transfer").then(Commands.argument("donor",EntityArgument.entity())
        .then(Commands.argument("recipient",EntityArgument.entity())
@@ -482,6 +499,7 @@ public final class SkyLynMod {
    if(settlement==null)return 0;
    var l=source.getLevel();var origin=net.minecraft.core.BlockPos.containing(source.getPosition());
    int allowed=Math.min(requested,settlement.availableSlots()),spawned=0;
+   var group=new SettlementSession.Group(l);
    for(var offset:skylyn.minecraft.core.SpawnBatchPlanner.offsets(requested)){
      if(spawned>=allowed)break;
      for(int dy:new int[]{0,1,-1,2,-2,3,-3}){
@@ -494,34 +512,47 @@ public final class SkyLynMod {
        if(!l.noCollision(a)||!l.getEntities(a,a.getBoundingBox().inflate(.15)).isEmpty()){a.discard();continue;}
        a.setCustomName(Component.literal("SkyLyn-"+a.getUUID().toString().substring(0,4)));
        if(!l.addFreshEntity(a)){a.discard();continue;}
-       if(!settlement.grant(a)){a.discard();continue;}
+       if(!settlement.grant(a,group)){a.discard();continue;}
        spawned++;break;
      }
    }
    final int actual=spawned;
-   source.sendSuccess(()->Component.literal("SkyLyn M60b spawned "+actual+"/"+requested+" working actors; local bounded work-zone grants; use designated fresh land"),false);
+   source.sendSuccess(()->Component.literal("SkyLyn M60c spawned "+actual+"/"+requested+" working actors; local bounded work-zone grants; use designated fresh land"),false);
    return actual;
  }
- private void attributes(EntityAttributeCreationEvent e){e.put(ACTOR.get(),Mob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,0.25).add(Attributes.ATTACK_DAMAGE,2.0).build());}
+ private void attributes(EntityAttributeCreationEvent e){e.put(ACTOR.get(),Mob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,0.32).add(Attributes.ATTACK_DAMAGE,2.0).build());}
  public static final class Actor extends PathfinderMob {
    // Replicated presentation only; never equip a fake/copy tool into game inventory.
    private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> VISUAL_ACTION=
      net.minecraft.network.syncher.SynchedEntityData.defineId(Actor.class,net.minecraft.network.syncher.EntityDataSerializers.INT);
    private static final net.minecraft.network.syncher.EntityDataAccessor<net.minecraft.world.item.ItemStack> VISUAL_ITEM=
      net.minecraft.network.syncher.SynchedEntityData.defineId(Actor.class,net.minecraft.network.syncher.EntityDataSerializers.ITEM_STACK);
-   private int visualUntil;
+   private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> VISUAL_PULSE=
+     net.minecraft.network.syncher.SynchedEntityData.defineId(Actor.class,net.minecraft.network.syncher.EntityDataSerializers.INT);
+   private int visualUntil,clientPulse=Integer.MIN_VALUE;
+   private float clientActionAge;
+   private final java.util.EnumSet<skylyn.minecraft.core.ActionPresentation> clientVisualSeen=java.util.EnumSet.noneOf(skylyn.minecraft.core.ActionPresentation.class);
+   /** Called only by the client renderer, using a replicated event serial, not vanilla swing packets. */
+   public float presentationAge(float age){
+     int pulse=getEntityData().get(VISUAL_PULSE);
+     var shown=visualAction();if(shown!=skylyn.minecraft.core.ActionPresentation.IDLE&&clientVisualSeen.add(shown))LOG.debug("SKYLYN_VISUAL actor={} action={} pulse={} item={}",getUUID(),shown,pulse,visualItem());
+     if(pulse!=clientPulse){clientPulse=pulse;clientActionAge=age;}
+     return Math.max(0,age-clientActionAge);
+   }
    @Override protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder){
-     super.defineSynchedData(builder);builder.define(VISUAL_ACTION,skylyn.minecraft.core.ActionPresentation.IDLE.id());builder.define(VISUAL_ITEM,net.minecraft.world.item.ItemStack.EMPTY);
+     super.defineSynchedData(builder);builder.define(VISUAL_ACTION,skylyn.minecraft.core.ActionPresentation.IDLE.id());builder.define(VISUAL_ITEM,net.minecraft.world.item.ItemStack.EMPTY);builder.define(VISUAL_PULSE,0);
    }
    public skylyn.minecraft.core.ActionPresentation visualAction(){return skylyn.minecraft.core.ActionPresentation.fromId(getEntityData().get(VISUAL_ACTION));}
    public net.minecraft.world.item.ItemStack visualItem(){return getEntityData().get(VISUAL_ITEM);}
    void present(skylyn.minecraft.core.ActionPresentation action,net.minecraft.world.item.ItemStack actual,net.minecraft.core.BlockPos target,int ticks,boolean swingNow){
      if(level().isClientSide||!isAlive())return;
      var shown=actual.isEmpty()?net.minecraft.world.item.ItemStack.EMPTY:actual.copyWithCount(1);
-     if(visualAction()!=action)getEntityData().set(VISUAL_ACTION,action.id());
+     boolean changed=visualAction()!=action;
+     if(changed)getEntityData().set(VISUAL_ACTION,action.id());
+     if(changed||swingNow)getEntityData().set(VISUAL_PULSE,getEntityData().get(VISUAL_PULSE)+1);
      if(!net.minecraft.world.item.ItemStack.matches(visualItem(),shown))getEntityData().set(VISUAL_ITEM,shown);
-     visualUntil=tickCount+Math.max(1,Math.min(200,ticks));
-     if(target!=null){
+     visualUntil=tickCount+Math.max(1,Math.min(200,action==skylyn.minecraft.core.ActionPresentation.MINE||action==skylyn.minecraft.core.ActionPresentation.EAT?ticks:Math.max(20,ticks)));
+     if(target!=null&&(changed||swingNow)){
        double dx=target.getX()+.5-getX(),dz=target.getZ()+.5-getZ();
        if(dx*dx+dz*dz>.01){
          float yaw=(float)(Math.atan2(dz,dx)*180/Math.PI)-90f;

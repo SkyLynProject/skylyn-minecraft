@@ -26,6 +26,16 @@ public final class ContinuousRoute {
    }
    return List.copyOf(path);
  }
+ /** Bounded prefix toward a same-height goal; host validates visibility, standing and hazards. */
+ public static List<Cell> prefix(Cell start,Cell goal,boolean xFirst,int limit){
+   if(limit<1||start.y()!=goal.y()||start.equals(goal))return List.of();
+   var path=new ArrayList<Cell>();int x=start.x(),z=start.z();path.add(start);
+   for(int i=0;i<limit&&(x!=goal.x()||z!=goal.z());i++){
+     if(x!=goal.x()&&(xFirst||z==goal.z()))x+=Integer.compare(goal.x(),x);else z+=Integer.compare(goal.z(),z);
+     path.add(new Cell(x,start.y(),z));
+   }
+   return List.copyOf(path);
+ }
  /** Short-lived exclusive next-cell reservation; it grants no movement authority. */
  public static final class Reservations {
    private record Lease(UUID actor,long until){}

@@ -16,7 +16,7 @@ final class AutonomySession {
   var enemies=l.getEntitiesOfClass(Mob.class,a.getBoundingBox().inflate(8),m->m instanceof Enemy&&m.isAlive()&&a.hasLineOfSight(m));
   Mob target=null;for(var m:enemies)if(target==null||a.distanceToSqr(m)<a.distanceToSqr(target))target=m;
   String dimension=l.dimension().location().toString();if(!dimension.equals(a.autoDimension)){a.worksite=null;a.chest=null;a.autoDimension=dimension;}
-  var inv=a.inventory().snapshot();int wood=(int)Math.min(inv.count("minecraft:oak_log"),Integer.MAX_VALUE);
+  var inv=a.inventory().snapshot();int wood=(int)Math.min(Integer.MAX_VALUE,inv.count("minecraft:oak_log"));
   boolean table=inv.count("minecraft:crafting_table")>0||a.worksite!=null;
   var action=SurvivalPolicy.choose(false,target!=null,a.getHealth()<=a.getMaxHealth()*.35,target!=null&&a.isWithinMeleeAttackRange(target)&&enemies.size()==1,a.hunger,a.inventory().hasFood(),wood+(inv.count("minecraft:oak_planks")>=4?1:0),table);
   a.autoStatus=action.name();

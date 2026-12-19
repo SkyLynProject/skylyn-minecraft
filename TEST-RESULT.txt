@@ -1,6 +1,6 @@
-M60b core compile (Java 21 compiler module: -source 17 -target 17) PASS; assertion-enabled smoke 63/63 PASS.
-Java source parse-only 180 files PASS; Python evaluator 2/2 PASS; four 64x64 RGBA textures verified.
-NeoForge host build / dedicated server / client rendering NOT RUN: Gradle and native dependencies unavailable.
+M60c core compile (Java 21 compiler module: -source 17 -target 17) PASS; assertion-enabled smoke 64/64 PASS.
+Java source parse-only 184 files PASS; Python evaluator 3/3 PASS.
+NeoForge host compile / dedicated server / client rendering NOT RUN: Gradle and native dependencies unavailable.
 PASS AcquisitionAdvisorSmoke
 PASS AcquisitionSmoke
 PASS AidAdvisorSmoke
@@ -26,6 +26,7 @@ PASS InventoryTransitionSmoke
 PASS IronGoalSmoke
 PASS KnowledgeSmoke
 PASS LifecycleSmoke
+PASS M60cCoordinationSmoke
 PASS MiningSmoke
 PASS MoveSmoke
 PASS NeedArbiterSmoke

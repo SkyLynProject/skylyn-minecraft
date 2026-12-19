@@ -1,54 +1,72 @@
 NeoForge 1.21.1 build & install record
 =====================================
-Latest: M60b / 0.1.0-alpha.60.1 continuous-motion & presentation candidate — 2026-12-19
+Latest: M60c / 0.1.0-alpha.60.2 L0-shared-cognition + L2-facilities + L3-fast-reaction + L4-real-action — 2026-12-19
 
-M60b SOURCE MERGE
-  Merged m60b.zip over the repo (core 83 classes, 63 core tests, 34 host classes).
-  Fixes from M60 user report (tree chopping / workbench worked, but stuttery
-  per-cell movement and no visible animations):
-    - ContinuousRoute: same-height same-direction handoff per tick, keeps native
-      geometry/standing/hostile checks; next-cell reservation + exclusivity.
-      SKYLYN_MOVE logs continuous / retries / peer_waits.
-    - Real action presentation: player-proportion PlayerModel, 4 original worker
-      skins, held-item + armor layers, swing/crack stages on mine/combat/etc.
-      Client and server MUST run the same JAR.
-    - /skylyn spawn_survival [count] 1-16 (default 1), max 16 autonomous actors
-      per session, 2-block grid spacing with collision/border checks.
-  New: ContinuousRoute.java, ActionPresentation.java, SpawnBatchPlanner.java,
-  4 skin textures under assets/skylyn_minecraft/textures/entity/worker_*.png.
-  Added M60B-STATUS.md / M60B-HOST-TEST.md.
-  Kept local test-env infra: wrapper, gradle.properties (JDK/proxy pins),
-  proxy_bridge.py / run-test-env.ps1 / README-test-env.md alongside upstream tools.
+M60c SOURCE MERGE (commit see git log)
+  Merged m60c.zip over the repo (core 86 classes, 64 core tests, 34 host classes).
+  This is a performance /群体协调 upgrade, not new commands. Key changes from
+  M60C-STATUS.md:
+    - Timing/perf: all active tasks checked every tick (was 1 actor/tick settlement,
+      1 actor/4 ticks pickup); re-observe capped 2x48 candidates/tick, normal
+      re-decision <=2 actors/tick + 1 emergency slot; threat sense phased ~4 ticks.
+      pickups <=4 candidates/tick, combat <=4 actors/tick, production <=4 jobs/tick.
+      Move speed 0.25->0.32, drive 1.0->1.10; 7-cell visible legal prefix fast path;
+      <=4 new prefixes/tick. Collision uses real empty shape/no-fluid/hazard;
+      non-solid plants no longer treated as walls.
+    - L0 shared cognition: recipes preheated from one shared incremental snapshot,
+      <=64 entries/tick, 2x2/3x3 grid sharing; snapshot invalidates on refresh /
+      manager change / recipe holder change. Each job still does its own inventory,
+      purpose, intent and real-effect checks.
+    - L2 group facilities: each batch spawn = one Group; shared facility board
+      registers one confirmed table, one furnace, 3 warehouse types by semantic role,
+      with leases (release on expire/cancel/death). Avoids 4 actors each building one.
+      Same-group shares observed resource evidence + traffic footprints.
+    - L4 animation: server syncs action + shown item stack + action pulse seq;
+      client ActionPose drives arms/head/torso. Mine/eat sustained; craft/place/
+      pickup/attack = one pulse each (>=20 tick shown). Client debug.log prints
+      SKYLYN_VISUAL on first sight of each action per actor.
+    - Telemetry: SKYLYN_WORK/MOVE moved to standard logging framework (old build
+      used System.out, hence user's M60b log had no such lines). Now expect
+      SKYLYN_PERF (every 100 tick), FACILITY_SHARED, DECISION site coords,
+      OBSERVE, move end drive_ticks/wait_ticks/distance.
+  New files: ActionPose.java, FairWork.java, SharedFacilityBoard.java (core),
+  M60C-STATUS.md / M60C-HOST-TEST.md. Kept local test-env infra: wrapper,
+  gradle.properties (JDK/proxy pins), proxy_bridge.py / run-test-env.ps1 /
+  README-test-env.md; upstream server_research.py + test_server_research.py coexist.
 
-  Build fix (local, recurring upstream defect — 3rd time): AutonomySession.java:19
+  Build fix (local, recurring upstream defect — 4th time): AutonomySession.java:19
   again had inv.count() (long) assigned to int. Re-applied
   (int)Math.min(count, Integer.MAX_VALUE). Expect this every new source drop.
 
-CORE REGRESSION (test-core.ps1, -ea assertions): 63/63 PASS, exit 0
+CORE REGRESSION (test-core.ps1, -ea assertions): 64/64 PASS, exit 0
+  (includes M60cCoordinationSmoke for facility leases, 16-member rotation,
+   path prefix, action pose; upstream Python server log eval 3/3 is their claim,
+   not independently re-run here.)
 
-HOST BUILD: PASS (18s, cached deps)
+HOST BUILD: PASS (19s, cached deps)
   ./gradlew clean build -> BUILD SUCCESSFUL
-  Output: build/libs/skylyn-minecraft-neoforge-0.1.0-alpha.60.1.jar (644K, 344 classes)
-  Build gate satisfied: exactly one matching JAR; mods.toml version 0.1.0-alpha.60.1
+  Output: build/libs/skylyn-minecraft-neoforge-0.1.0-alpha.60.2.jar (661K, 352 classes)
+  Build gate satisfied: exactly one matching JAR; mods.toml version 0.1.0-alpha.60.2
   matches build.gradle; SkyLynMod.class present; all 4 worker_*.png textures packed.
   Only 2 deprecation warnings (EventBusSubscriber.bus / Bus) — non-fatal.
-  Client-side model/presentation code compiled with the host — type-checked OK.
 
 INSTALLED TO GAME INSTANCE
   Target: E:/LocalGames/Minecraft/Minecraft-1.21.1/.minecraft/
-          versions/1.21.1-NeoForge_21.1.252/mods/skylyn-minecraft-neoforge-0.1.0-alpha.60.1.jar
-  Old M60 jar (alpha.60.0) REMOVED first (only one version installed).
+          versions/1.21.1-NeoForge_21.1.252/mods/skylyn-minecraft-neoforge-0.1.0-alpha.60.2.jar
+  Old M60b jar (alpha.60.1) REMOVED first (only one version installed).
   PCL2 version-isolated instance; mods dir lives inside the version folder.
   Game: MC 1.21.1 / NeoForge 21.1.252 — compatible with mods.toml range [21.1,21.2).
-  MD5 verified identical to build output: 8dd114a7ee2f4c00dcc1790487c7d9eb
-  SHA256: c8c6318410a92ebe71ae4422945fc665c5657c91c5007bf6d25198acf89b856b
+  MD5 verified identical to build output: 76163c4edf1743a6ac6c377973880f31
+  SHA256: 1ed989ba5ef09375729b07d9f4941f970571c36e742c698ef46fd9f599f03dd4
   No other mods present (clean test environment).
 
-STATUS: awaiting real-client gameplay test by user (M60B host-test items 1-5).
-  Focus: continuous (non-stutter) straight-line movement, visible mining swing +
-  crack stages, held-item display, 4-actor batch spawn and mutual path/task
-  exclusivity. Record latest.log + short video; SKYLYN_MOVE continuous/retries/
-  peer_waits are the L3/L4 diagnostic keys. No runtime result claimed.
+STATUS: awaiting real-client gameplay test by user (M60C-HOST-TEST.md).
+  Focus: 4 vs 16 actor comparison (same seed, same start, >=6000 game tick window);
+  continuous movement + visible action (server action vs client SKYLYN_VISUAL);
+  4 actors sharing one workbench via FACILITY_SHARED role=table; 16-actor path
+  occupancy / task waits / TPS / client FPS; SKYLYN_PERF mod_avg_ms vs interval_ms.
+  Client and server MUST run the same JAR. Old-session auth does NOT restore from NBT.
+  No runtime result claimed.
 
 Toolchain: JDK 21.0.2 C:/Users/haojun0823/.jdks/jdk-21.0.2
            Gradle 8.10.2 (wrapper -> local zip)

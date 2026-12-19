@@ -27,6 +27,14 @@ final class HumanProtection {
  }
  private static ProtectionLedger.Cell cell(ServerLevel l,BlockPos p){return new ProtectionLedger.Cell(l.dimension().location().toString(),p.getX(),p.getY(),p.getZ());}
  static boolean protectedAt(ServerLevel l,BlockPos p){return ledger==null||ledger.protectedAt(cell(l,p));}
+ static boolean protectedNear(ServerLevel l,BlockPos p){
+  if(ledger==null||ledger.saturated())return true;
+  if(ledger.empty())return false;
+  String dimension=l.dimension().location().toString();
+  for(int dx=-1;dx<=1;dx++)for(int dy=-1;dy<=1;dy++)for(int dz=-1;dz<=1;dz++)
+    if(ledger.protectedAt(new ProtectionLedger.Cell(dimension,p.getX()+dx,p.getY()+dy,p.getZ()+dz)))return true;
+  return false;
+ }
  static void touch(ServerLevel l,BlockPos p){
   if(ledger==null)return;
   var c=cell(l,p);if(ledger.protectedAt(c))return;

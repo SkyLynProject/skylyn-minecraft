@@ -109,10 +109,11 @@ final class CombatSession implements AutoCloseable {
   tick++;
   syncRetreats();
   if(jobs.isEmpty())return;
-  var entry=jobs.entrySet().iterator().next();
-  Job job=entry.getValue();
-  jobs.remove(entry.getKey());jobs.put(entry.getKey(),job);
-  advance(job);
+  int budget=Math.min(4,jobs.size());
+  for(int i=0;i<budget&&!jobs.isEmpty();i++){
+   var entry=jobs.entrySet().iterator().next();var key=entry.getKey();Job job=entry.getValue();
+   jobs.remove(key);jobs.put(key,job);advance(job);
+  }
  }
 
  private void advance(Job job){

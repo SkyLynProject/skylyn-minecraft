@@ -57,7 +57,7 @@ final class MiningSession implements AutoCloseable {
    var claim=claims.acquire(l.dimension().location()+":"+p.asLong(),a.getUUID(),UUID.randomUUID(),tick,1200);
    if(claim.isEmpty())return false;
    try{
-     var future=worker.submit(()->MiningAdvisor.estimate(evidence));
+     var future=CompletableFuture.completedFuture(MiningAdvisor.estimate(evidence));
      jobs.put(a.getUUID(),new Job(a,l,p.immutable(),state,future,claim.get(),slot,tool,gate.issue(a.getUUID(),claim.get().task(),claim.get().epoch(),tick+1200)));statuses.put(a.getUUID(),"PLANNING");return true;
    }catch(RejectedExecutionException ex){claims.release(claim.get());return false;}
  }

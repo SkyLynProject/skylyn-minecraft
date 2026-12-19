@@ -26,7 +26,7 @@ try {
         if ($null -eq $entry -or $null -eq $zip.GetEntry("skylyn/minecraft/host/SkyLynMod.class")) { continue }
         $reader = New-Object IO.StreamReader($entry.Open())
         try { $metadata = $reader.ReadToEnd() } finally { $reader.Dispose() }
-        if ($metadata -match 'version="0\.1\.0-alpha\.60\.1"' -and $metadata -match 'modId="skylyn_minecraft"') { $valid += $jar }
+        if ($metadata -match 'version="0\.1\.0-alpha\.60\.2"' -and $metadata -match 'modId="skylyn_minecraft"') { $valid += $jar }
       } finally { $zip.Dispose() }
     }
     if ($valid.Count -ne 1) { throw "Expected exactly one matching runtime jar." }
