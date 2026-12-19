@@ -20,7 +20,7 @@ public final class VoxelSearch {
      var v=q.remove();if(v.cost()!=costs.get(v.cell()))continue;n++;
      if(v.cell().equals(goal))return new Answer(RouteSearch.Status.FOUND,path(goal,parent),n);
      for(int[] d:new int[][]{{1,0},{-1,0},{0,1},{0,-1}})for(int dy=-1;dy<=1;dy++){
-       Cell c=v.cell().offset(d[0],dy,d[1]);int g=v.cost()+1+(dy==0?0:1);
+       Cell c=v.cell().offset(d[0],dy,d[1]);int g=v.cost()+MovementCost.edge(v.cell(),c);
        if(!t.edge(v.cell(),c)||g>=costs.getOrDefault(c,Integer.MAX_VALUE))continue;
        costs.put(c,g);parent.put(c,v.cell());q.add(new Node(c,g,g+h(c,goal)));
      }
@@ -39,9 +39,9 @@ public final class VoxelSearch {
  }
  public static Answer findTowardFrontier(VoxelTerrain t,Cell start,Cell goal,int budget,Set<Cell> visitedWaypoints){
    if(!t.occupiable(start)||budget<1)return new Answer(RouteSearch.Status.INSUFFICIENT_EVIDENCE,List.of(),0);
-   var q=new PriorityQueue<Node>(Comparator.comparingInt(Node::cost).thenComparingLong(Node::score));
+   var q=new PriorityQueue<Node>(Comparator.comparingLong(Node::score).thenComparingInt(Node::cost));
    var costs=new HashMap<Cell,Integer>();var parent=new HashMap<Cell,Cell>();
-   q.add(new Node(start,0,0));costs.put(start,0);
+   q.add(new Node(start,0,h(start,goal)));costs.put(start,0);
    Cell best=null;long bestScore=Long.MAX_VALUE;long startDistance=targetDistance(start,goal);boolean emergencyEgress=t.threatened(start);int expanded=0;
    while(!q.isEmpty()){
      if(Thread.currentThread().isInterrupted()||expanded>=budget)return new Answer(RouteSearch.Status.BUDGET_EXHAUSTED,List.of(),expanded);
@@ -56,9 +56,9 @@ public final class VoxelSearch {
        if(score<bestScore){best=v.cell();bestScore=score;}
      }
      for(int[] d:new int[][]{{1,0},{-1,0},{0,1},{0,-1}})for(int dy=-1;dy<=1;dy++){
-       Cell next=v.cell().offset(d[0],dy,d[1]);int cost=v.cost()+1+(dy==0?0:1);
+       Cell next=v.cell().offset(d[0],dy,d[1]);int cost=v.cost()+MovementCost.edge(v.cell(),next);
        if(!t.edge(v.cell(),next)||cost>=costs.getOrDefault(next,Integer.MAX_VALUE))continue;
-       costs.put(next,cost);parent.put(next,v.cell());q.add(new Node(next,cost,targetDistance(next,goal)));
+       costs.put(next,cost);parent.put(next,v.cell());q.add(new Node(next,cost,cost+h(next,goal)));
      }
    }
    if(best==null)return new Answer(RouteSearch.Status.INSUFFICIENT_EVIDENCE,List.of(),expanded);

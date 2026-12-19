@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""One-command M71e local evaluation. Never uses or deletes existing worlds.
+Requires an installed NeoForge 1.21.1 dedicated-server library template and accepted EULA.
+Default is read-only preflight; --execute-disposable-worlds opts into fresh local worlds.
+"""
+import argparse,json,os,pathlib,re,shutil,subprocess,sys,zipfile
+from build_gate import ROOT,HOST,verify_jar
+from server_research import VERSION,digest,read_mods
+from playability_evidence import analyze_folder
+from research_matrix import fingerprint
+
+def template_info(template):
+    t=pathlib.Path(template).resolve()
+    lib=t/"libraries"
+    if not lib.is_dir() or not (t/"eula.txt").is_file():raise ValueError("Need installed dedicated server libraries and accepted EULA")
+    if not re.search(r"(?m)^\s*eula\s*=\s*true\s*$",(t/"eula.txt").read_text(encoding="utf-8")):raise ValueError("EULA not accepted")
+    name="win_args.txt" if os.name=="nt" else "unix_args.txt"
+    candidates=list((lib/"net/neoforged/neoforge").glob("21.1.*/"+name))
+    if len(candidates)!=1:raise ValueError("Expected exactly one NeoForge 21.1.x native args file")
+    # No links out of template, no implicit copying of saves or third-party mods.
+    if lib.is_symlink() or any(p.is_symlink() for p in lib.rglob("*")):raise ValueError("Library symlinks not supported in isolated copy")
+    return {"template":str(t),"native":candidates[0].relative_to(t).as_posix(),"neoForge":candidates[0].parent.name,"native_sha256":digest(candidates[0])}
+
+def preflight(template,output,seed,ticks,heap,port,repeats,x=0,z=0):
+    info=template_info(template);t=pathlib.Path(info["template"]);out=pathlib.Path(output).resolve()
+    if out.exists() or out.is_symlink() or out==t or out.is_relative_to(t) or t.is_relative_to(out):raise ValueError("Output must be new, separate and non-nested with template")
+    if type(seed) is not int or not -(2**63)<=seed<2**63 or seed==0:raise ValueError("Nonzero numeric seed required")
+    if not 100<=ticks<=144000 or ticks%100:raise ValueError("Ticks must be 100..144000, multiple of 100")
+    if not 2<=heap<=32 or not 1024<=port<=65535 or not 1<=repeats<=3:raise ValueError("Invalid heap, port or repeats")
+    if type(x) is not int or type(z) is not int or max(abs(x),abs(z))>1000000:raise ValueError("Origin out of range")
+    cases=[{"actors":n,"repeat":r} for r in range(1,repeats+1) for n in ((1,4,16) if r%2 else (4,16,1))]
+    return {**info,"output":str(out),"seed":seed,"ticks":ticks,"heap_gb":heap,"port":port,"repeats":repeats,"cases":cases,"origin":[x,z],"version":VERSION}
+
+def create_fixture(plan,folder,jar):
+    folder=pathlib.Path(folder)
+    folder.mkdir(parents=True,exist_ok=False)
+    template=pathlib.Path(plan["template"])
+    shutil.copytree(template/"libraries",folder/"libraries")
+    shutil.copyfile(template/"eula.txt",folder/"eula.txt")
+    (folder/"mods").mkdir();shutil.copyfile(jar,folder/"mods"/jar.name)
+    # Only locally accessible, no player participation. Does not copy template world or config.
+    properties={"level-name":"world","level-seed":plan["seed"],"level-type":"minecraft:normal","gamemode":"survival",
+      "difficulty":"normal","server-ip":"127.0.0.1","server-port":plan["port"],"online-mode":"true",
+      "white-list":"true","enforce-whitelist":"true","enable-rcon":"false","enable-query":"false",
+      "spawn-protection":"0","view-distance":"6","simulation-distance":"6","max-players":"1","enable-command-block":"false"}
+    (folder/"server.properties").write_text("".join(f"{k}={v}\n" for k,v in properties.items()),encoding="ascii")
+    (folder/"user_jvm_args.txt").write_text(f'-Xms1G\n-Xmx{plan["heap_gb"]}G\n',encoding="ascii")
+    fp=fingerprint(folder)
+    if fp["native_args_sha256"]!=plan["native_sha256"] or len(fp["mods"])!=1 or fp["mods"][0]["sha256"]!=digest(jar):raise ValueError("Fixture identity mismatch")
+    return fp
+
+def evidence_bundle(out):
+    # Explicit allowlist; do not archive world data, copied libraries, or configuration secrets.
+    files=[out/"suite-plan.json",out/"suite-results.json",out/"build.log"]
+    for folder in (out/"runs").glob("*/*"):
+        if folder.is_dir():
+            files.extend(folder/name for name in ("manifest.json","summary.json","measurement.log","server.log","playability.json","state.jsonl"))
+    with zipfile.ZipFile(out/"evidence.zip","w",zipfile.ZIP_DEFLATED) as z:
+        for f in files:
+            if f.is_file():z.write(f,f.relative_to(out).as_posix())
+
+def main():
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--template",required=True,type=pathlib.Path)
+    ap.add_argument("--output",required=True,type=pathlib.Path)
+    ap.add_argument("--gradle",default="wrapper")
+    ap.add_argument("--offline",action="store_true")
+    ap.add_argument("--use-built-jar",action="store_true",help="Explicitly skip rebuild; verify existing version/JAR only")
+    ap.add_argument("--java",default="java")
+    ap.add_argument("--seed",type=int,default=7142026)
+    ap.add_argument("--ticks",type=int,default=24000)
+    ap.add_argument("--x",type=int,default=0);ap.add_argument("--z",type=int,default=0)
+    ap.add_argument("--heap-gb",type=int,default=4)
+    ap.add_argument("--port",type=int,default=25575)
+    ap.add_argument("--repeats",type=int,default=1)
+    ap.add_argument("--execute-disposable-worlds",action="store_true")
+    a=ap.parse_args()
+    try:
+        plan=preflight(a.template,a.output,a.seed,a.ticks,a.heap_gb,a.port,a.repeats,a.x,a.z)
+        if not a.execute_disposable_worlds:print(json.dumps(plan,indent=2));return 0
+        java=shutil.which(a.java)
+        if java is None:raise ValueError("Java unavailable")
+        plan["java_version"]=subprocess.run([java,"-version"],capture_output=True,text=True,check=True).stderr
+        out=pathlib.Path(plan["output"]);out.mkdir(parents=True,exist_ok=False)
+        (out/"suite-plan.json").write_text(json.dumps(plan,indent=2),encoding="utf-8")
+        cmd=[sys.executable,str(ROOT/"tools/build_gate.py")]
+        if a.use_built_jar:cmd.append("--verify-only")
+        else:cmd+=["--gradle",a.gradle]+(["--offline"] if a.offline else [])
+        with (out/"build.log").open("w",encoding="utf-8") as log:
+            code=subprocess.run(cmd,stdout=log,stderr=subprocess.STDOUT,cwd=ROOT).returncode
+        result={"version":VERSION,"build_exit":code,"rebuilt":not a.use_built_jar,"cases":[],"autonomy_pass":None}
+        def save():(out/"suite-results.json").write_text(json.dumps(result,indent=2),encoding="utf-8")
+        save()
+        if code!=0:
+            evidence_bundle(out)
+            print("BUILD BLOCKED: see build.log; no world launched");return 2
+        jar=verify_jar(HOST/"build/libs");result["jar_sha256"]=digest(jar);save()
+        expected=None
+        for case in plan["cases"]:
+            label=f'n{case["actors"]}-r{case["repeat"]}';row={"case":case,"label":label};result["cases"].append(row)
+            print("Running",label,flush=True)
+            try:
+                if digest(jar)!=result["jar_sha256"]:raise ValueError("Built artifact changed during suite")
+                folder=out/"fixtures"/label
+                fp=create_fixture(plan,folder,jar)
+                if expected is None:expected=fp
+                if fp!=expected:raise ValueError("Fixture configuration changed")
+                runout=out/"runs"/label
+                cmd=[sys.executable,str(ROOT/"tools/server_research.py"),"--server-dir",str(folder),"--disposable-test-world",
+                    "--actors",str(case["actors"]),"--profile","full","--ticks",str(plan["ticks"]),"--java",java,
+                    "--x",str(plan["origin"][0]),"--z",str(plan["origin"][1]),
+                    "--wall-timeout",str(max(1800,plan["ticks"]//10+600)),"--output",str(runout)]
+                row["exit_code"]=subprocess.run(cmd,cwd=ROOT).returncode
+                folders=list(runout.iterdir()) if runout.exists() else []
+                if len(folders)!=1:raise ValueError("Missing or ambiguous run output")
+                row["run_dir"]=str(folders[0]);analysis=analyze_folder(folders[0])
+                m=analysis["manifest"]
+                if m["actors"]!=case["actors"] or m["version"]!=VERSION or m["planned_ticks"]!=plan["ticks"] or m["origin"]!=plan["origin"] or m["mods"]!=fp["mods"] or m["server_properties_sha256"]!=fp["properties_sha256"] or m["native_args_sha256"]!=fp["native_args_sha256"]:raise ValueError("Run manifest mismatch")
+                row["evidence"]=analysis["evidence"];row["cost"]=analysis["longitudinal"]["cost"];row["sample_metrics"]=analysis["longitudinal"]["sample_metrics"]
+                row["evidence_file"]=str(folders[0]/"playability.json")
+                (folders[0]/"playability.json").write_text(json.dumps(analysis,indent=2),encoding="utf-8")
+            except (OSError,ValueError,KeyError,TypeError,subprocess.CalledProcessError) as ex:row["error"]=str(ex)
+            finally:save()
+            if row.get("exit_code") in (130,-2):break
+            if row.get("run_dir") and json.loads((pathlib.Path(row["run_dir"])/"summary.json").read_text(encoding="utf-8")).get("reason")=="interrupted":break
+        result["all_runtime_windows_qualified"]=len(result["cases"])==len(plan["cases"]) and all(row.get("exit_code")==0 and row.get("evidence",{}).get("runtime_qualified") and not row["evidence"]["invalid_records"] and not row["evidence"]["duplicate_records"] and not row["evidence"]["missing_task_boundaries"] and not row["evidence"]["repeated_terminal_records"] for row in result["cases"])
+        result["note"]="Runtime/evidence coverage only. Missing ability evidence stays NOT_OBSERVED, never an autonomy pass. Different sizes are not controlled route benchmarks."
+        save()
+        evidence_bundle(out)
+        print("Results:",out/"suite-results.json")
+        print("Evidence bundle:",out/"evidence.zip")
+        return 0 if result["all_runtime_windows_qualified"] else 2
+    except (OSError,ValueError,KeyError,TypeError,subprocess.CalledProcessError) as ex:print("SUITE BLOCKED:",ex,file=sys.stderr);return 2
+if __name__=="__main__":sys.exit(main())

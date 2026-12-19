@@ -19,32 +19,51 @@ import net.minecraft.world.entity.projectile.Projectile;
 
 /** Owner-thread movement coordinator; workers receive immutable voxel evidence only. */
 final class MoveSession implements AutoCloseable {
- private static final int SCAN_BUDGET=192, SEARCH_BUDGET=12000, SENSOR_RADIUS=8, MAX_MEMORY_CELLS=16384, MAX_VISIBLE_HOSTILES=32, MAX_PROJECTILE_CANDIDATES=32;
+ private static final int SCAN_BUDGET=128, SEARCH_BUDGET=12000, SENSOR_RADIUS=8, MAX_MEMORY_CELLS=4096, MAX_VISIBLE_HOSTILES=32, MAX_PROJECTILE_CANDIDATES=32;
  private static final int BASE_THREAT_RADIUS=4, LOW_HEALTH_THREAT_RADIUS=6;
  private static final double MAX_APPROACH_DISTANCE_SQR=64.0;
  private static final int[][] APPROACH_OFFSETS={{-1,0},{1,0},{0,-1},{0,1},{-1,-1},{-1,1},{1,-1},{1,1}};
  private static final int[][] RETREAT_OFFSETS={{-7,0},{-6,-3},{-5,-5},{-3,-6},{0,-7},{3,-6},{5,-5},{6,-3},{7,0},{6,3},{5,5},{3,6},{0,7},{-3,6},{-5,5},{-6,3}};
- private static final long MEMORY_TTL=600;
- private record VoxelObservation(boolean air,boolean standing,boolean hazardous,long observedAt){}
+ private static final long MEMORY_TTL=300;
+ private static final int MAX_CACHES=32;
+ private record Cache(ServerLevel level,NavigationEvidence evidence,long touched){}
  private record ThreatObservation(List<BlockPos> hostiles,boolean saturated){ThreatObservation{hostiles=List.copyOf(hostiles);}}
  record VisibleThreatCount(int count,boolean saturated){}
  record ProjectileThreatCount(int count,boolean saturated){}
  private enum EdgeCheck { CLEAR, BLOCKED, THREAT_DENSITY_LIMIT }
  private static final class Job {
  final SkyLynMod.Actor actor;final ServerLevel level;final BlockPos target;final UUID ignoredThreat;final long deadline;
- Scan scan;Future<VoxelSearch.Answer> future;BlockPos origin,stepOrigin,step;long stepDeadline,waitSince=-1;String reservedCell;int uninterruptedTransitions,peerWaits,driveTicks,waitTicks;double traveled;Vec3 lastPosition;boolean shortcutChecked;
- final ArrayDeque<Cell> route=new ArrayDeque<>();final LinkedHashMap<Cell,VoxelObservation> memory=new LinkedHashMap<>();final Set<Cell> visitedWaypoints=new HashSet<>();Cell pendingWaypoint;int failures;
- Job(SkyLynMod.Actor a,ServerLevel l,BlockPos p,UUID ignored,long t){actor=a;level=l;target=p.immutable();ignoredThreat=ignored;deadline=t+2400;}
+ final NavigationEvidence memory;
+ Scan scan;int fullScanWaits;Future<VoxelSearch.Answer> future;RouteContinuation.Ticket ticket;boolean fullScanPlan,lookaheadPlan;
+ BlockPos stepOrigin,step;long stepDeadline,waitSince=-1,lastProgressTick,nextLookaheadTick,lastMotionTick;double bestStepDistance;
+ String reservedCell;int uninterruptedTransitions,peerWaits,driveTicks,waitTicks,scanTicks,searchTicks,peerWaitTicks,otherWaitTicks,cachePlans,lookaheadPlans,lookaheadAccepted,scannedCells;
+ double traveled;Vec3 lastPosition,lastMotionPosition;boolean shortcutChecked,cacheAttempted;
+ final ArrayDeque<Cell> route=new ArrayDeque<>();final Set<Cell> visitedWaypoints=new HashSet<>();
+ Cell pendingWaypoint,lookaheadAttempted;int failures;
+ Job(SkyLynMod.Actor a,ServerLevel l,BlockPos p,UUID ignored,long t,NavigationEvidence memory){
+   actor=a;level=l;target=p.immutable();ignoredThreat=ignored;deadline=t+2400;lastMotionTick=t;lastMotionPosition=a.position();this.memory=memory;
+ }
+ }
+ private static final List<Cell> SCAN_OFFSETS=scanOffsets();
+ private static List<Cell> scanOffsets(){
+   var out=new ArrayList<Cell>();for(int y=-2;y<=3;y++)for(int x=-8;x<=8;x++)for(int z=-8;z<=8;z++){
+     if(x*x+y*y+z*z<=SENSOR_RADIUS*SENSOR_RADIUS)out.add(new Cell(x,y,z));
+   }
+   out.sort(Comparator.comparingInt(c->c.x()*c.x()+c.y()*c.y()+c.z()*c.z()));
+   return List.copyOf(out);
  }
  private static final class Scan {
- final BlockPos origin;final int x,y,z,w,h,d;int index;
- final Set<Cell> observed=new HashSet<>(),air=new HashSet<>(),standing=new HashSet<>(),hazardous=new HashSet<>(),standingChecked=new HashSet<>();
- Scan(BlockPos a){origin=a.immutable();x=a.getX()-SENSOR_RADIUS;y=a.getY()-2;z=a.getZ()-SENSOR_RADIUS;
- w=SENSOR_RADIUS*2+1;h=6;d=SENSOR_RADIUS*2+1;}
- int size(){return w*h*d;}
+   final BlockPos origin;int index,lastPlanIndex;
+   Scan(BlockPos a){origin=a.immutable();}
  }
  private final ExecutorService worker;private final Map<UUID,Job> jobs=new LinkedHashMap<>();
- private final Map<UUID,String> statuses=new HashMap<>();private final ContinuousRoute.Reservations transit=new ContinuousRoute.Reservations();private long tick;private int cursor;
+ private final LinkedHashMap<UUID,Cache> caches=new LinkedHashMap<>();
+ private final Map<UUID,java.util.function.Predicate<BlockPos>> boundaries=new HashMap<>();
+ void setBoundary(SkyLynMod.Actor actor,java.util.function.Predicate<BlockPos> boundary){boundaries.put(actor.getUUID(),Objects.requireNonNull(boundary));}
+ void clearBoundary(SkyLynMod.Actor actor){boundaries.remove(actor.getUUID());caches.remove(actor.getUUID());}
+ private boolean admitted(SkyLynMod.Actor actor,BlockPos p){var boundary=boundaries.get(actor.getUUID());return boundary==null||boundary.test(p);}
+ private final Map<UUID,String> statuses=new HashMap<>();private final ContinuousRoute.Reservations transit=new ContinuousRoute.Reservations();private long tick;
+ private final FairWork quickWork=new FairWork(),scanWork=new FairWork(),refreshWork=new FairWork(),lookaheadWork=new FairWork(),pollWork=new FairWork();
  MoveSession(ThreadPoolExecutor pool){worker=pool;}
  static boolean supported(BlockPos a,BlockPos b){return a.distSqr(b)<=1024&&Math.abs(a.getY()-b.getY())<=8;}
  boolean active(SkyLynMod.Actor a){return jobs.containsKey(a.getUUID());}
@@ -73,6 +92,10 @@ final class MoveSession implements AutoCloseable {
  }
  private static boolean visibleCell(SkyLynMod.Actor a,ServerLevel l,BlockPos p){
    if(!known(l,p))return false;
+   var from=a.blockPosition();
+   for(int x=Math.min(from.getX(),p.getX())>>4;x<=(Math.max(from.getX(),p.getX())>>4);x++)
+     for(int z=Math.min(from.getZ(),p.getZ())>>4;z<=(Math.max(from.getZ(),p.getZ())>>4);z++)
+       if(!l.hasChunkAt(new BlockPos(x*16,p.getY(),z*16)))return false;
    var hit=l.clip(new net.minecraft.world.level.ClipContext(a.getEyePosition(),Vec3.atCenterOf(p),net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,a));
    return hit.getType()==net.minecraft.world.phys.HitResult.Type.MISS
        ||hit instanceof net.minecraft.world.phys.BlockHitResult block&&block.getBlockPos().equals(p);
@@ -178,18 +201,52 @@ final class MoveSession implements AutoCloseable {
      var accepted=new ArrayList<Cell>();
      for(int i=1;i<path.size();i++){
        var a=pos(path.get(i-1));var b=pos(path.get(i));
-       if(!geometry(j.level,a,b,j.actor)||!visibleCell(j.actor,j.level,b)||!visibleCell(j.actor,j.level,b.above())||!threatSafeEdge(a,b,threats)||peerBlocked(j,b)||j.visitedWaypoints.contains(path.get(i)))break;
+       if(!admitted(j.actor,b)||!geometry(j.level,a,b,j.actor)||!visibleCell(j.actor,j.level,b)||!visibleCell(j.actor,j.level,b.above())||!threatSafeEdge(a,b,threats)||peerBlocked(j,b)||j.visitedWaypoints.contains(path.get(i)))break;
        accepted.add(path.get(i));
      }
      if(accepted.size()>best.size())best=List.copyOf(accepted);
    }
-   if(best.isEmpty()||best.size()<2&&!best.get(0).equals(goal))return false;
+   if(best.isEmpty()||best.size()<2&&!best.get(0).equals(goal)){
+     best=localAdvice(j,start,goal);
+     if(best.isEmpty())return false;
+   }
    j.route.addAll(best);
    var endpoint=best.get(best.size()-1);if(!endpoint.equals(goal))j.pendingWaypoint=endpoint;
    return true;
  }
+ /** L4 supplies bounded, presently visible edge evidence to the shared L0 solver.
+  * Existing full voxel search remains the fallback for longer detours. */
+ private List<Cell> localAdvice(Job j,Cell from,Cell goal){
+   var seen=observeHostiles(j.level,j.actor,j.ignoredThreat);if(seen.saturated())return List.of();
+   var threats=threatSources(seen.hostiles(),j.actor);
+   var visible=new HashMap<BlockPos,Boolean>();
+   var occupied=new HashMap<BlockPos,Boolean>();
+   var excluded=new HashSet<>(j.visitedWaypoints);excluded.addAll(j.route);
+   excluded.add(cell(j.actor.blockPosition()));if(j.step!=null)excluded.add(cell(j.step));
+   var advice=LocalRouteAdvisor.plan(from,goal,96,7,excluded,(a,b)->{
+     if(excluded.contains(b)&&!b.equals(goal))return false;
+     var p=pos(a);var q=pos(b);
+     if(!admitted(j.actor,q)||j.actor.blockPosition().distSqr(q)>SENSOR_RADIUS*SENSOR_RADIUS||!geometry(j.level,p,q,j.actor)||!threatSafeEdge(p,q,threats))return false;
+     if(!visible.computeIfAbsent(q,x->visibleCell(j.actor,j.level,x))||!visible.computeIfAbsent(q.above(),x->visibleCell(j.actor,j.level,x)))return false;
+     return !occupied.computeIfAbsent(q,x->peerBlocked(j,x));
+   });
+   return advice.path().size()>1?List.copyOf(advice.path().subList(1,advice.path().size())):List.of();
+ }
+ /** L0 continuation requests are anchored to the actual accepted route tail.
+  * A speculative failure never interrupts an otherwise valid current path. */
+ private void extendReadyPrefix(Job j){
+   if(j.step==null||j.pendingWaypoint==null||j.route.size()>3||j.future!=null||Objects.equals(j.lookaheadAttempted,j.pendingWaypoint))return;
+   if(tick<j.nextLookaheadTick)return;j.nextLookaheadTick=tick+8;
+   var endpoint=j.pendingWaypoint;
+   var next=localAdvice(j,endpoint,cell(j.target));
+   if(!next.isEmpty()){
+     j.route.addAll(next);j.lookaheadAccepted++;
+     var end=next.get(next.size()-1);j.pendingWaypoint=end.equals(cell(j.target))?null:end;return;
+   }
+   if(submit(j,endpoint,true,false)){j.lookaheadAttempted=endpoint;j.lookaheadPlans++;}
+ }
  boolean destinationAvailable(SkyLynMod.Actor a,BlockPos p){
-   if(!(a.level() instanceof ServerLevel l))return false;
+   if(!(a.level() instanceof ServerLevel l)||!admitted(a,p))return false;
    if(!transit.free(l.dimension().location()+":"+p.asLong(),a.getUUID(),tick))return false;
    for(var j:jobs.values())if(j.actor!=a&&j.level==l&&j.target.equals(p))return false;
    return l.getEntitiesOfClass(SkyLynMod.Actor.class,new net.minecraft.world.phys.AABB(p),peer->peer!=a&&peer.isAlive()).isEmpty();
@@ -198,6 +255,7 @@ final class MoveSession implements AutoCloseable {
  private boolean beginNext(Job j){
    if(j.route.isEmpty()||!j.actor.onGround())return false;
    var from=j.actor.blockPosition();var next=pos(j.route.peekFirst());
+   if(!admitted(j.actor,next)){finish(j,"OUTSIDE_SCOPE");return false;}
    var checked=edge(j.level,from,next,j.actor,j.ignoredThreat);
    if(checked==EdgeCheck.THREAT_DENSITY_LIMIT){finish(j,"THREAT_DENSITY_LIMIT");return false;}
    if(checked!=EdgeCheck.CLEAR){retry(j);return false;}
@@ -208,30 +266,37 @@ final class MoveSession implements AutoCloseable {
      return false;
    }
    j.waitSince=-1;j.reservedCell=key;j.route.removeFirst();j.stepOrigin=from.immutable();j.step=next;j.stepDeadline=tick+60;
-   var v=Vec3.atBottomCenterOf(next);j.actor.getMoveControl().setWantedPosition(v.x,v.y,v.z,1.10);
+   j.lastProgressTick=tick;j.bestStepDistance=j.actor.position().distanceToSqr(Vec3.atBottomCenterOf(next));
+   drive(j);
    if(next.getY()>from.getY())j.actor.getJumpControl().jump();
    return true;
  }
  private boolean start(SkyLynMod.Actor actor,ServerLevel level,BlockPos target,UUID ignoredThreat){
+   if(!admitted(actor,target)){statuses.put(actor.getUUID(),"OUTSIDE_SCOPE");return false;}
    if(!supported(actor.blockPosition(),target)){statuses.put(actor.getUUID(),"UNSUPPORTED_RANGE");return false;}
-   jobs.put(actor.getUUID(),new Job(actor,level,target,ignoredThreat,tick));statuses.put(actor.getUUID(),"ACTIVE");return true;
+   var id=actor.getUUID();var cache=caches.remove(id);
+   var evidence=cache!=null&&cache.level()==level?cache.evidence():new NavigationEvidence(MAX_MEMORY_CELLS,MEMORY_TTL);
+   evidence.prune(tick);caches.put(id,new Cache(level,evidence,tick));
+   while(caches.size()>MAX_CACHES)caches.remove(caches.keySet().iterator().next());
+   jobs.put(id,new Job(actor,level,target,ignoredThreat,tick,evidence));statuses.put(id,"ACTIVE");return true;
  }
  /** Start only when no other movement owns this actor. Opaque handle prevents cancelling replacement jobs. */
- Optional<Object> approachDrop(SkyLynMod.Actor actor,net.minecraft.world.entity.item.ItemEntity drop){
+ record DropApproach(Object handle,BlockPos station){}
+ Optional<DropApproach> approachDrop(SkyLynMod.Actor actor,net.minecraft.world.entity.item.ItemEntity drop,java.util.function.Predicate<BlockPos> admissibleStation){
    if(active(actor)||!(actor.level() instanceof ServerLevel level)||drop.level()!=level||!drop.isAlive()||!actor.hasLineOfSight(drop)||actor.distanceToSqr(drop)>64)return Optional.empty();
    var threats=observeHostiles(level,actor,null);if(threats.saturated())return Optional.empty();
    var sources=threatSources(threats.hostiles(),actor);
    BlockPos best=null;double cost=Double.POSITIVE_INFINITY;
    for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)for(int dy=-1;dy<=1;dy++){
      var q=drop.blockPosition().offset(dx,dy,dz);
-     if(!supported(actor.blockPosition(),q)||!stand(level,q)||!visibleCell(actor,level,q)||!outsideThreats(q,sources))continue;
+     if(q.equals(actor.blockPosition())||!admissibleStation.test(q)||!destinationAvailable(actor,q)||!supported(actor.blockPosition(),q)||!stand(level,q)||!visibleCell(actor,level,q)||!outsideThreats(q,sources))continue;
      double x=q.getX()+.5-drop.getX(),y=q.getY()-drop.getY(),z=q.getZ()+.5-drop.getZ();
      if(x*x+y*y+z*z>2.25)continue;
      double d=actor.blockPosition().distSqr(q);
      if(d<cost){cost=d;best=q;}
    }
    if(best==null||!start(actor,level,best,null))return Optional.empty();
-   return Optional.of(jobs.get(actor.getUUID()));
+   return Optional.of(new DropApproach(jobs.get(actor.getUUID()),best.immutable()));
  }
  Optional<Object> retreatOwned(SkyLynMod.Actor actor,boolean projectile){
    if(active(actor))return Optional.empty();
@@ -327,120 +392,186 @@ final class MoveSession implements AutoCloseable {
    assign(actor,best);
    return active(actor);
  }
- private void halt(SkyLynMod.Actor a){a.getNavigation().stop();a.getMoveControl().setWantedPosition(a.getX(),a.getY(),a.getZ(),0);}
- void stop(SkyLynMod.Actor a){var j=jobs.remove(a.getUUID());if(j!=null){releaseStep(j);if(j.future!=null)j.future.cancel(true);}halt(a);statuses.put(a.getUUID(),"STOPPED");}
+ private void drive(Job j){
+   var from=cell(j.stepOrigin);var to=cell(j.step);var next=j.route.peekFirst();
+   // Sprint only on confirmed straight level runs, never during tactical approaches.
+   boolean sprintAllowed=j.ignoredThreat==null&&j.actor.hunger>=12&&j.actor.getHealth()>=j.actor.getMaxHealth()*.65f
+       &&next!=null&&admitted(j.actor,pos(next))&&edge(j.level,j.step,pos(next),j.actor,j.ignoredThreat)==EdgeCheck.CLEAR&&!peerBlocked(j,pos(next));
+   var gait=MovementCost.gait(from,to,next,j.actor.onGround(),j.actor.isOnFire()||j.actor.isInWater(),sprintAllowed);
+   if(j.actor.isSprinting()!=(gait==MovementCost.Gait.SPRINT))j.actor.setSprinting(gait==MovementCost.Gait.SPRINT);
+   j.actor.setShiftKeyDown(false); // no claim of safe sneak-bridging until M71c
+   var v=Vec3.atBottomCenterOf(j.step);
+   j.actor.getMoveControl().setWantedPosition(v.x,v.y,v.z,gait==MovementCost.Gait.CAUTIOUS?.95:1.10);
+ }
+ private void halt(SkyLynMod.Actor a){
+   a.setSprinting(false);a.setShiftKeyDown(false);a.getNavigation().stop();a.getMoveControl().setWantedPosition(a.getX(),a.getY(),a.getZ(),0);
+ }
+ private void cancelPlan(Job j){
+   if(j.future!=null)j.future.cancel(true);j.future=null;j.ticket=null;j.lookaheadPlan=false;
+ }
+ void stop(SkyLynMod.Actor a){var j=jobs.remove(a.getUUID());if(j!=null){releaseStep(j);cancelPlan(j);
+   var cached=caches.get(a.getUUID());if(cached!=null&&cached.evidence()==j.memory)caches.put(a.getUUID(),new Cache(j.level,j.memory,tick));
+   }halt(a);statuses.put(a.getUUID(),"STOPPED");}
  private void finish(Job j,String s){
-   SkyLynMod.LOG.info("SKYLYN_MOVE actor="+j.actor.getUUID()+" target="+j.target.toShortString()+" result="+s+" continuous="+j.uninterruptedTransitions+" retries="+j.failures+" peer_waits="+j.peerWaits+" drive_ticks="+j.driveTicks+" wait_ticks="+j.waitTicks+" distance="+Math.round(j.traveled*100)/100.0);
+   SkyLynMod.LOG.info("SKYLYN_MOVE actor="+j.actor.getUUID()+" target="+j.target.toShortString()+" result="+s+" continuous="+j.uninterruptedTransitions+" retries="+j.failures+" peer_waits="+j.peerWaits+" drive_ticks="+j.driveTicks+" wait_ticks="+j.waitTicks+" distance="+Math.round(j.traveled*100)/100.0
+     +" scan_ticks="+j.scanTicks+" search_ticks="+j.searchTicks+" peer_wait_ticks="+j.peerWaitTicks+" other_wait_ticks="+j.otherWaitTicks+" scanned_cells="+j.scannedCells+" cache_plans="+j.cachePlans+" lookahead_plans="+j.lookaheadPlans+" lookahead_accepted="+j.lookaheadAccepted);
    stop(j.actor);statuses.put(j.actor.getUUID(),s);
  }
  private boolean live(Job j){return j.actor.isAlive()&&!j.actor.isRemoved()&&j.actor.level()==j.level&&j.level.getEntity(j.actor.getUUID())==j.actor;}
  private boolean centered(Job j,BlockPos p){var a=j.actor;return a.onGround()&&a.blockPosition().equals(p)&&Math.abs(a.getX()-p.getX()-.5)<.3&&Math.abs(a.getZ()-p.getZ()-.5)<.3;}
- private void retry(Job j){halt(j.actor);releaseStep(j);j.step=null;j.route.clear();j.pendingWaypoint=null;j.scan=null;j.waitSince=-1;j.shortcutChecked=false;if(j.future!=null){j.future.cancel(true);j.future=null;}if(++j.failures>=4)finish(j,"BLOCKED_RETRY_LIMIT");}
- private void capture(Job j){
- var p=j.actor.blockPosition();if(!j.actor.onGround())return;
- if(!supported(p,j.target)){finish(j,"OUT_OF_RANGE");return;}
- if(j.scan==null||!j.scan.origin.equals(p))j.scan=new Scan(p);
- var s=j.scan;
- for(int n=0;n<SCAN_BUDGET&&s.index<s.size();n++,s.index++){
- int i=s.index;var q=new BlockPos(s.x+i%s.w,s.y+(i/s.w)%s.h,s.z+i/(s.w*s.h));
- int dx=q.getX()-p.getX(),dy=q.getY()-p.getY(),dz=q.getZ()-p.getZ();
- if(dx*dx+dy*dy+dz*dz>SENSOR_RADIUS*SENSOR_RADIUS)continue;
- if(visibleCell(j.actor,j.level,q)){
-   var c=cell(q);s.observed.add(c);
+ private void retry(Job j){
+   halt(j.actor);releaseStep(j);j.step=null;j.route.clear();j.pendingWaypoint=null;j.lookaheadAttempted=null;j.scan=null;j.waitSince=-1;j.shortcutChecked=false;j.cacheAttempted=true;j.fullScanWaits=0;cancelPlan(j);
+   if(++j.failures>=4)finish(j,"BLOCKED_RETRY_LIMIT");
+ }
+ private void observeCell(Job j,BlockPos q,boolean force){
+   if(!admitted(j.actor,q)||!known(j.level,q)||!force&&!visibleCell(j.actor,j.level,q))return;
    var state=j.level.getBlockState(q);
-   if(clearBody(j.level,q,state))s.air.add(c);
-   if(hazardous(state))s.hazardous.add(c);
+   j.memory.observe(cell(q),clearBody(j.level,q,state),
+       !state.is(net.minecraft.world.level.block.Blocks.FARMLAND)&&state.isFaceSturdy(j.level,q,Direction.UP),hazardous(state),tick);
  }
+ private VoxelTerrain snapshot(Job j,Cell anchor,List<VoxelTerrain.ThreatSource> threats){
+   var occupied=new HashSet<Cell>();
+   for(var peer:j.level.getEntitiesOfClass(SkyLynMod.Actor.class,j.actor.getBoundingBox().inflate(SENSOR_RADIUS),a->a!=j.actor&&a.isAlive()))occupied.add(cell(peer.blockPosition()));
+   // Do not treat an active reservation as reusable standing evidence.
+   return j.memory.snapshot(tick,anchor,12,c->admitted(j.actor,pos(c))&&known(j.level,pos(c)),occupied,threats);
  }
- if(s.index<s.size())return;
- var observedThreats=observeHostiles(j.level,j.actor,j.ignoredThreat);
- if(observedThreats.saturated()){finish(j,"THREAT_DENSITY_LIMIT");return;}
- var threats=threatSources(observedThreats.hostiles(),j.actor);
- s.observed.add(cell(p));s.air.remove(cell(p));s.hazardous.remove(cell(p));if(known(j.level,p)){var state=j.level.getBlockState(p);if(clearBody(j.level,p,state)||hazardous(state))s.air.add(cell(p));if(hazardous(state))s.hazardous.add(cell(p));}
- var head=p.above();s.observed.add(cell(head));s.air.remove(cell(head));s.hazardous.remove(cell(head));if(known(j.level,head)){var state=j.level.getBlockState(head);if(clearBody(j.level,head,state)||hazardous(state))s.air.add(cell(head));if(hazardous(state))s.hazardous.add(cell(head));}
- var currentSupport=p.below();s.observed.add(cell(currentSupport));s.air.remove(cell(currentSupport));s.hazardous.remove(cell(currentSupport));if(known(j.level,currentSupport)){var state=j.level.getBlockState(currentSupport);if(clearBody(j.level,currentSupport,state))s.air.add(cell(currentSupport));if(hazardous(state))s.hazardous.add(cell(currentSupport));}
- if(j.actor.isOnFire())s.hazardous.add(cell(p));
- s.standingChecked.add(cell(p));if(s.air.contains(cell(p))&&s.air.contains(cell(head))&&known(j.level,currentSupport)
-     &&j.level.getBlockState(currentSupport).isFaceSturdy(j.level,currentSupport,Direction.UP))s.standing.add(cell(p));
- for(var c:s.observed){
-   if(!s.air.contains(c)){s.standingChecked.add(c);continue;}
-   var q=pos(c);var below=q.below();var above=cell(q.above());
-   var support=cell(below);
-   if(s.observed.contains(above)&&s.air.contains(above)&&s.observed.contains(support)){
-     s.standingChecked.add(c);
-     if(!s.air.contains(support)&&j.level.getBlockState(below).isFaceSturdy(j.level,below,Direction.UP))s.standing.add(c);
+ private boolean submit(Job j,Cell anchor,boolean lookahead,boolean fullScan){
+   if(j.future!=null)return false;
+   var observedThreats=observeHostiles(j.level,j.actor,j.ignoredThreat);
+   if(observedThreats.saturated())return false;
+   var p=j.actor.blockPosition();
+   observeCell(j,p,true);observeCell(j,p.above(),true);observeCell(j,p.below(),true);
+   var terrain=snapshot(j,anchor,threatSources(observedThreats.hostiles(),j.actor));
+   if(!terrain.occupiable(anchor))return false;
+   var goal=cell(j.target);var avoid=new HashSet<>(j.visitedWaypoints);
+   if(lookahead){avoid.addAll(j.route);avoid.add(cell(p));if(j.step!=null)avoid.add(cell(j.step));}
+   var visited=Set.copyOf(avoid);var ticket=new RouteContinuation.Ticket(anchor,goal,tick);
+   try{
+     j.future=worker.submit(()->VoxelSearch.findTowardFrontier(terrain,anchor,goal,SEARCH_BUDGET,visited));
+     j.ticket=ticket;j.fullScanPlan=fullScan;j.lookaheadPlan=lookahead;return true;
+   }catch(RejectedExecutionException ex){return false;}
+ }
+ /** Capture a bounded near-first slice; merge immediately, not after a whole volume scan. */
+ private void capture(Job j,boolean driving){
+   var p=j.actor.blockPosition();if(!j.actor.onGround())return;
+   if(!supported(p,j.target)){if(!driving)finish(j,"OUT_OF_RANGE");return;}
+   if(j.scan==null||!j.scan.origin.equals(p)&&(!driving||p.distSqr(j.scan.origin)>4))j.scan=new Scan(p);
+   var s=j.scan;
+   for(int n=0;n<SCAN_BUDGET&&s.index<SCAN_OFFSETS.size();n++,s.index++){
+     var offset=SCAN_OFFSETS.get(s.index);var q=s.origin.offset(offset.x(),offset.y(),offset.z());
+     if(q.distSqr(p)<=SENSOR_RADIUS*SENSOR_RADIUS){observeCell(j,q,false);j.scannedCells++;}
+   }
+   if(driving)return;
+   boolean full=s.index>=SCAN_OFFSETS.size();
+   // Reuse partial evidence after two slices. A failed partial search is not terminal.
+   if(full||s.index-s.lastPlanIndex>=2*SCAN_BUDGET){
+     if(submit(j,cell(p),false,full)){s.lastPlanIndex=s.index;j.fullScanWaits=0;}
+     else if(full){
+       var observed=observeHostiles(j.level,j.actor,j.ignoredThreat);
+       if(observed.saturated())finish(j,"THREAT_DENSITY_LIMIT");
+       else if(!stand(j.level,p)||++j.fullScanWaits>=8)finish(j,"INSUFFICIENT_EVIDENCE");
+       // Otherwise a busy planner will be retried next slice without resampling.
+     }
    }
  }
- for(var c:s.observed){
-   var previous=j.memory.get(c);boolean seenAir=s.air.contains(c);boolean seenHazard=s.hazardous.contains(c);
-   boolean seenStanding=s.standingChecked.contains(c)?s.standing.contains(c):seenAir&&previous!=null&&previous.standing();
-   j.memory.remove(c);j.memory.put(c,new VoxelObservation(seenAir,seenStanding,seenHazard,tick));
- }
- j.memory.entrySet().removeIf(entry->tick-entry.getValue().observedAt()>MEMORY_TTL);
- while(j.memory.size()>MAX_MEMORY_CELLS){var oldest=j.memory.keySet().iterator();if(!oldest.hasNext())break;oldest.next();oldest.remove();}
- var known=new HashSet<Cell>();var airCells=new HashSet<Cell>();var standing=new HashSet<Cell>();var hazards=new HashSet<Cell>();
- var occupied=new HashSet<Cell>();
- for(var peer:j.level.getEntitiesOfClass(SkyLynMod.Actor.class,j.actor.getBoundingBox().inflate(SENSOR_RADIUS),a->a!=j.actor&&a.isAlive()))occupied.add(cell(peer.blockPosition()));
- for(var entry:j.memory.entrySet()){
-   var c=entry.getKey();var evidence=entry.getValue();known.add(c);
-   if(evidence.air())airCells.add(c);if(evidence.standing()&&(c.equals(cell(p))||p.distSqr(pos(c))>64||!occupied.contains(c)&&transit.free(transitKey(j,pos(c)),j.actor.getUUID(),tick)))standing.add(c);if(evidence.hazardous())hazards.add(c);
- }
- var terrain=new VoxelTerrain(airCells,standing,known,hazards,threats);var start=cell(p);var goal=cell(j.target);var visited=Set.copyOf(j.visitedWaypoints);
- try{j.future=worker.submit(()->VoxelSearch.findTowardFrontier(terrain,start,goal,SEARCH_BUDGET,visited));j.origin=p.immutable();j.scan=null;}catch(RejectedExecutionException ex){/* retry admission next turn */}
+ private void pollPlan(Job j){
+   if(j.future==null||!j.future.isDone())return;
+   var future=j.future;var ticket=j.ticket;boolean ahead=j.lookaheadPlan,full=j.fullScanPlan;
+   j.future=null;j.ticket=null;j.lookaheadPlan=false;
+   try{
+     var answer=future.get();
+     var tail=j.route.peekLast();if(tail==null)tail=j.step==null?cell(j.actor.blockPosition()):cell(j.step);
+     if(!ahead&&(j.step!=null||!j.route.isEmpty()||!j.actor.onGround()||!ticket.anchor().equals(tail))){
+       j.scan=null;return;
+     }
+     if(answer.status()!=RouteSearch.Status.FOUND){
+       if(!ahead&&full)finish(j,answer.status().name());
+       return;
+     }
+     var prefix=new HashSet<>(j.visitedWaypoints);prefix.addAll(j.route);
+     if(j.step!=null)prefix.add(cell(j.step));prefix.add(cell(j.actor.blockPosition()));
+     var next=RouteContinuation.extension(ticket,tail,cell(j.target),answer.path(),prefix,24);
+     if(next.isEmpty()){if(!ahead&&full)finish(j,"INSUFFICIENT_EVIDENCE");return;}
+     j.route.addAll(next);if(ahead)j.lookaheadAccepted++;
+     var endpoint=next.get(next.size()-1);j.pendingWaypoint=endpoint.equals(cell(j.target))?null:endpoint;
+     j.scan=null;
+     if(j.step==null)beginNext(j);
+   }catch(InterruptedException ex){Thread.currentThread().interrupt();finish(j,"INTERRUPTED");}
+    catch(ExecutionException|CancellationException ex){if(!ahead)finish(j,"MOVEMENT_ERROR");}
  }
  void tick(MinecraftServer server){
- tick++;transit.expire(tick);
- // Every actor consumes its ready route at native tick cadence. Full scans remain globally budgeted.
- for(var j:List.copyOf(jobs.values())){
-   if(!live(j)||tick>j.deadline){finish(j,"INVALID_OR_TIMEOUT");continue;}
-   var current=j.actor.position();if(j.lastPosition!=null){double dx=current.x-j.lastPosition.x,dz=current.z-j.lastPosition.z;j.traveled+=Math.sqrt(dx*dx+dz*dz);}
-   j.lastPosition=current;if(j.step!=null)j.driveTicks++;else j.waitTicks++;
-   if(centered(j,j.target)||j.step==null&&j.actor.onGround()&&j.actor.blockPosition().equals(j.target)){finish(j,"ARRIVED");continue;}
-   if(j.step!=null){
-     var next=j.route.peekFirst();boolean reached=ContinuousRoute.advance(cell(j.stepOrigin),cell(j.step),next,cell(j.actor.blockPosition()),j.actor.onGround(),centered(j,j.step));
-     if(reached){
-       releaseStep(j);
-       if(j.route.isEmpty()&&j.pendingWaypoint!=null){j.visitedWaypoints.add(j.pendingWaypoint);j.pendingWaypoint=null;}
-       j.step=null;
-       if(!j.route.isEmpty()){if(beginNext(j))j.uninterruptedTransitions++;}
-       else {halt(j.actor);j.shortcutChecked=false;}
-       continue;
+   tick++;transit.expire(tick);
+   if(tick%100==0)caches.entrySet().removeIf(e->!jobs.containsKey(e.getKey())&&tick-e.getValue().touched()>MEMORY_TTL);
+   for(var j:List.copyOf(jobs.values())){
+     if(!live(j)||tick>j.deadline){finish(j,"INVALID_OR_TIMEOUT");continue;}
+     if(!admitted(j.actor,j.actor.blockPosition())){finish(j,"OUTSIDE_SCOPE");continue;}
+     var current=j.actor.position();
+     if(current.distanceToSqr(j.lastMotionPosition)>=0.04){j.lastMotionPosition=current;j.lastMotionTick=tick;}
+     if(j.future!=null&&tick-j.ticket.issuedAt()>100){cancelPlan(j);j.scan=null;j.shortcutChecked=false;}
+     if(tick-j.lastMotionTick>200){finish(j,"NO_PROGRESS");continue;}
+     if(j.lastPosition!=null){double dx=current.x-j.lastPosition.x,dz=current.z-j.lastPosition.z;j.traveled+=Math.sqrt(dx*dx+dz*dz);}
+     j.lastPosition=current;
+     if(j.step!=null)j.driveTicks++;
+     else {
+       j.waitTicks++;
+       if(j.waitSince>=0)j.peerWaitTicks++;
+       else if(j.future!=null)j.searchTicks++;
+       else if(j.shortcutChecked&&j.route.isEmpty())j.scanTicks++;
+       else j.otherWaitTicks++;
      }
-     var edgeCheck=edge(j.level,j.stepOrigin,j.step,j.actor,j.ignoredThreat);
-     if(edgeCheck==EdgeCheck.THREAT_DENSITY_LIMIT){finish(j,"THREAT_DENSITY_LIMIT");continue;}
-     if(tick>j.stepDeadline||edgeCheck!=EdgeCheck.CLEAR){retry(j);continue;}
-     if(peerBlocked(j,j.step)){
-       // A newly occupied cell invalidates forward movement. Wait/replan rather than push through.
-       retry(j);continue;
+     if(centered(j,j.target)||j.step==null&&j.actor.onGround()&&j.actor.blockPosition().equals(j.target)){finish(j,"ARRIVED");continue;}
+     if(j.step!=null){
+       if(!admitted(j.actor,j.step)){finish(j,"OUTSIDE_SCOPE");continue;}
+       var next=j.route.peekFirst();
+       boolean reached=ContinuousRoute.advance(cell(j.stepOrigin),cell(j.step),next,cell(j.actor.blockPosition()),j.actor.onGround(),centered(j,j.step));
+       if(reached){
+         releaseStep(j);
+         if(j.route.isEmpty()&&j.pendingWaypoint!=null){
+           j.visitedWaypoints.add(j.pendingWaypoint);j.pendingWaypoint=null;j.lookaheadAttempted=null;
+         }
+         j.step=null;
+         if(!j.route.isEmpty()){if(beginNext(j))j.uninterruptedTransitions++;}
+         else {halt(j.actor);j.shortcutChecked=false;}
+         continue;
+       }
+       var check=edge(j.level,j.stepOrigin,j.step,j.actor,j.ignoredThreat);
+       if(check==EdgeCheck.THREAT_DENSITY_LIMIT){finish(j,"THREAT_DENSITY_LIMIT");continue;}
+       double remaining=current.distanceToSqr(Vec3.atBottomCenterOf(j.step));
+       if(remaining+0.04<j.bestStepDistance){j.bestStepDistance=remaining;j.lastProgressTick=tick;}
+       if(tick>j.stepDeadline||tick-j.lastProgressTick>24||check!=EdgeCheck.CLEAR||peerBlocked(j,j.step)){
+         // Reobserve affected visible geometry; old cache cannot grant execution.
+         observeCell(j,j.step,false);observeCell(j,j.step.above(),false);observeCell(j,j.step.below(),false);
+         retry(j);continue;
+       }
+       drive(j);continue;
      }
-     var v=Vec3.atBottomCenterOf(j.step);j.actor.getMoveControl().setWantedPosition(v.x,v.y,v.z,1.10);
-     continue;
+     if(!j.route.isEmpty())beginNext(j);
    }
-   if(!j.route.isEmpty())beginNext(j);
+   // Replies can arrive while moving or after the previous prefix has ended.
+   var completed=jobs.values().stream().filter(j->j.future!=null&&j.future.isDone()).toList();
+   for(var j:pollWork.slice(completed,4))try{pollPlan(j);}catch(RuntimeException ex){finish(j,"MOVEMENT_ERROR");}
+
+   var quick=jobs.values().stream().filter(j->j.step==null&&j.route.isEmpty()&&j.future==null&&!j.shortcutChecked).toList();
+   for(var j:quickWork.slice(quick,4))try{
+     if(shortcut(j)){beginNext(j);continue;}
+     if(!j.cacheAttempted&&j.actor.onGround()){
+       j.cacheAttempted=true;
+       if(j.memory.size()>8&&submit(j,cell(j.actor.blockPosition()),false,false))j.cachePlans++;
+     }
+   }catch(RuntimeException ex){finish(j,"MOVEMENT_ERROR");}
+
+   // Global bounded observation budget: two 128-cell slices, prioritize blocked actors.
+   // If no actor is blocked, reuse the slots for active routes; refresh while walking.
+   var scanning=jobs.values().stream().filter(j->j.step==null&&j.route.isEmpty()&&j.future==null&&j.shortcutChecked).toList();
+   var selected=scanWork.slice(scanning,2);
+   for(var j:selected)try{capture(j,false);}catch(RuntimeException ex){finish(j,"MOVEMENT_ERROR");}
+   int spare=2-selected.size();
+   if(spare>0){
+     var driving=jobs.values().stream().filter(j->j.step!=null&&j.pendingWaypoint!=null).toList();
+     for(var j:refreshWork.slice(driving,spare))try{capture(j,true);}catch(RuntimeException ex){/* optional refresh, not an execution receipt */}
+   }
+   var extensions=jobs.values().stream().filter(j->j.step!=null&&j.pendingWaypoint!=null&&j.route.size()<=3&&j.future==null&&tick>=j.nextLookaheadTick&&!Objects.equals(j.lookaheadAttempted,j.pendingWaypoint)).toList();
+   for(var j:lookaheadWork.slice(extensions,2))try{extendReadyPrefix(j);}catch(RuntimeException ex){/* retain valid current path */}
  }
- var ready=jobs.values().stream().filter(j->j.step==null&&j.route.isEmpty()).toList();if(ready.isEmpty())return;
- // Poll completed asynchronous plans promptly (bounded by available actors), one expensive observation slice per tick.
- int handled=0;
- for(var j:ready){
-   if(j.future==null||!j.future.isDone()||handled++>=4)continue;
-   try{
-     var answer=j.future.get();j.future=null;
-     if(!j.origin.equals(j.actor.blockPosition())||!j.actor.onGround()){retry(j);continue;}
-     if(answer.status()!=RouteSearch.Status.FOUND){finish(j,answer.status().name());continue;}
-     if(answer.path().size()<2){finish(j,"INSUFFICIENT_EVIDENCE");continue;}
-     j.route.addAll(answer.path().subList(1,answer.path().size()));
-     var endpoint=answer.path().get(answer.path().size()-1);if(!endpoint.equals(cell(j.target)))j.pendingWaypoint=endpoint;
-     beginNext(j);
-   }catch(InterruptedException ex){Thread.currentThread().interrupt();finish(j,"INTERRUPTED");return;}
-    catch(ExecutionException|RuntimeException ex){finish(j,"MOVEMENT_ERROR");}
- }
- int quick=0;
- for(var j:List.copyOf(jobs.values()))if(j.step==null&&j.route.isEmpty()&&j.future==null&&!j.shortcutChecked&&quick++<4){
-   try{if(shortcut(j))beginNext(j);}catch(RuntimeException ex){finish(j,"MOVEMENT_ERROR");}
- }
- var scanning=jobs.values().stream().filter(j->j.step==null&&j.route.isEmpty()&&j.future==null&&j.shortcutChecked).toList();if(scanning.isEmpty())return;
- var j=scanning.get(Math.floorMod(cursor++,scanning.size()));
- try{capture(j);}catch(RuntimeException ex){finish(j,"MOVEMENT_ERROR");}
- }
- public void close(){for(var j:List.copyOf(jobs.values()))stop(j.actor);statuses.clear();}
+ public void close(){for(var j:List.copyOf(jobs.values()))stop(j.actor);statuses.clear();caches.clear();boundaries.clear();}
 }

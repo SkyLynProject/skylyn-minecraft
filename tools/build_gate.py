@@ -9,7 +9,7 @@ def check_versions(root=ROOT):
     files={
         host/"build.gradle":r"(?m)^version\s*=\s*'([^']+)'",
         host/"src/main/resources/META-INF/neoforge.mods.toml":r'(?m)^version="([^"]+)"',
-        host/"src/main/java/skylyn/minecraft/host/SkyLynMod.java":r"SkyLyn M70c / ([^;]+);",
+        host/"src/main/java/skylyn/minecraft/host/SkyLynMod.java":r"SkyLyn M71e / ([^;]+);",
     }
     for path,pattern in files.items():
         match=re.search(pattern,path.read_text(encoding="utf-8"))
@@ -41,7 +41,8 @@ def core_tests():
     print(f"Core passed: {len(tests)}/{len(tests)}")
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--gradle",default="gradle")
+    p.add_argument("--gradle",default="gradle",help="Installed Gradle executable/path, or wrapper")
+    p.add_argument("--offline",action="store_true",help="Use cached Gradle dependencies; wrapper distribution must already exist")
     g=p.add_mutually_exclusive_group()
     g.add_argument("--verify-only",action="store_true")
     g.add_argument("--core-only",action="store_true")
@@ -53,9 +54,14 @@ def main():
             subprocess.run([sys.executable,"-m","unittest","discover","-s",str(ROOT/"tools"),"-p","test_*.py"],check=True)
             if a.core_only:
                 print("CORE GATE PASSED; HOST NOT TESTED");return 0
-            gradle=shutil.which(a.gradle)
-            if not gradle: raise ValueError("Gradle not available; host compilation NOT TESTED")
-            subprocess.run([gradle,"clean","build","--stacktrace","--console=plain"],cwd=HOST,check=True)
+            if a.gradle=="wrapper":
+                if sys.platform=="win32":cmd=["cmd.exe","/d","/c","gradlew.bat"]
+                else:cmd=["sh","./gradlew"]
+            else:
+                gradle=shutil.which(a.gradle)
+                if not gradle: raise ValueError("Gradle not available; host compilation NOT TESTED")
+                cmd=[gradle]
+            subprocess.run(cmd+["clean","build","--stacktrace","--console=plain"]+(["--offline"] if a.offline else []),cwd=HOST,check=True)
         jar=verify_jar(HOST/"build/libs")
         print(f"JAR IDENTITY PASSED: {jar} SHA256={hashlib.sha256(jar.read_bytes()).hexdigest()}")
         print("Host runtime/autonomy gates remain pending.")

@@ -1,0 +1,29 @@
+{
+  "records": 1469,
+  "results": {
+    "ARRIVED": 1466,
+    "INSUFFICIENT_EVIDENCE": 2,
+    "INVALID_OR_TIMEOUT": 1
+  },
+  "zero_displacement_arrivals": 1053,
+  "repeated_noop_targets": [
+    {
+      "actor": "5e926706-620e-45d1-bc2f-24ad682a9a51",
+      "target": "-11, 104, -25",
+      "count": 1049
+    },
+    {
+      "actor": "b8d9c211-e4de-4484-9e35-cf27d7b6bb5c",
+      "target": "24, 100, -18",
+      "count": 2
+    }
+  ],
+  "included_records": 416,
+  "drive_ticks": 10590,
+  "wait_ticks": 51940,
+  "wait_fraction": 0.8306412921797537,
+  "diagnostic_records": 0,
+  "invalid_diagnostics": 0,
+  "wait_breakdown": null,
+  "note": "Ended movement records only; cancellations and ongoing jobs may be absent. Wait ticks are non-drive phases, not server idle. Zero-distance arrivals excluded from ratio."
+}

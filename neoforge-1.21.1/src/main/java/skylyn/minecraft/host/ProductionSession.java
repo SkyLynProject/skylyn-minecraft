@@ -38,7 +38,9 @@ final class ProductionSession implements AutoCloseable {
  }
  private final Set<Future<?>> advisory=new HashSet<>();
  Future<List<RecipeNeedAdvisor.Advice>> advise(RecipeNeedAdvisor.Index index,Map<String,Integer> stock,List<RecipeNeedAdvisor.Source> sources,boolean table,boolean furnace,List<RecipeNeedAdvisor.Root> roots){
-   return advise(index,stock,sources,table,furnace,roots,Map.of());
+   advisory.removeIf(Future::isDone);if(advisory.size()>=4)return null;
+   var input=Map.copyOf(stock);var evidence=List.copyOf(sources);var goals=List.copyOf(roots);
+   try{var job=worker.submit(()->goals.stream().limit(8).map(g->RecipeNeedAdvisor.incremental(index,input,evidence,table,furnace,g,1200)).toList());advisory.add(job);return job;}catch(RejectedExecutionException ex){return null;}
  }
  Future<List<RecipeNeedAdvisor.Advice>> advise(RecipeNeedAdvisor.Index index,Map<String,Integer> stock,List<RecipeNeedAdvisor.Source> sources,boolean table,boolean furnace,List<RecipeNeedAdvisor.Root> roots,Map<String,Integer> floors){
    advisory.removeIf(Future::isDone);if(advisory.size()>=4)return null;

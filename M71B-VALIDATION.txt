@@ -1,0 +1,13 @@
+Core passed: 94/94
+CORE GATE PASSED; HOST NOT TESTED
+
+................................................
+----------------------------------------------------------------------
+Ran 48 tests in 0.012s
+
+OK
+
+Parsed 244 Java sources; syntax errors=0
+Host type compilation: NOT RUN (Gradle and local wrapper ZIP unavailable)
+Real server: NOT RUN
+Movement improvement: NOT MEASURED

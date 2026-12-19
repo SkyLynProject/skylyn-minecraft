@@ -1,0 +1,12 @@
+Core passed: 96/96
+CORE GATE PASSED; HOST NOT TESTED
+
+................................................
+----------------------------------------------------------------------
+Ran 48 tests in 0.014s
+
+OK
+
+Parsed 249 Java sources; syntax errors=0
+Host type compilation: NOT RUN (Gradle unavailable)
+Native vertical access / full tree / integrated behavior: NOT VERIFIED

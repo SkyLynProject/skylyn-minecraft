@@ -1,0 +1,13 @@
+Core passed: 91/91
+CORE GATE PASSED; HOST NOT TESTED
+
+.............................................
+----------------------------------------------------------------------
+Ran 45 tests in 0.011s
+
+OK
+
+Parsed 238 Java sources; syntax errors=0
+Host type compilation: NOT RUN (no installed Gradle; uploaded wrapper references unavailable local Windows ZIP)
+Real server: NOT RUN
+Playability: NOT VERIFIED

@@ -3,7 +3,7 @@ import java.util.*;
 /** L0 detached backward planner. Source quantities are bounded evidence, never execution authority.
  * Only native captured recipes, concrete observed sources, and known accessible station conditions. */
 public final class RecipeNeedAdvisor {
- public enum Status { FOUND, ALREADY, NO_PLAN, LIMITED }
+ public enum Status { FOUND, PARTIAL, ALREADY, NO_PLAN, LIMITED }
  public enum Mode { CRAFT, ACQUIRE, SMELT }
  public record Source(String id,String item,int count) {
   public Source {Objects.requireNonNull(id);Objects.requireNonNull(item);if(count<1||count>64)throw new IllegalArgumentException();}
@@ -49,6 +49,31 @@ public final class RecipeNeedAdvisor {
      long need=batches*r.inputs().stream().mapToLong(RuleCatalog.Ingredient::count).sum();if(need<best)best=(int)need;
     }
    }return best==Integer.MAX_VALUE?OptionalInt.empty():OptionalInt.of(best);
+  }
+  /** Bounded dependency hints for a blocked root, not a claim that the full root is achievable.
+   * Counts are immediate ingredient minima; only a subsequently verified plan may be used. */
+  public Map<String,Integer> dependencyHints(String target,int count,Set<String> present,boolean table,boolean furnace){
+   var hints=new LinkedHashMap<String,Integer>();var queue=new ArrayDeque<String>();
+   var seen=new HashSet<String>();queue.add(target);seen.add(target);
+   int visits=0;
+   while(!queue.isEmpty()&&visits++<24&&hints.size()<48){
+    String output=queue.removeFirst();
+    var recipes=byOutput.getOrDefault(output,List.of()).stream()
+      .filter(r->r.station().equals("furnace")?furnace:table||personal.contains(r.id()))
+      .sorted(Comparator.<RuleCatalog.Recipe>comparingInt(r->-r.inputs().stream().mapToInt(i->i.alternatives().stream().anyMatch(present::contains)?1:0).sum()).thenComparing(RuleCatalog.Recipe::id)).limit(3).toList();
+    for(var recipe:recipes){
+     int batches=output.equals(target)?Math.max(1,(count+recipe.count()-1)/recipe.count()):1;
+     for(var in:recipe.inputs()){
+      var alternatives=in.alternatives().stream().sorted(Comparator.<String>comparingInt(k->present.contains(k)?0:1).thenComparing(k->k)).limit(3).toList();
+      for(String key:alternatives){
+       if(key.equals(target)||hints.size()>=48&&!hints.containsKey(key))continue;
+       hints.merge(key,Math.min(64,in.count()*batches),Math::max);
+       if(seen.add(key)&&byOutput.containsKey(key))queue.add(key);
+      }
+     }
+    }
+   }
+   return Collections.unmodifiableMap(hints);
   }
   public int overlap(String output,Set<String> present){
    int best=0;for(var r:byOutput.getOrDefault(output,List.of())){
@@ -146,6 +171,29 @@ public final class RecipeNeedAdvisor {
   var state=new State(stock,left);var search=new Search(index,sources,table,furnace,budget,Map.copyOf(floors));
   boolean found=search.ensure(root.item(),root.count(),state,new HashSet<>(),0);
   return new Advice(index.revision(),root,found?Status.FOUND:search.limited?Status.LIMITED:Status.NO_PLAN,found?state.steps:List.of(),search.missing,search.used,found?state.used:Map.of());
+ }
+ /** L0 supports progress even when a complete production chain is not yet observed.
+  * Partial advice contains one executable first step toward a native dependency.
+  * It does not claim that the final root can be fulfilled, or grant any task authority. */
+ public static Advice incremental(Index index,Map<String,Integer> stock,List<Source> sources,boolean table,boolean furnace,Root root,int budget){
+  var full=plan(index,stock,sources,table,furnace,root,budget);
+  if(full.status()==Status.FOUND||full.status()==Status.ALREADY||Thread.currentThread().isInterrupted())return full;
+  var present=new HashSet<>(stock.keySet());for(var source:sources)present.add(source.item());
+  var hints=index.dependencyHints(root.item(),Math.max(1,root.count()-stock.getOrDefault(root.item(),0)),present,table,furnace);
+  var candidates=hints.entrySet().stream().filter(e->stock.getOrDefault(e.getKey(),0)<e.getValue())
+    .sorted(Comparator.<Map.Entry<String,Integer>>comparingInt(e->present.contains(e.getKey())?0:1).thenComparing(Map.Entry::getKey)).limit(8).toList();
+  Advice best=null;int spent=full.explored();
+  for(var e:candidates){
+   if(Thread.currentThread().isInterrupted())return full;
+   int held=stock.getOrDefault(e.getKey(),0);
+   long observed=sources.stream().filter(src->src.item().equals(e.getKey())).mapToLong(Source::count).sum();
+   int target=observed>0?(int)Math.min(e.getValue(),held+observed):e.getValue();
+   var partial=plan(index,stock,sources,table,furnace,new Root(root.goal(),e.getKey(),target,root.preference()),Math.max(1,budget/8));
+   spent+=partial.explored();
+   if(partial.status()!=Status.FOUND)continue;
+   if(best==null||partial.steps().size()<best.steps().size())best=partial;
+  }
+  return best==null?full:new Advice(index.revision(),root,Status.PARTIAL,best.steps(),full.missing(),spent,best.heldRequired());
  }
  /** One result per requested root; all roots consume a fixed per-query budget. */
  public static List<Advice> advise(Index index,Map<String,Integer> stock,List<Source> sources,boolean table,List<Root> roots,int budgetPerRoot){

@@ -4,8 +4,9 @@ Requires an already installed and EULA-accepted *disposable* server, with this b
 in mods/. Console never directs actor work. No client or RCON is needed.
 """
 import argparse, collections, hashlib, json, os, pathlib, platform, queue, re, subprocess, sys, threading, time, zipfile, uuid
-VERSION = "0.1.0-alpha.70.2"
+VERSION = "0.1.0-alpha.71.4"
 from state_evidence import summarize
+from movement_evidence import analyze as movement_evidence
 EVENT = re.compile(r"SKYLYN_WORK tick=(\d+) actor=([0-9a-f-]+) task=(\S+)(?: mission=(\S+))? event=(\S+) pos=([^\n]*)")
 MOVE = re.compile(r"SKYLYN_MOVE actor=([0-9a-f-]+) target=.*? result=(\S+) continuous=(\d+) retries=(\d+) peer_waits=(\d+)(?: drive_ticks=(\d+) wait_ticks=(\d+) distance=([0-9.]+))?")
 PERF = re.compile(r"SKYLYN_PERF tick=(\d+) actors=(\d+) mod_avg_ms=([0-9.]+) mod_max_ms=([0-9.]+) move_avg_ms=([0-9.]+) production_avg_ms=([0-9.]+) settlement_avg_ms=([0-9.]+) queue=(\d+) catalog=(\S+) interval_ms=([0-9.]+)")
@@ -150,7 +151,7 @@ def evaluate(lines):
             kind=re.search(r"kind=(\w+)",detail);key=f"{event}:{kind.group(1) if kind else 'unspecified'}";outcomes[key]+=1
             if event=="EFFECT_OBSERVED" and kind:v["kinds_observed"][kind.group(1)]+=1
     for v in missions.values():v["local_intents"]=sorted(v["local_intents"])
-    return {"aid_production_events":aid_production_events,"aid_production_results":aid_production_results,"recovery_events":recovery_events,"recovery_reviews":recovery_reviews,"memory_events":memory_events,"memory_rechecks":memory_rechecks,"aid_requests":aid_requests,"relay_batches":relay_batches,"store_delta":store_delta,"heat_batches":heat_batches,"profiles":profiles,"research_events":stages,"missions":missions,"stock_delta":stock_delta,"actors":actors,"events":events,"outcomes":outcomes,"movement":movement,"performance":performance,"confirmed_facility_events":facilities,"production_site_decision_actors":{k:sorted(v) for k,v in station_users.items()},
+    return {"aid_production_events":aid_production_events,"aid_production_results":aid_production_results,"recovery_events":recovery_events,"recovery_reviews":recovery_reviews,"memory_events":memory_events,"memory_rechecks":memory_rechecks,"aid_requests":aid_requests,"relay_batches":relay_batches,"store_delta":store_delta,"heat_batches":heat_batches,"profiles":profiles,"research_events":stages,"missions":missions,"stock_delta":stock_delta,"actors":actors,"events":events,"outcomes":outcomes,"movement":movement,"movement_evidence":movement_evidence(lines),"performance":performance,"confirmed_facility_events":facilities,"production_site_decision_actors":{k:sorted(v) for k,v in station_users.items()},
             "note":"Host telemetry labels are not independent verification of effects or survival. mod_* is measured hook cost, not full server MSPT; post_tick_interval_ms includes pauses."}
 def experiment_gate(lines, expected, profile, ticks, reason, exit_code, started):
     """Assess only the active measurement window; shutdown REVOKED is not a failure."""

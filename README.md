@@ -1,3 +1,19 @@
+# M71e / alpha.71.4 — 综合实机验收候选
+
+参见 `M71E-TEST.md`、`M71E-STATUS.md`、`M71-PLAYABILITY-PLAN.md`。尚未通过真实构建与实机验收。
+
+# M71d / alpha.71.3 — 基础生存自治整合候选
+
+参见 `M71D-STATUS.md`、`M71-PLAYABILITY-PLAN.md`。未通过真实构建与实机验收。
+
+# M71c / alpha.71.2 — 垂直接近与持续资源候选
+
+参见 `M71C-STATUS.md`、`M71-PLAYABILITY-PLAN.md`。内部源码候选，未完成宿主编译与实机验收。
+
+# M71b / alpha.71.1 — 持续导航与行动控制候选
+
+参见 `M71B-STATUS.md`、`M71-PLAYABILITY-PLAN.md`。未完成宿主编译及真实运行，不是综合可玩版。
+
 # M70c / alpha.70.2 — 长期自治与规模对照研究工具
 
 参见 `M70C-STATUS.md`、`M70C-TEST-GATE.md`。本包仍为源码阶段，宿主构建与真实运行未验证。矩阵默认只预检。

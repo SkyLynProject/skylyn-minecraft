@@ -91,7 +91,7 @@ public final class SettlementPolicy {
    case SURVEY -> o.kind()==WorkDirector.Kind.SCOUT;
    case INSPECT -> o.kind()==WorkDirector.Kind.INSPECT&&same;
    case CULTIVATE -> switch(o.kind()){
-    case SEED_GATHER,TILL,PLANT -> true;
+    case SEED_GATHER,TILL,PLANT,HARVEST -> true;
     case PICKUP -> "seed".equals(o.product())||"hoe".equals(o.product());
     case HAUL -> o.taking()&&"seed".equals(o.product());
     case SCOUT -> true;

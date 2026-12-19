@@ -103,7 +103,7 @@ public final class SkyLynMod {
  private void commands(RegisterCommandsEvent e){
    e.getDispatcher().register(Commands.literal("skylyn").requires(s->s.hasPermission(2))
      .then(Commands.literal("version").executes(c->{
-       c.getSource().sendSuccess(()->Component.literal("SkyLyn M70c / 0.1.0-alpha.70.2; longitudinal research candidate"),false);
+       c.getSource().sendSuccess(()->Component.literal("SkyLyn M71e / 0.1.0-alpha.71.4; vertical resource access candidate"),false);
        return 1;
      }))
      .then(Commands.literal("mine_grant").then(Commands.argument("actor",EntityArgument.entity())
