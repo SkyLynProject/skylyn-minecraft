@@ -16,7 +16,7 @@ final class ProductionSession implements AutoCloseable {
    final List<RuleCatalog.Recipe> recipes=new ArrayList<>();final Map<String,Layout> layouts=new HashMap<>();
    Future<Plan> future;Plan plan;int committedSteps; Knowledge.Scope scope; StrategicDecision decision; long intentRevision;
    Job(SkyLynMod.Actor a,ServerLevel l,BlockPos p,String goal,int q){
-     actor=a;level=l;station=p.immutable();task=new ProductionTask(goal,q);quantity=q;
+     actor=a;level=l;station=p==null?null:p.immutable();task=new ProductionTask(goal,q);quantity=q;
      source=l.getRecipeManager().getRecipes().iterator();
    }
  }
@@ -28,8 +28,11 @@ final class ProductionSession implements AutoCloseable {
  private final ExecutorService worker;
  ProductionSession(ExecutorService worker){this.worker=Objects.requireNonNull(worker);}
  private int cursor;
+ private static boolean accessible(SkyLynMod.Actor a,ServerLevel l,BlockPos p){
+   return a.isAlive()&&!a.isRemoved()&&a.level()==l&&l.getEntity(a.getUUID())==a&&(p==null||CraftBackend.station(a,l,p));
+ }
  boolean assign(SkyLynMod.Actor a,BlockPos p,String goal,int count){
-   stop(a);if(!(a.level() instanceof ServerLevel l)||!CraftBackend.station(a,l,p))return false;
+   stop(a);if(!(a.level() instanceof ServerLevel l)||!accessible(a,l,p))return false;
    var j=new Job(a,l,p,goal,count);long now=l.getGameTime();
    j.scope=new Knowledge.Scope("ordinary-crafting",l.dimension().location().toString(),a.getUUID(),0);
    j.decision=new StrategicDecision(UUID.randomUUID(),1,j.scope,"obtain requested inventory stock",a.getUUID()+":inventory",Map.of(goal,count),Set.of(),"craft",Set.of(),Map.of(),Map.of(),0,Map.of(),now+2400,StrategicDecision.Acceptance.CURRENT_STATE);
@@ -42,7 +45,7 @@ final class ProductionSession implements AutoCloseable {
  String status(SkyLynMod.Actor a){return statuses.getOrDefault(a.getUUID(),"IDLE");}
  private static AdmissionPolicy.State state(boolean b){return b?AdmissionPolicy.State.VERIFIED:AdmissionPolicy.State.DENIED;}
  private boolean live(Job j){
-   return jobs.get(j.actor.getUUID())==j&&decisions.current(j.decision,j.scope,j.level.getGameTime())&&ledger.get(j.task.id()).map(t->t.status()==CommitmentLedger.Status.ACTIVE).orElse(false)&&CraftBackend.station(j.actor,j.level,j.station);
+   return jobs.get(j.actor.getUUID())==j&&decisions.current(j.decision,j.scope,j.level.getGameTime())&&ledger.get(j.task.id()).map(t->t.status()==CommitmentLedger.Status.ACTIVE).orElse(false)&&accessible(j.actor,j.level,j.station);
  }
  private void finish(Job j,String reason,boolean accepted){
    jobs.remove(j.actor.getUUID());if(j.future!=null)j.future.cancel(true);
@@ -73,8 +76,8 @@ final class ProductionSession implements AutoCloseable {
        checks.put(AdmissionPolicy.Check.TASK,state(valid&&ledger.get(t.id()).map(x->x.generation()==t.generation()&&x.status()==CommitmentLedger.Status.ACTIVE).orElse(false)));
        checks.put(AdmissionPolicy.Check.INTENT,state(valid&&runtime.current(j.actor.getUUID(),j.scope,now).filter(intent::equals).isPresent()));
        checks.put(AdmissionPolicy.Check.AFFECTED_OBJECTS,state(valid&&j.decision.object().equals(j.actor.getUUID()+":inventory")));
-       checks.put(AdmissionPolicy.Check.OBSERVATION,state(valid&&CraftBackend.station(j.actor,j.level,j.station)));
-       checks.put(AdmissionPolicy.Check.PRECONDITIONS,state(valid&&grid.width()<=3&&grid.height()<=3));
+       checks.put(AdmissionPolicy.Check.OBSERVATION,state(valid&&accessible(j.actor,j.level,j.station)));
+       checks.put(AdmissionPolicy.Check.PRECONDITIONS,state(valid&&grid.width()<=(j.station==null?2:3)&&grid.height()<=(j.station==null?2:3)));
        checks.put(AdmissionPolicy.Check.RESOURCE,state(valid));
        // Narrow adapter: own inventory only, ordinary crafting; backend rechecks native match and capacity.
        var stock=CraftBackend.plainStock(j.actor.inventory().stage());var needed=new HashMap<String,Integer>();
@@ -93,9 +96,9 @@ final class ProductionSession implements AutoCloseable {
  private void capture(Job j,RecipeHolder<?> holder){
    var recipe=holder.value();
    if(recipe.getClass()!=ShapedRecipe.class&&recipe.getClass()!=ShapelessRecipe.class)return;
-   int width=3,height=3;
+   int width=j.station==null?2:3,height=width;
    if(recipe instanceof ShapedRecipe shaped){width=shaped.getWidth();height=shaped.getHeight();}
-   var ingredients=recipe.getIngredients();if(ingredients.size()>9||width<1||height<1||width>3||height>3)return;
+   var ingredients=recipe.getIngredients();int limit=j.station==null?2:3;if(ingredients.size()>limit*limit||width<1||height<1||width>limit||height>limit)return;
    var inputs=new ArrayList<RuleCatalog.Ingredient>();var positions=new ArrayList<Integer>();
    for(int i=0;i<ingredients.size();i++){
      var ingredient=ingredients.get(i);if(ingredient.isEmpty())continue;

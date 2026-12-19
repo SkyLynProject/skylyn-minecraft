@@ -23,6 +23,7 @@ public final class SkyLynMod {
  private static SkyLynMod instance;
  private MoveSession session;
  private MaintenanceSession maintenance;
+ private SettlementSession settlement;
  private PickupSession pickup;
  private MiningSession mining;
  private ProductionSession production;
@@ -42,6 +43,7 @@ public final class SkyLynMod {
    NeoForge.EVENT_BUS.addListener(this::commands);
    NeoForge.EVENT_BUS.addListener(this::humanBreak);
    NeoForge.EVENT_BUS.addListener(this::humanPlace);
+   NeoForge.EVENT_BUS.addListener(this::humanInteract);
  }
  private void humanBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e){
    if(e.getLevel() instanceof net.minecraft.server.level.ServerLevel l)HumanProtection.touch(l,e.getPos());
@@ -53,34 +55,39 @@ public final class SkyLynMod {
      }else HumanProtection.touch(l,e.getPos());
    }
  }
- private void started(ServerStartedEvent e){HumanProtection.open(e.getServer());MiningAuthority.clear();cognition=new java.util.concurrent.ThreadPoolExecutor(4,4,0,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<>(64),new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());session=new MoveSession(cognition);maintenance=new MaintenanceSession(this::legacyBusy,this::legacyOtherBusy,session,cognition);pickup=new PickupSession(cognition,session);mining=new MiningSession(cognition);production=new ProductionSession(cognition);gather=new GatherSession(session,mining,pickup,production);smelt=new SmeltSession();toolGoal=new ToolGoalSession(cognition,gather,production,session,smelt);combat=new CombatSession(session);guard=new GuardSession(session,this::busy);team=new TeamSession(session,this::busy);strategy=new StrategySession(team);}
- private void stopping(ServerStoppingEvent e){if(maintenance!=null){maintenance.close();maintenance=null;}HumanProtection.close();MiningAuthority.clear();if(session!=null){strategy.close();strategy=null;team.close();team=null;guard.close();guard=null;combat.close();combat=null;toolGoal.close();toolGoal=null;smelt.close();smelt=null;gather.close();gather=null;pickup.close();pickup=null;session.close();session=null;mining.close();mining=null;production.close();production=null;cognition.shutdownNow();cognition=null;}}
- private void tick(ServerTickEvent.Post e){if(session!=null){maintenance.beforeMovement();session.tick(e.getServer());pickup.tick();mining.tick();production.tick();gather.tick();smelt.tick();toolGoal.tick();combat.tick();team.tick();strategy.tick();guard.tick();if(e.getServer().getTickCount()%20==0){cognition.purge();maintenance.tick();}}}
- private boolean busy(Actor a){return (maintenance!=null&&maintenance.reserved(a))||legacyBusy(a);}
+ private void humanInteract(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e){
+   if(settlement!=null&&e.getLevel() instanceof net.minecraft.server.level.ServerLevel l&&settlement.infrastructureAt(l,e.getPos()))HumanProtection.touch(l,e.getPos());
+ }
+ private void started(ServerStartedEvent e){HumanProtection.open(e.getServer());MiningAuthority.clear();cognition=new java.util.concurrent.ThreadPoolExecutor(4,4,0,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<>(64),new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());session=new MoveSession(cognition);maintenance=new MaintenanceSession(this::legacyBusy,this::legacyOtherBusy,session,cognition);pickup=new PickupSession(cognition,session);mining=new MiningSession(cognition);production=new ProductionSession(cognition);gather=new GatherSession(session,mining,pickup,production);smelt=new SmeltSession();toolGoal=new ToolGoalSession(cognition,gather,production,session,smelt);combat=new CombatSession(session);guard=new GuardSession(session,this::busy);team=new TeamSession(session,this::busy);strategy=new StrategySession(team);settlement=new SettlementSession(session,mining,pickup,production,combat,smelt);}
+ private void stopping(ServerStoppingEvent e){if(settlement!=null){settlement.close();settlement=null;}if(maintenance!=null){maintenance.close();maintenance=null;}HumanProtection.close();MiningAuthority.clear();if(session!=null){strategy.close();strategy=null;team.close();team=null;guard.close();guard=null;combat.close();combat=null;toolGoal.close();toolGoal=null;smelt.close();smelt=null;gather.close();gather=null;pickup.close();pickup=null;session.close();session=null;mining.close();mining=null;production.close();production=null;cognition.shutdownNow();cognition=null;}}
+ private void tick(ServerTickEvent.Post e){if(session!=null){settlement.beforeTick();maintenance.beforeMovement();session.tick(e.getServer());pickup.tick();mining.tick();production.tick();gather.tick();smelt.tick();toolGoal.tick();combat.tick();team.tick();strategy.tick();guard.tick();settlement.tick();if(e.getServer().getTickCount()%20==0){cognition.purge();maintenance.tick();}}}
+ private boolean busy(Actor a){return (settlement!=null&&settlement.owns(a))||(maintenance!=null&&maintenance.reserved(a))||legacyBusy(a);}
  private boolean legacyBusy(Actor a){return session.active(a)||legacyOtherBusy(a);}
  private boolean legacyOtherBusy(Actor a){return pickup.active(a)||mining.active(a)||production.active(a)
    ||gather.active(a)||smelt.active(a)||toolGoal.active(a)||combat.busy(a);}
  private void stopTasks(Actor a){
+   if(settlement!=null)settlement.revoke(a);
    a.autonomous=false;
    if(maintenance!=null)maintenance.revoke(a);
-   team.preempt(a);combat.stop(a);toolGoal.stop(a);gather.stop(a);smelt.stop(a);
+   guard.revoke(a);team.preempt(a);combat.stop(a);toolGoal.stop(a);gather.stop(a);smelt.stop(a);
    production.stop(a);mining.stop(a);pickup.stop(a);session.stop(a);
  }
  private void commands(RegisterCommandsEvent e){
    e.getDispatcher().register(Commands.literal("skylyn").requires(s->s.hasPermission(2))
      .then(Commands.literal("version").executes(c->{
-       c.getSource().sendSuccess(()->Component.literal("SkyLyn M59d2 / 0.1.0-alpha.59.9; renewable resource experiment"),false);
+       c.getSource().sendSuccess(()->Component.literal("SkyLyn M60 / 0.1.0-alpha.60.0; autonomous work candidate"),false);
        return 1;
      }))
      .then(Commands.literal("mine_grant").then(Commands.argument("actor",EntityArgument.entity())
        .then(Commands.argument("min",BlockPosArgument.blockPos()).then(Commands.argument("max",BlockPosArgument.blockPos()).executes(c->{
          if(!(EntityArgument.getEntity(c,"actor") instanceof Actor a))return 0;
+         if(settlement!=null&&settlement.owns(a))return 0;
          if(mining!=null)mining.stop(a);
          return MiningAuthority.grant(a,c.getSource().getLevel(),BlockPosArgument.getLoadedBlockPos(c,"min"),BlockPosArgument.getLoadedBlockPos(c,"max"))?1:0;
        })))))
      .then(Commands.literal("mine_revoke").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
        if(!(EntityArgument.getEntity(c,"actor") instanceof Actor a))return 0;
-       MiningAuthority.revoke(a.getUUID());if(mining!=null)mining.stop(a);return 1;
+       if(settlement!=null&&settlement.owns(a))return 0;MiningAuthority.revoke(a.getUUID());if(mining!=null)mining.stop(a);return 1;
      })))
      .then(Commands.literal("observe_block").then(Commands.argument("actor",EntityArgument.entity())
        .then(Commands.argument("target",BlockPosArgument.blockPos()).executes(c->{
@@ -107,19 +114,18 @@ public final class SkyLynMod {
        stopTasks(a);a.autonomous=maintenance.grant(a);a.autoStatus=a.autonomous?"NUTRITION_GRANTED":"NUTRITION_DENIED";return a.autonomous?1:0;
      })))
      .then(Commands.literal("spawn_survival").executes(c->{
-       if(maintenance==null)return 0;
+       if(settlement==null)return 0;
        var l=c.getSource().getLevel();var pos=c.getSource().getPosition();
        Actor a=ACTOR.get().create(l);if(a==null)return 0;
-       a.moveTo(pos.x,pos.y,pos.z,0,0);
+       a.moveTo(pos.x,pos.y,pos.z,0,0);a.setPersistenceRequired();
        if(!l.noCollision(a)||!l.getWorldBorder().isWithinBounds(a.blockPosition())||!l.addFreshEntity(a))return 0;
-       a.autonomous=maintenance.grant(a,true);
+       a.autonomous=settlement.grant(a);
        if(!a.autonomous){a.discard();return 0;}
-       a.autoStatus="SURVIVAL_GRANTED";
-       c.getSource().sendSuccess(()->Component.literal("Spawned scoped survival actor "+a.getUUID()),false);return 1;
+       c.getSource().sendSuccess(()->Component.literal("Spawned M60 work actor "+a.getUUID()+"; operator grants local work zone radius 24, vertical 12; use fresh designated land"),false);return 1;
      }))
      .then(Commands.literal("auto_survival").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
        if(session==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
-       stopTasks(a);a.autonomous=maintenance.grant(a,true);a.autoStatus=a.autonomous?"SURVIVAL_GRANTED":"SURVIVAL_DENIED";return a.autonomous?1:0;
+       stopTasks(a);a.autonomous=settlement.grant(a);return a.autonomous?1:0;
      })))
      .then(Commands.literal("aid_transfer").then(Commands.argument("donor",EntityArgument.entity())
        .then(Commands.argument("recipient",EntityArgument.entity())
@@ -201,7 +207,7 @@ public final class SkyLynMod {
      })))
      .then(Commands.literal("auto_tasks").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
        if(maintenance==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
-       c.getSource().sendSuccess(()->Component.literal(maintenance.taskStatus(a)),false);return 1;
+       c.getSource().sendSuccess(()->Component.literal(settlement!=null&&settlement.owns(a)?settlement.status(a):maintenance.taskStatus(a)),false);return 1;
      })))
      .then(Commands.literal("auto_status").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
        if(!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
@@ -226,7 +232,7 @@ public final class SkyLynMod {
      .then(Commands.literal("team_join").then(Commands.argument("actor",EntityArgument.entity())
        .then(Commands.argument("team",com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c->{
          if(team==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
-         return team.join(a,com.mojang.brigadier.arguments.StringArgumentType.getString(c,"team"))?1:0;
+         if(settlement!=null&&settlement.owns(a))return 0;return team.join(a,com.mojang.brigadier.arguments.StringArgumentType.getString(c,"team"))?1:0;
        }))))
      .then(Commands.literal("team_leave").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
        if(team==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
@@ -243,7 +249,7 @@ public final class SkyLynMod {
        }))))
      .then(Commands.literal("guard_enable").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
        if(guard==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
-       return guard.delegate(a)?1:0;
+       if(settlement!=null&&settlement.owns(a))return 0;return guard.delegate(a)?1:0;
      })))
      .then(Commands.literal("guard_disable").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
        if(guard==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
@@ -499,7 +505,7 @@ public final class SkyLynMod {
    }
    @Override public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag){
      super.readAdditionalSaveData(tag);autonomous=false; // delegation is never restored from entity NBT
-     if(tag.contains("SkyLynHunger"))hunger=Math.max(0,Math.min(20,tag.getInt("SkyLynHunger")));hungerTicks=Math.max(0,Math.min(199,tag.getInt("SkyLynHungerTicks")));inventory.load(tag.getCompound("SkyLynInventory"),registryAccess());
+     if(tag.contains("SkyLynHunger"))hunger=Math.max(0,Math.min(20,tag.getInt("SkyLynHunger")));hungerTicks=Math.max(0,Math.min(599,tag.getInt("SkyLynHungerTicks")));inventory.load(tag.getCompound("SkyLynInventory"),registryAccess());
      for(var slot:java.util.List.of(EquipmentSlot.MAINHAND,EquipmentSlot.OFFHAND,EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET))
        if(!getItemBySlot(slot).isEmpty())setGuaranteedDrop(slot);
    }

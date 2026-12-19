@@ -15,6 +15,7 @@ final class PickupSession implements AutoCloseable {
  private record Approach(Object handle,UUID drop,long expires){}
  private final Map<UUID,Approach> approaches=new HashMap<>();
  private final Map<UUID,Long> roaming=new HashMap<>();
+ private final Map<UUID,java.util.function.Predicate<ItemEntity>> limits=new HashMap<>();
  private final MoveSession move;
  private final ExecutorService worker;
  PickupSession(ExecutorService worker,MoveSession move){this.worker=Objects.requireNonNull(worker);this.move=Objects.requireNonNull(move);}
@@ -24,8 +25,10 @@ final class PickupSession implements AutoCloseable {
    stop(a);jobs.put(a.getUUID(),new Job(a,++epoch,item,count));status.put(a.getUUID(),"ACTIVE");
  }
  void assignApproaching(SkyLynMod.Actor a,String item,int count){assign(a,item,count);roaming.put(a.getUUID(),tick+600);}
+ void assignScoped(SkyLynMod.Actor a,String item,int count,java.util.function.Predicate<ItemEntity> limit){assignApproaching(a,item,count);limits.put(a.getUUID(),limit);}
+ private boolean permitted(Job j,ItemEntity e){var f=limits.get(j.actor.getUUID());return f==null||f.test(e);}
  private void clearApproach(SkyLynMod.Actor a){var x=approaches.remove(a.getUUID());if(x!=null)move.stopOwned(a,x.handle());}
- void stop(SkyLynMod.Actor a){clearApproach(a);roaming.remove(a.getUUID());jobs.remove(a.getUUID());status.put(a.getUUID(),"STOPPED");}
+ void stop(SkyLynMod.Actor a){clearApproach(a);roaming.remove(a.getUUID());limits.remove(a.getUUID());jobs.remove(a.getUUID());status.put(a.getUUID(),"STOPPED");}
  boolean active(SkyLynMod.Actor a){return jobs.containsKey(a.getUUID());}
  String status(SkyLynMod.Actor a){return status.getOrDefault(a.getUUID(),"IDLE");}
  private static String key(ItemEntity e){return BuiltInRegistries.ITEM.getKey(e.getItem().getItem()).toString();}
@@ -38,14 +41,14 @@ final class PickupSession implements AutoCloseable {
    return count;
  }
  private boolean live(Job j){return j.actor.isAlive()&&!j.actor.isRemoved()&&j.actor.level() instanceof ServerLevel l&&l.getEntity(j.actor.getUUID())==j.actor;}
- private boolean unrestricted(ItemEntity e){
+ static boolean unrestricted(ItemEntity e){
    // Vanilla 1.21.1 persists pickup target under Owner. Reject restricted drops
    // even if the owner is offline; verify this mapping in the local SDK.
    var tag=e.saveWithoutId(new net.minecraft.nbt.CompoundTag());
    return e.getOwner()==null&&!tag.contains("Owner");
  }
  private boolean eligible(Job j,ItemEntity e){
-   return e.isAlive()&&!e.hasPickUpDelay()&&unrestricted(e)&&key(e).equals(j.item)
+   return e.isAlive()&&!e.hasPickUpDelay()&&unrestricted(e)&&permitted(j,e)&&key(e).equals(j.item)
       &&j.actor.distanceToSqr(e)<=2.25&&j.actor.hasLineOfSight(e);
  }
  void tick(){
@@ -57,7 +60,7 @@ final class PickupSession implements AutoCloseable {
      if(tick>entry.getValue()){stop(j.actor);status.put(entry.getKey(),"APPROACH_TIMEOUT");continue;}
      var a=approaches.get(entry.getKey());if(a==null)continue;
      var entity=((ServerLevel)j.actor.level()).getEntity(a.drop());
-     if(!(entity instanceof ItemEntity e)||!e.isAlive()||!unrestricted(e)||!key(e).equals(j.item)||!j.actor.hasLineOfSight(e)||tick>a.expires()||eligible(j,e)||!move.owns(j.actor,a.handle()))clearApproach(j.actor);
+     if(!(entity instanceof ItemEntity e)||!e.isAlive()||!unrestricted(e)||!permitted(j,e)||!key(e).equals(j.item)||!j.actor.hasLineOfSight(e)||tick>a.expires()||eligible(j,e)||!move.owns(j.actor,a.handle()))clearApproach(j.actor);
    }
    // isDone before get: never wait for cognition.
    for(var entry:List.copyOf(pending.entrySet())){
@@ -89,7 +92,7 @@ final class PickupSession implements AutoCloseable {
          }
        }catch(RuntimeException ex){stop(j.actor);status.put(j.actor.getUUID(),"TRANSFER_EFFECT_UNCONFIRMED");continue;}
        int remaining=j.remaining-moved;
-       if(remaining==0){clearApproach(j.actor);roaming.remove(j.actor.getUUID());jobs.remove(j.actor.getUUID());status.put(j.actor.getUUID(),"COMPLETED");}
+       if(remaining==0){clearApproach(j.actor);roaming.remove(j.actor.getUUID());jobs.remove(j.actor.getUUID());limits.remove(j.actor.getUUID());status.put(j.actor.getUUID(),"COMPLETED");}
        else{jobs.put(j.actor.getUUID(),new Job(j.actor,j.epoch,j.item,remaining));status.put(j.actor.getUUID(),"ACTIVE remaining="+remaining);}
      }catch(InterruptedException ex){Thread.currentThread().interrupt();}
       catch(ExecutionException|CancellationException ex){status.put(entry.getKey(),"PLANNER_ERROR");}
@@ -110,7 +113,7 @@ final class PickupSession implements AutoCloseable {
      for(var e:j.actor.level().getEntitiesOfClass(ItemEntity.class,j.actor.getBoundingBox().inflate(8),x->x.isAlive()&&!x.hasPickUpDelay()&&key(x).equals(j.item))){
        if(scanned++>=32)break;
        double d=j.actor.distanceToSqr(e);
-       if(d<distance&&unrestricted(e)&&j.actor.hasLineOfSight(e)){distance=d;best=e;}
+       if(d<distance&&unrestricted(e)&&permitted(j,e)&&j.actor.hasLineOfSight(e)){distance=d;best=e;}
      }
      if(best!=null){
        var handle=move.approachDrop(j.actor,best);

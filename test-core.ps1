@@ -7,7 +7,7 @@ javac --release 17 -d build/core $src
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 $tests = Get-ChildItem core/src/test/java -Recurse -Filter *.java | Sort-Object Name
 foreach ($test in $tests) {
- java -cp build/core "skylyn.minecraft.core.$($test.BaseName)"
+ java -ea -cp build/core "skylyn.minecraft.core.$($test.BaseName)"
  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 Write-Host "Core passed: $($tests.Count)"

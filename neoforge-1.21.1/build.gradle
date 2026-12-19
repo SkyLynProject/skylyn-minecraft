@@ -13,4 +13,4 @@ neoForge {
 }
 sourceSets.main.java.srcDir '../core/src/main/java'
 
-version = '0.1.0-alpha.59.9'
+version = '0.1.0-alpha.60.0'

@@ -1,3 +1,7 @@
+# M60 / alpha.60.0 实战自治候选
+
+请先阅读 **M60-HOST-TEST.md** 与 **M60-STATUS.md**。旧版以下文档仅供历史参考。M60 使用 /skylyn spawn_survival 进入新运行时；勿用旧的诊断指令替代自治。
+
 # SkyLyn Minecraft — M4.2f / alpha.42 development
 Java 17 core / NeoForge 1.21.1 Java 21. Forge 1.20.1 reserved. This archive carries alpha.41 forward with directional projectile threat observation.
 Core test: powershell -ExecutionPolicy Bypass -File .\test-core.ps1

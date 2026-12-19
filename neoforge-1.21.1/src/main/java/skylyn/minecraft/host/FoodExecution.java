@@ -10,7 +10,7 @@ import skylyn.minecraft.core.RestorationAdvisor;
 final class FoodExecution {
  record Candidate(int slot,ItemStack expected,int nutrition,int duration){}
  static Optional<Candidate> inspect(SkyLynMod.Actor a,int slot,ItemStack stack){
-  if(stack.isEmpty()||stack.getItem().getClass()!=Item.class||!BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace().equals("minecraft")||!stack.getComponentsPatch().isEmpty())return Optional.empty();
+  if(stack.isEmpty()||(stack.getItem().getClass()!=Item.class&&!stack.is(net.minecraft.world.item.Items.SWEET_BERRIES)&&!stack.is(net.minecraft.world.item.Items.CARROT)&&!stack.is(net.minecraft.world.item.Items.POTATO))||!BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace().equals("minecraft")||!stack.getComponentsPatch().isEmpty())return Optional.empty();
   var food=stack.get(DataComponents.FOOD);
   if(food==null||food.nutrition()<=0||!food.effects().isEmpty()||food.usingConvertsTo().isPresent())return Optional.empty();
   int duration=stack.getUseDuration(a);
