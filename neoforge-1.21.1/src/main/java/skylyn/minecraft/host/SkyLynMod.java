@@ -57,9 +57,13 @@ public final class SkyLynMod {
    }
  }
  private void humanInteract(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e){
-   if(settlement!=null&&e.getLevel() instanceof net.minecraft.server.level.ServerLevel l&&settlement.infrastructureAt(l,e.getPos()))HumanProtection.touch(l,e.getPos());
+   if(settlement!=null&&e.getLevel() instanceof net.minecraft.server.level.ServerLevel l&&settlement.infrastructureAt(l,e.getPos())){
+     // Opening own shared chest is not claiming the land. Actual break/place events remain protected.
+     if(e.getItemStack().isEmpty()&&settlement.sharedAccess(l,e.getPos(),e.getEntity().getUUID()))return;
+     HumanProtection.touch(l,e.getPos());
+   }
  }
- private void started(ServerStartedEvent e){HumanProtection.open(e.getServer());MiningAuthority.clear();cognition=new java.util.concurrent.ThreadPoolExecutor(4,4,0,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<>(64),new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());session=new MoveSession(cognition);maintenance=new MaintenanceSession(this::legacyBusy,this::legacyOtherBusy,session,cognition);pickup=new PickupSession(cognition,session);mining=new MiningSession(cognition);production=new ProductionSession(cognition);production.warm(e.getServer().overworld());gather=new GatherSession(session,mining,pickup,production);smelt=new SmeltSession();toolGoal=new ToolGoalSession(cognition,gather,production,session,smelt);combat=new CombatSession(session);guard=new GuardSession(session,this::busy);team=new TeamSession(session,this::busy);strategy=new StrategySession(team);settlement=new SettlementSession(session,mining,pickup,production,combat,smelt);}
+ private void started(ServerStartedEvent e){perfSamples=0;perfSum=perfMax=perfMove=perfProduction=perfSettlement=perfWindowStart=0;HumanProtection.open(e.getServer());MiningAuthority.clear();cognition=new java.util.concurrent.ThreadPoolExecutor(4,4,0,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<>(64),new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());session=new MoveSession(cognition);maintenance=new MaintenanceSession(this::legacyBusy,this::legacyOtherBusy,session,cognition);pickup=new PickupSession(cognition,session);mining=new MiningSession(cognition);production=new ProductionSession(cognition);production.warm(e.getServer().overworld());gather=new GatherSession(session,mining,pickup,production);smelt=new SmeltSession();toolGoal=new ToolGoalSession(cognition,gather,production,session,smelt);combat=new CombatSession(session);guard=new GuardSession(session,this::busy);team=new TeamSession(session,this::busy);strategy=new StrategySession(team);settlement=new SettlementSession(session,mining,pickup,production,combat,smelt,e.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("skylyn-world-memory.bin"));}
  private void stopping(ServerStoppingEvent e){if(settlement!=null){settlement.close();settlement=null;}if(maintenance!=null){maintenance.close();maintenance=null;}HumanProtection.close();MiningAuthority.clear();if(session!=null){strategy.close();strategy=null;team.close();team=null;guard.close();guard=null;combat.close();combat=null;toolGoal.close();toolGoal=null;smelt.close();smelt=null;gather.close();gather=null;pickup.close();pickup=null;session.close();session=null;mining.close();mining=null;production.close();production=null;cognition.shutdownNow();cognition=null;}}
  private long perfSum,perfMax,perfMove,perfProduction,perfSettlement,perfWindowStart;private int perfSamples;
  private void tick(ServerTickEvent.Post e){
@@ -70,8 +74,15 @@ public final class SkyLynMod {
    gather.tick();smelt.tick();toolGoal.tick();combat.tick();team.tick();strategy.tick();guard.tick();
    stamp=System.nanoTime();settlement.tick();perfSettlement+=System.nanoTime()-stamp;
    if(e.getServer().getTickCount()%20==0){cognition.purge();maintenance.tick();}
+   if(e.getServer().getTickCount()%1200==0)settlement.checkpointMemory();
    long elapsed=System.nanoTime()-start;perfSum+=elapsed;perfMax=Math.max(perfMax,elapsed);perfSamples++;
    if(perfSamples>=100){
+     boolean research=Boolean.getBoolean("skylyn.research.snapshot");long snapshotStart=System.nanoTime();
+     if(research){
+       try{settlement.researchSnapshot(e.getServer().getTickCount());}
+       catch(RuntimeException ex){LOG.warn("SKYLYN_STATE_ERROR tick="+e.getServer().getTickCount(),ex);}
+     }
+     settlement.reportResearchCosts(e.getServer().getTickCount(),perfSamples,research?System.nanoTime()-snapshotStart:0,research);
      if(settlement.size()>0)LOG.info("SKYLYN_PERF tick={} actors={} mod_avg_ms={} mod_max_ms={} move_avg_ms={} production_avg_ms={} settlement_avg_ms={} queue={} catalog={} interval_ms={}",
        e.getServer().getTickCount(),settlement.size(),millis(perfSum/perfSamples),millis(perfMax),millis(perfMove/perfSamples),millis(perfProduction/perfSamples),millis(perfSettlement/perfSamples),cognition.getQueue().size(),production.catalogStatus(),millis((start-perfWindowStart)/(perfSamples-1)));
      perfSamples=0;perfSum=perfMax=perfMove=perfProduction=perfSettlement=0;
@@ -92,7 +103,7 @@ public final class SkyLynMod {
  private void commands(RegisterCommandsEvent e){
    e.getDispatcher().register(Commands.literal("skylyn").requires(s->s.hasPermission(2))
      .then(Commands.literal("version").executes(c->{
-       c.getSource().sendSuccess(()->Component.literal("SkyLyn M60c / 0.1.0-alpha.60.2; autonomous work candidate"),false);
+       c.getSource().sendSuccess(()->Component.literal("SkyLyn M70c / 0.1.0-alpha.70.2; longitudinal research candidate"),false);
        return 1;
      }))
      .then(Commands.literal("mine_grant").then(Commands.argument("actor",EntityArgument.entity())
@@ -133,7 +144,12 @@ public final class SkyLynMod {
      .then(Commands.literal("spawn_survival")
        .executes(c->spawnSurvival(c.getSource(),1))
        .then(Commands.argument("count",com.mojang.brigadier.arguments.IntegerArgumentType.integer(1,skylyn.minecraft.core.SpawnBatchPlanner.MAX))
-         .executes(c->spawnSurvival(c.getSource(),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"count")))))
+         .executes(c->spawnSurvival(c.getSource(),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"count")))
+         .then(Commands.argument("profile",com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c->{
+           var profile=skylyn.minecraft.core.DelegationProfile.parse(com.mojang.brigadier.arguments.StringArgumentType.getString(c,"profile"));
+           if(profile.isEmpty()){c.getSource().sendFailure(Component.literal("Profile: full, production, food, logistics, exploration, guard"));return 0;}
+           return spawnSurvival(c.getSource(),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"count"),profile.get());
+         }))))
      .then(Commands.literal("auto_survival").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
        if(session==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
        stopTasks(a);a.autonomous=settlement.grant(a,new SettlementSession.Group((net.minecraft.server.level.ServerLevel)a.level()));return a.autonomous?1:0;
@@ -390,7 +406,7 @@ public final class SkyLynMod {
        .then(Commands.argument("count",com.mojang.brigadier.arguments.IntegerArgumentType.integer(1,8)).executes(c->{
          if(session==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
          var pos=BlockPosArgument.getLoadedBlockPos(c,"target");
-         if(smelt.reserved(a,pos))return 0;
+         if(smelt.reserved(a,pos)||settlement!=null&&settlement.heatReserved(c.getSource().getLevel(),pos))return 0;
          stopTasks(a);
          String result=smelt.reserved(a,pos)?"FACILITY_RESERVED":FurnaceBackend.load(a,pos,com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"count"));
          c.getSource().sendSuccess(()->Component.literal(result),false);
@@ -400,7 +416,7 @@ public final class SkyLynMod {
        .then(Commands.argument("target",BlockPosArgument.blockPos()).executes(c->{
          if(session==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
          var pos=BlockPosArgument.getLoadedBlockPos(c,"target");
-         if(smelt.reserved(a,pos))return 0;
+         if(smelt.reserved(a,pos)||settlement!=null&&settlement.heatReserved(c.getSource().getLevel(),pos))return 0;
          stopTasks(a);
          String result=smelt.reserved(a,pos)?"FACILITY_RESERVED":FurnaceBackend.collect(a,pos);
          c.getSource().sendSuccess(()->Component.literal(result),false);
@@ -411,6 +427,7 @@ public final class SkyLynMod {
        .then(Commands.argument("count",com.mojang.brigadier.arguments.IntegerArgumentType.integer(1,8)).executes(c->{
          if(smelt==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
          var pos=BlockPosArgument.getLoadedBlockPos(c,"target");
+         if(settlement!=null&&settlement.heatReserved(c.getSource().getLevel(),pos))return 0;
          stopTasks(a);
          return smelt.assign(a,pos,com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"count"))?1:0;
        })))))
@@ -495,11 +512,12 @@ public final class SkyLynMod {
      }))));
  }
  /** Bounded group spawn; no stacking, forcing chunks, or fabricated successes. */
- private int spawnSurvival(net.minecraft.commands.CommandSourceStack source,int requested){
+ private int spawnSurvival(net.minecraft.commands.CommandSourceStack source,int requested){return spawnSurvival(source,requested,skylyn.minecraft.core.DelegationProfile.FULL);}
+ private int spawnSurvival(net.minecraft.commands.CommandSourceStack source,int requested,skylyn.minecraft.core.DelegationProfile profile){
    if(settlement==null)return 0;
    var l=source.getLevel();var origin=net.minecraft.core.BlockPos.containing(source.getPosition());
    int allowed=Math.min(requested,settlement.availableSlots()),spawned=0;
-   var group=new SettlementSession.Group(l);
+   var group=new SettlementSession.Group(l,profile,source.getEntity() instanceof net.minecraft.server.level.ServerPlayer player?player.getUUID():null);group.memoryAnchor=origin.immutable();
    for(var offset:skylyn.minecraft.core.SpawnBatchPlanner.offsets(requested)){
      if(spawned>=allowed)break;
      for(int dy:new int[]{0,1,-1,2,-2,3,-3}){
@@ -517,7 +535,7 @@ public final class SkyLynMod {
      }
    }
    final int actual=spawned;
-   source.sendSuccess(()->Component.literal("SkyLyn M60c spawned "+actual+"/"+requested+" working actors; local bounded work-zone grants; use designated fresh land"),false);
+   source.sendSuccess(()->Component.literal("SkyLyn M69c spawned "+actual+"/"+requested+" working actors; profile="+profile+"; local bounded work-zone grants; use designated fresh land"),false);
    return actual;
  }
  private void attributes(EntityAttributeCreationEvent e){e.put(ACTOR.get(),Mob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,0.32).add(Attributes.ATTACK_DAMAGE,2.0).build());}
@@ -568,6 +586,8 @@ public final class SkyLynMod {
      getEntityData().set(VISUAL_ITEM,net.minecraft.world.item.ItemStack.EMPTY);visualUntil=0;
    }
    boolean autonomous=false;
+   skylyn.minecraft.core.RecoveryRecord.Identity recoveryIdentity;
+   skylyn.minecraft.core.RecoveryRecord.Checkpoint recoveryCheckpoint;
    net.minecraft.core.BlockPos worksite,chest; // session-local; never claim arbitrary existing containers
    int hunger=20;
    int hungerTicks;
@@ -585,15 +605,34 @@ public final class SkyLynMod {
    @Override public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag){
      super.addAdditionalSaveData(tag);tag.putBoolean("SkyLynAuto",autonomous);tag.putInt("SkyLynHunger",hunger);tag.putInt("SkyLynHungerTicks",hungerTicks);
      var data=new net.minecraft.nbt.CompoundTag();inventory.save(data,registryAccess());tag.put("SkyLynInventory",data);
+     if(!level().isClientSide&&instance!=null&&instance.settlement!=null)instance.settlement.captureRecovery(this);
+     if(recoveryIdentity!=null)tag.put("SkyLynRecoveryIdentity",RecoveryNbt.identity(recoveryIdentity));
+     if(recoveryCheckpoint!=null)tag.put("SkyLynRecoveryCheckpoint",RecoveryNbt.checkpoint(recoveryCheckpoint));
    }
    @Override public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag){
      super.readAdditionalSaveData(tag);autonomous=false; // delegation is never restored from entity NBT
+     recoveryIdentity=RecoveryNbt.identity(tag.getCompound("SkyLynRecoveryIdentity"));
+     if(recoveryIdentity!=null&&!recoveryIdentity.actor().equals(getUUID()))recoveryIdentity=null;
+     recoveryCheckpoint=recoveryIdentity==null?null:RecoveryNbt.checkpoint(tag.getCompound("SkyLynRecoveryCheckpoint"));
      if(tag.contains("SkyLynHunger"))hunger=Math.max(0,Math.min(20,tag.getInt("SkyLynHunger")));hungerTicks=Math.max(0,Math.min(599,tag.getInt("SkyLynHungerTicks")));inventory.load(tag.getCompound("SkyLynInventory"),registryAccess());
      for(var slot:java.util.List.of(EquipmentSlot.MAINHAND,EquipmentSlot.OFFHAND,EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET))
        if(!getItemBySlot(slot).isEmpty())setGuaranteedDrop(slot);
    }
    @Override protected void dropCustomDeathLoot(net.minecraft.server.level.ServerLevel level,net.minecraft.world.damagesource.DamageSource source,boolean recentlyHit){
      super.dropCustomDeathLoot(level,source,recentlyHit);inventory.drop(this);
+   }
+   @Override protected net.minecraft.world.InteractionResult mobInteract(net.minecraft.world.entity.player.Player player,net.minecraft.world.InteractionHand hand){
+     if(hand!=net.minecraft.world.InteractionHand.MAIN_HAND||!player.isShiftKeyDown())return super.mobInteract(player,hand);
+     if(level().isClientSide)return net.minecraft.world.InteractionResult.SUCCESS;
+     if(player instanceof net.minecraft.server.level.ServerPlayer sp&&instance!=null&&instance.settlement!=null){
+       String result;
+       if(!autonomous&&sp.getItemInHand(hand).isEmpty()&&recoveryIdentity!=null){
+         result=instance.busy(this)?"SkyLyn: existing activity must stop before recovery.":instance.settlement.resume(this,sp);
+       }else result=instance.settlement.requestAid(this,sp,sp.getItemInHand(hand));
+       sp.displayClientMessage(Component.literal(result),false);
+       return net.minecraft.world.InteractionResult.CONSUME;
+     }
+     return super.mobInteract(player,hand);
    }
    @Override protected void registerGoals(){} // cognition must not run in vanilla goals
  }

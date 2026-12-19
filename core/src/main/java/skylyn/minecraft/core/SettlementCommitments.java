@@ -1,0 +1,59 @@
+package skylyn.minecraft.core;
+import java.util.*;
+import static skylyn.minecraft.core.SettlementPolicy.*;
+/** Server-thread L2 task management. A local action never creates or replaces a commitment.
+ * Bounded trace retains partial work and terminal reasons. No implicit resume. */
+public final class SettlementCommitments {
+ public enum State { ACTIVE, ACCEPTED, PAUSED, REVOKED }
+ public record Mission(UUID id,UUID actor,Goal goal,long issued,int progress,int failures,
+                       int steps,State state,String reason) {}
+ public record Event(UUID mission,UUID effect,boolean confirmed,int quantity,String detail){}
+ public record Assistance(UUID parent,UUID requester,String goalKey,long expires){}
+ private final Map<UUID,Assistance> requests=new LinkedHashMap<>();
+ private final Map<UUID,Mission> active=new HashMap<>();
+ private final ArrayDeque<Mission> history=new ArrayDeque<>();
+ private final ArrayDeque<Event> events=new ArrayDeque<>();
+ private final Map<UUID,Set<UUID>> applied=new HashMap<>();
+ /** A request is not an assignment. Only compatible existing L1 goals may receive help. */
+ public boolean request(UUID actor,String goalKey,long now,long expires){
+  var m=active.get(actor);if(m==null||expires<=now||m.goal().key().equals(goalKey))return false;
+  requests.put(m.id(),new Assistance(m.id(),actor,goalKey,expires));return true;
+ }
+ public List<Assistance> pending(long now){
+  requests.values().removeIf(r->r.expires()<now||current(r.requester()).filter(m->m.id().equals(r.parent())).isEmpty());
+  return List.copyOf(requests.values());
+ }
+ public boolean requested(Goal g,long now){return pending(now).stream().anyMatch(r->r.goalKey().equals(g.key()));}
+ public List<Assistance> claimSupport(Mission helper,long now){
+  if(!helper.equals(active.get(helper.actor())))return List.of();
+  var out=pending(now).stream().filter(r->r.goalKey().equals(helper.goal().key())&&!r.requester().equals(helper.actor())).limit(helper.goal().purpose()==Purpose.FACILITY?16:1).toList();
+  out.forEach(r->requests.remove(r.parent()));return out;
+ }
+ public Optional<Mission> current(UUID actor){return Optional.ofNullable(active.get(actor));}
+ public List<Mission> history(){return List.copyOf(history);}
+ public List<Event> events(){return List.copyOf(events);}
+ public int assigned(Goal g){return (int)active.values().stream().filter(m->m.goal().key().equals(g.key())).count();}
+ public int remaining(Goal g){return active.values().stream().filter(m->m.goal().key().equals(g.key())).mapToInt(m->Math.max(0,m.goal().quantity()-m.progress())).sum();}
+ public boolean available(Goal g){return assigned(g)<g.concurrency()&&remaining(g)<g.ceiling();}
+ public boolean facilityAssigned(String role,UUID except){return active.values().stream().anyMatch(m->m.goal().purpose()==Purpose.FACILITY&&m.goal().subject().equals(role)&&!m.actor().equals(except));}
+ public Optional<Mission> assign(UUID actor,Goal g,long now){
+  if(active.containsKey(actor)||!available(g))return Optional.empty();
+  int qty=Math.min(g.quantity(),g.ceiling()-remaining(g));
+  var delegated=qty==g.quantity()?g:new Goal(g.purpose(),g.subject(),qty,g.priority(),g.delivery(),g.concurrency(),g.ceiling());
+  var m=new Mission(UUID.randomUUID(),actor,delegated,now,0,0,0,State.ACTIVE,"");active.put(actor,m);applied.put(m.id(),new HashSet<>());return Optional.of(m);
+ }
+ public Optional<Mission> observe(UUID actor,UUID mission,UUID effect,boolean confirmed,int quantity,String detail){
+  var m=active.get(actor);
+  if(m==null||!m.id().equals(mission)||quantity<0||!confirmed&&quantity!=0||!applied.get(mission).add(effect))return Optional.empty();
+  var revised=new Mission(m.id(),actor,m.goal(),m.issued(),Math.addExact(m.progress(),quantity),
+    confirmed?0:m.failures()+1,m.steps()+1,State.ACTIVE,detail);
+  active.put(actor,revised);events.addLast(new Event(mission,effect,confirmed,quantity,detail));while(events.size()>2048)events.removeFirst();
+  return Optional.of(revised);
+ }
+ public Optional<Mission> close(UUID actor,UUID mission,State state,String reason){
+  var m=active.get(actor);
+  if(m==null||!m.id().equals(mission)||state==State.ACTIVE||state==State.ACCEPTED&&m.progress()<m.goal().quantity())return Optional.empty();
+  active.remove(actor);applied.remove(m.id());requests.remove(m.id());var done=new Mission(m.id(),actor,m.goal(),m.issued(),m.progress(),m.failures(),m.steps(),state,reason);
+  history.addLast(done);while(history.size()>512)history.removeFirst();return Optional.of(done);
+ }
+}

@@ -17,21 +17,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Gradle unavailable" }
     & $Gradle clean build --stacktrace --console=plain
     if ($LASTEXITCODE -ne 0) { throw "Host build failed; do not install any previous jar." }
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $valid = @()
-    foreach ($jar in (Get-ChildItem build/libs -Filter *.jar)) {
-      $zip = [IO.Compression.ZipFile]::OpenRead($jar.FullName)
-      try {
-        $entry = $zip.GetEntry("META-INF/neoforge.mods.toml")
-        if ($null -eq $entry -or $null -eq $zip.GetEntry("skylyn/minecraft/host/SkyLynMod.class")) { continue }
-        $reader = New-Object IO.StreamReader($entry.Open())
-        try { $metadata = $reader.ReadToEnd() } finally { $reader.Dispose() }
-        if ($metadata -match 'version="0\.1\.0-alpha\.60\.2"' -and $metadata -match 'modId="skylyn_minecraft"') { $valid += $jar }
-      } finally { $zip.Dispose() }
-    }
-    if ($valid.Count -ne 1) { throw "Expected exactly one matching runtime jar." }
-    $valid | Get-FileHash -Algorithm SHA256
-    Write-Host "BUILD GATE PASSED: $($valid[0].FullName)"
+    & python (Join-Path $PSScriptRoot "tools/build_gate.py") --verify-only
+    if ($LASTEXITCODE -ne 0) { throw "Runtime JAR identity validation failed." }
     Write-Host "Runtime gate still pending."
   } finally { Pop-Location }
 } finally { Stop-Transcript }

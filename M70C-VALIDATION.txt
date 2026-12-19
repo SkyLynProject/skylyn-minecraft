@@ -1,0 +1,6 @@
+Java core: 87/87 PASS
+Python: 45/45 PASS
+Parsed 231 Java sources; syntax errors=0
+Host type compilation: NOT RUN (Gradle unavailable)
+Dedicated server and matrix: NOT RUN
+Autonomy and performance: NOT VERIFIED

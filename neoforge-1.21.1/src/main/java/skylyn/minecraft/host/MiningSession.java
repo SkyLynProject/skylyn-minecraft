@@ -28,7 +28,7 @@ final class MiningSession implements AutoCloseable {
    if(!a.isAlive()||a.isRemoved()||a.level()!=l||l.getEntity(a.getUUID())!=a||!a.onGround()||a.isInWater()||!a.getMainHandItem().isEmpty()||!a.getActiveEffects().isEmpty())return false;
    if(!l.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING)||!l.hasChunkAt(p)||!l.getWorldBorder().isWithinBounds(p)||a.getEyePosition().distanceToSqr(Vec3.atCenterOf(p))>9)return false;
    if(!MiningAuthority.allowed(a,l,p))return false;
-   if(!l.getBlockState(p).equals(original)||!(original.is(BlockTags.LOGS)||original.is(net.minecraft.world.level.block.Blocks.STONE)||original.is(net.minecraft.world.level.block.Blocks.COBBLESTONE)||original.is(net.minecraft.world.level.block.Blocks.IRON_ORE)||original.is(net.minecraft.world.level.block.Blocks.DEEPSLATE_IRON_ORE)||original.is(net.minecraft.world.level.block.Blocks.COAL_ORE)||original.is(net.minecraft.world.level.block.Blocks.DEEPSLATE_COAL_ORE))||original.hasBlockEntity())return false;
+   if(!l.getBlockState(p).equals(original)||!MiningResources.allowed(original))return false;
    if(!BuiltInRegistries.BLOCK.getKey(original.getBlock()).getNamespace().equals("minecraft"))return false;
    var hit=l.clip(new ClipContext(a.getEyePosition(),Vec3.atCenterOf(p),ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,a));
    return hit.getType()==HitResult.Type.BLOCK&&hit instanceof BlockHitResult b&&b.getBlockPos().equals(p);

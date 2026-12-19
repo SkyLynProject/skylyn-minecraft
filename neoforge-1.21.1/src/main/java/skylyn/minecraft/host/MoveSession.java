@@ -78,7 +78,7 @@ final class MoveSession implements AutoCloseable {
        ||hit instanceof net.minecraft.world.phys.BlockHitResult block&&block.getBlockPos().equals(p);
  }
  private static boolean occupiable(ServerLevel l,BlockPos p){return air(l,p)&&air(l,p.above())&&known(l,p.below())
-     &&l.getBlockState(p.below()).isFaceSturdy(l,p.below(),Direction.UP);}
+     &&!l.getBlockState(p.below()).is(net.minecraft.world.level.block.Blocks.FARMLAND)&&l.getBlockState(p.below()).isFaceSturdy(l,p.below(),Direction.UP);}
  static boolean stand(ServerLevel l,BlockPos p){return occupiable(l,p)&&!hazardous(l.getBlockState(p))
      &&!hazardous(l.getBlockState(p.above()))&&!hazardous(l.getBlockState(p.below()));}
  private static ThreatObservation observeHostiles(ServerLevel level,SkyLynMod.Actor actor,UUID ignoredThreat){

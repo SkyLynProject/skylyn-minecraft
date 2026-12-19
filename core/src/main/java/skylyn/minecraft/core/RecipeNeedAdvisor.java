@@ -1,0 +1,160 @@
+package skylyn.minecraft.core;
+import java.util.*;
+/** L0 detached backward planner. Source quantities are bounded evidence, never execution authority.
+ * Only native captured recipes, concrete observed sources, and known accessible station conditions. */
+public final class RecipeNeedAdvisor {
+ public enum Status { FOUND, ALREADY, NO_PLAN, LIMITED }
+ public enum Mode { CRAFT, ACQUIRE, SMELT }
+ public record Source(String id,String item,int count) {
+  public Source {Objects.requireNonNull(id);Objects.requireNonNull(item);if(count<1||count>64)throw new IllegalArgumentException();}
+ }
+ public record Root(String goal,String item,int count,int preference) {
+  public Root {Objects.requireNonNull(goal);Objects.requireNonNull(item);if(count<1||count>64)throw new IllegalArgumentException();}
+ }
+ public record Step(Mode mode,String item,int quantity,String reference,boolean table,List<String> consumed) {
+  public Step(Mode mode,String item,int quantity,String reference,boolean table){this(mode,item,quantity,reference,table,List.of());}
+  public Step {consumed=List.copyOf(consumed);Objects.requireNonNull(mode);Objects.requireNonNull(item);Objects.requireNonNull(reference);if(quantity<1)throw new IllegalArgumentException();}
+ }
+ public record Advice(String revision,Root root,Status status,List<Step> steps,Set<String> missing,int explored,Map<String,Integer> heldRequired) {
+  public Advice {steps=List.copyOf(steps);missing=Set.copyOf(missing);heldRequired=Map.copyOf(heldRequired);}
+  public Optional<Step> first(){return steps.isEmpty()?Optional.empty():Optional.of(steps.get(0));}
+ }
+ public static final class Index {
+  private final String revision;private final Map<String,List<RuleCatalog.Recipe>> byOutput;private final Set<String> personal;
+  public Index(RuleCatalog table,RuleCatalog small){this(table,small,List.of());}
+  public Index(RuleCatalog table,RuleCatalog small,List<RuleCatalog.Recipe> heat){
+   revision=table.revision();personal=small.recipes().stream().map(RuleCatalog.Recipe::id).collect(java.util.stream.Collectors.toUnmodifiableSet());
+   var map=new HashMap<String,List<RuleCatalog.Recipe>>();
+   var all=new ArrayList<>(table.recipes());all.addAll(heat);
+   for(var r:all)if(r.inputs().size()<=9&&r.count()<=64){
+    // The advisor may aggregate identical crafting ingredients; the executable crafting layout remains native.
+    // Never aggregate furnace input with fuel: those are distinct physical slots even for the same item.
+    var recipe=r;
+    if(!r.station().equals("furnace")){
+     var amounts=new LinkedHashMap<Set<String>,Integer>();for(var ingredient:r.inputs())amounts.merge(ingredient.alternatives(),ingredient.count(),Integer::sum);
+     recipe=new RuleCatalog.Recipe(r.id(),amounts.entrySet().stream().map(e->new RuleCatalog.Ingredient(e.getKey(),e.getValue())).toList(),r.output(),r.count(),r.station());
+    }
+    map.computeIfAbsent(recipe.output(),k->new ArrayList<>()).add(recipe);
+   }
+   map.replaceAll((k,v)->v.stream().sorted(Comparator.comparing(RuleCatalog.Recipe::id)).toList());byOutput=Map.copyOf(map);
+  }
+  public String revision(){return revision;}
+  public Set<String> outputs(){return byOutput.keySet();}
+  /** Pure homogeneous-input conversion estimate over captured recipes and effect evidence. */
+  public OptionalInt inputForEffect(String input,Map<String,Integer> effects,int effectNeeded){
+   if(effectNeeded<=0)return OptionalInt.of(0);int best=Integer.MAX_VALUE;
+   for(var e:effects.entrySet())if(e.getValue()>0)for(var r:byOutput.getOrDefault(e.getKey(),List.of())){
+    if(!r.station().equals("furnace")&&r.inputs().stream().allMatch(i->i.alternatives().contains(input))){
+     long per=(long)e.getValue()*r.count(),batches=(effectNeeded+per-1)/per;
+     long need=batches*r.inputs().stream().mapToLong(RuleCatalog.Ingredient::count).sum();if(need<best)best=(int)need;
+    }
+   }return best==Integer.MAX_VALUE?OptionalInt.empty():OptionalInt.of(best);
+  }
+  public int overlap(String output,Set<String> present){
+   int best=0;for(var r:byOutput.getOrDefault(output,List.of())){
+    int v=0;for(var in:r.inputs())if(in.alternatives().stream().anyMatch(present::contains))v++;
+    best=Math.max(best,v);
+   }return best;
+  }
+ }
+ /** Expand the selected homogeneous alternatives back to the native captured layout order. */
+ public static Optional<List<String>> bindCraft(RuleCatalog.Recipe recipe,Step step){
+  if(step.mode()!=Mode.CRAFT||recipe.station().equals("furnace")||!recipe.id().equals(step.reference())||!recipe.output().equals(step.item())||recipe.count()!=step.quantity())return Optional.empty();
+  var groups=new LinkedHashMap<Set<String>,String>();
+  for(var ingredient:recipe.inputs())groups.putIfAbsent(ingredient.alternatives(),null);
+  if(groups.size()!=step.consumed().size())return Optional.empty();
+  int i=0;for(var e:groups.entrySet()){
+   String chosen=step.consumed().get(i++);if(!e.getKey().contains(chosen))return Optional.empty();e.setValue(chosen);
+  }
+  var cells=new ArrayList<String>();
+  for(var ingredient:recipe.inputs())for(int j=0;j<ingredient.count();j++)cells.add(groups.get(ingredient.alternatives()));
+  return Optional.of(List.copyOf(cells));
+ }
+ private static final class State {
+  Map<String,Integer> stock,left,held,used;List<Step> steps;
+  State(Map<String,Integer> stock,Map<String,Integer> left){this.stock=new HashMap<>(stock);this.left=new HashMap<>(left);held=new HashMap<>(stock);used=new HashMap<>();steps=new ArrayList<>();}
+  State copy(){var n=new State(stock,left);n.steps.addAll(steps);n.held=new HashMap<>(held);n.used=new HashMap<>(used);return n;}
+  void adopt(State n){stock=n.stock;left=n.left;held=n.held;used=n.used;steps=n.steps;}
+ }
+ private static final class Search {
+  final Index index;final Map<String,Integer> floors;final Map<String,List<Source>> sources;final boolean table,furnace;final Set<String> missing=new LinkedHashSet<>();int remaining,used;boolean limited;
+  Search(Index index,List<Source> source,boolean table,boolean furnace,int budget,Map<String,Integer> floors){
+   this.index=index;this.floors=floors;this.table=table;this.furnace=furnace;remaining=budget;var m=new HashMap<String,List<Source>>();
+   for(var s:source)m.computeIfAbsent(s.item(),k->new ArrayList<>()).add(s);sources=m;
+  }
+  boolean spend(){if(remaining<=0||Thread.currentThread().isInterrupted()){limited=true;return false;}remaining--;used++;return true;}
+  void missing(String key){if(missing.size()<64)missing.add(key);}
+  boolean ensure(String key,int count,State state,Set<String> path,int depth){
+   if(state.stock.getOrDefault(key,0)>=count)return true;
+   if(!spend()||depth>=20||state.steps.size()>=64){limited=true;return false;}
+   if(!path.add(key))return false;
+   try {
+    var base=state.copy();
+    // Consume each observed source at most once in this simulated plan, with its confirmed bound.
+    for(var s:sources.getOrDefault(key,List.of())){
+     if(!spend())return false;
+     int need=count-base.stock.getOrDefault(key,0);if(need<=0)break;
+     int qty=Math.min(need,base.left.getOrDefault(s.id(),0));if(qty<=0)continue;
+     base.left.merge(s.id(),-qty,Integer::sum);base.stock.merge(key,qty,Integer::sum);
+     base.steps.add(new Step(Mode.ACQUIRE,key,qty,s.id(),false));
+    }
+    if(base.stock.getOrDefault(key,0)>=count){state.adopt(base);return true;}
+    int deficit=count-base.stock.getOrDefault(key,0);
+    var recipes=index.byOutput.getOrDefault(key,List.of()).stream().sorted(Comparator.<RuleCatalog.Recipe>comparingInt(r->r.station().equals("furnace")?Math.abs(r.count()-deficit):0).thenComparing(RuleCatalog.Recipe::id)).toList();
+    for(var r:recipes){
+     if(!spend())return false;
+     boolean heat=r.station().equals("furnace");
+     if(heat&&!furnace){missing("station:furnace");continue;}
+     if(!heat&&!table&&!index.personal.contains(r.id())){missing("station:table");continue;}
+     var n=base.copy();boolean ok=true;
+     while(n.stock.getOrDefault(key,0)<count){
+      if(!spend()||n.steps.size()>=64){limited=true;return false;}
+      var chosen=new ArrayList<String>();
+      if(!consume(r.inputs(),0,n,path,depth,chosen)){ok=false;break;}
+      n.stock.merge(key,r.count(),Integer::sum);n.steps.add(new Step(heat?Mode.SMELT:Mode.CRAFT,key,r.count(),r.id(),!heat&&!index.personal.contains(r.id()),chosen));
+     }
+     if(ok){state.adopt(n);return true;}
+    }
+    missing(key);return false;
+   } finally {path.remove(key);}
+  }
+  boolean consume(List<RuleCatalog.Ingredient> ins,int i,State state,Set<String> path,int depth,List<String> chosen){
+   if(i==ins.size())return true;if(!spend())return false;
+   var in=ins.get(i);
+   // Favor already held, then actually observed sources, then other recipe dependencies.
+   var keys=in.alternatives().stream().sorted(Comparator.<String>comparingInt(k->state.stock.getOrDefault(k,0)>=in.count()?0:sources.containsKey(k)?1:2).thenComparing(k->k)).toList();
+   for(var k:keys){
+    if(!spend())return false;
+    var n=state.copy();int floor=floors.getOrDefault(k,0);
+    if(floor<0||floor>64-in.count()||!ensure(k,in.count()+floor,n,path,depth+1))continue;
+    int fromHeld=Math.min(in.count(),n.held.getOrDefault(k,0));if(fromHeld>0){n.held.merge(k,-fromHeld,Integer::sum);n.used.merge(k,fromHeld,Integer::sum);}
+    n.stock.merge(k,-in.count(),Integer::sum);chosen.add(k);if(consume(ins,i+1,n,path,depth,chosen)){state.adopt(n);return true;}chosen.remove(chosen.size()-1);
+   }return false;
+  }
+ }
+ public static Advice plan(Index index,Map<String,Integer> stock,List<Source> sources,boolean table,Root root,int budget){
+  return plan(index,stock,sources,table,false,root,budget);
+ }
+ public static Advice plan(Index index,Map<String,Integer> stock,List<Source> sources,boolean table,boolean furnace,Root root,int budget){
+  return plan(index,stock,sources,table,furnace,root,budget,Map.of());
+ }
+ /** Protected counts are not spendable even if a native recipe can consume them. */
+ public static Advice plan(Index index,Map<String,Integer> stock,List<Source> sources,boolean table,boolean furnace,Root root,int budget,Map<String,Integer> floors){
+  if(budget<1||budget>20000||stock.values().stream().anyMatch(x->x<0)||floors.values().stream().anyMatch(x->x<0))throw new IllegalArgumentException();
+  var left=new HashMap<String,Integer>();for(var s:sources)if(left.putIfAbsent(s.id(),s.count())!=null)throw new IllegalArgumentException("duplicate source");
+  if(stock.getOrDefault(root.item(),0)>=root.count())return new Advice(index.revision(),root,Status.ALREADY,List.of(),Set.of(),0,Map.of());
+  var state=new State(stock,left);var search=new Search(index,sources,table,furnace,budget,Map.copyOf(floors));
+  boolean found=search.ensure(root.item(),root.count(),state,new HashSet<>(),0);
+  return new Advice(index.revision(),root,found?Status.FOUND:search.limited?Status.LIMITED:Status.NO_PLAN,found?state.steps:List.of(),search.missing,search.used,found?state.used:Map.of());
+ }
+ /** One result per requested root; all roots consume a fixed per-query budget. */
+ public static List<Advice> advise(Index index,Map<String,Integer> stock,List<Source> sources,boolean table,List<Root> roots,int budgetPerRoot){
+  return advise(index,stock,sources,table,false,roots,budgetPerRoot);
+ }
+ public static List<Advice> advise(Index index,Map<String,Integer> stock,List<Source> sources,boolean table,boolean furnace,List<Root> roots,int budgetPerRoot){
+  return advise(index,stock,sources,table,furnace,roots,budgetPerRoot,Map.of());
+ }
+ public static List<Advice> advise(Index index,Map<String,Integer> stock,List<Source> sources,boolean table,boolean furnace,List<Root> roots,int budgetPerRoot,Map<String,Integer> floors){
+  return roots.stream().limit(12).map(r->plan(index,stock,sources,table,furnace,r,budgetPerRoot,floors)).toList();
+ }
+}

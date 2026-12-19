@@ -1,0 +1,50 @@
+test_missing_cost (test_longitudinal.LongitudinalTest.test_missing_cost) ... ok
+test_missing_perf_tick (test_longitudinal.LongitudinalTest.test_missing_perf_tick) ... ok
+test_new_warehouse_not_initial_zero (test_longitudinal.LongitudinalTest.test_new_warehouse_not_initial_zero) ... ok
+test_reconstruct (test_longitudinal.LongitudinalTest.test_reconstruct) ... ok
+test_stationary_proxy_and_inventory (test_longitudinal.LongitudinalTest.test_stationary_proxy_and_inventory) ... ok
+test_unknown_warehouse_not_zero (test_longitudinal.LongitudinalTest.test_unknown_warehouse_not_zero) ... ok
+test_duplicate_fixture (test_longitudinal.MatrixTest.test_duplicate_fixture) ... ok
+test_duplicate_properties (test_longitudinal.MatrixTest.test_duplicate_properties) ... ok
+test_existing_world_rejected (test_longitudinal.MatrixTest.test_existing_world_rejected) ... ok
+test_incomplete_cohort (test_longitudinal.MatrixTest.test_incomplete_cohort) ... ok
+test_mismatched_config (test_longitudinal.MatrixTest.test_mismatched_config) ... ok
+test_missing_repetition (test_longitudinal.MatrixTest.test_missing_repetition) ... ok
+test_nested_fixture (test_longitudinal.MatrixTest.test_nested_fixture) ... ok
+test_preflight_and_rotation (test_longitudinal.MatrixTest.test_preflight_and_rotation) ... ok
+test_failed_shutdown (test_m70_gate.GateTest.test_failed_shutdown) ... ok
+test_full_window_not_autonomy (test_m70_gate.GateTest.test_full_window_not_autonomy) ... ok
+test_heat_duplicate_terminal (test_m70_gate.GateTest.test_heat_duplicate_terminal) ... ok
+test_jar_gate (test_m70_gate.GateTest.test_jar_gate) ... ok
+test_member_loss (test_m70_gate.GateTest.test_member_loss) ... ok
+test_non_register_logs (test_m70_gate.GateTest.test_non_register_logs) ... ok
+test_partial_window (test_m70_gate.GateTest.test_partial_window) ... ok
+test_versions (test_m70_gate.GateTest.test_versions) ... ok
+test_wrong_profile_and_duplicate (test_m70_gate.GateTest.test_wrong_profile_and_duplicate) ... ok
+test_evidence_separated (test_server_research.EvidenceTest.test_evidence_separated) ... ok
+test_m61_mission_progress_and_transfer (test_server_research.EvidenceTest.test_m61_mission_progress_and_transfer) ... ok
+test_m66_stage_evidence (test_server_research.EvidenceTest.test_m66_stage_evidence) ... ok
+test_m67_heat_background_evidence (test_server_research.EvidenceTest.test_m67_heat_background_evidence) ... ok
+test_m68_relay_evidence (test_server_research.EvidenceTest.test_m68_relay_evidence) ... ok
+test_m68c_player_aid_evidence (test_server_research.EvidenceTest.test_m68c_player_aid_evidence) ... ok
+test_m69a_memory_evidence (test_server_research.EvidenceTest.test_m69a_memory_evidence) ... ok
+test_m69b_recovery_is_not_new_production (test_server_research.EvidenceTest.test_m69b_recovery_is_not_new_production) ... ok
+test_m69c_dependency_is_not_delivery (test_server_research.EvidenceTest.test_m69c_dependency_is_not_delivery) ... ok
+test_movement_evidence (test_server_research.EvidenceTest.test_movement_evidence) ... ok
+test_scaling_and_shared_facilities (test_server_research.EvidenceTest.test_scaling_and_shared_facilities) ... ok
+test_absent_store (test_state_evidence.StateTest.test_absent_store) ... ok
+test_complete_not_autonomy (test_state_evidence.StateTest.test_complete_not_autonomy) ... ok
+test_dead_actor (test_state_evidence.StateTest.test_dead_actor) ... ok
+test_duplicate (test_state_evidence.StateTest.test_duplicate) ... ok
+test_group_switch (test_state_evidence.StateTest.test_group_switch) ... ok
+test_malformed (test_state_evidence.StateTest.test_malformed) ... ok
+test_missing_sample (test_state_evidence.StateTest.test_missing_sample) ... ok
+test_negative_stock (test_state_evidence.StateTest.test_negative_stock) ... ok
+test_reordered (test_state_evidence.StateTest.test_reordered) ... ok
+test_unknown_not_zero (test_state_evidence.StateTest.test_unknown_not_zero) ... ok
+test_unknown_stock_forbidden (test_state_evidence.StateTest.test_unknown_stock_forbidden) ... ok
+
+----------------------------------------------------------------------
+Ran 45 tests in 0.010s
+
+OK

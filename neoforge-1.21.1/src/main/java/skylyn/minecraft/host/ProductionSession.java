@@ -10,12 +10,12 @@ import skylyn.minecraft.core.*;
 final class ProductionSession implements AutoCloseable {
  private record Layout(int width,int height,List<Integer> positions){}
  private record Plan(ProductionAdvisor.Answer answer,Map<String,Layout> layouts){}
- private record Catalog(RecipeManager manager,long at,RuleCatalog personal,RuleCatalog table,Map<String,Layout> layouts,Map<String,RecipeHolder<?>> holders){}
+ private record Catalog(RecipeManager manager,long at,RuleCatalog personal,RuleCatalog table,Map<String,Layout> layouts,Map<String,RecipeHolder<?>> holders,RecipeNeedAdvisor.Index advice){}
  private static final class Capture {
    final ServerLevel level;final RecipeManager manager;final Iterator<? extends RecipeHolder<?>> source;
-   final List<RuleCatalog.Recipe> recipes=new ArrayList<>();final Map<String,Layout> layouts=new HashMap<>();
+   final List<RuleCatalog.Recipe> recipes=new ArrayList<>(),heat=new ArrayList<>();final Map<String,Integer> fuels;final Map<String,Layout> layouts=new HashMap<>();
    final Map<String,RecipeHolder<?>> holders=new HashMap<>();
-   Capture(ServerLevel l){level=l;manager=l.getRecipeManager();source=manager.getRecipes().iterator();}
+   Capture(ServerLevel l){level=l;manager=l.getRecipeManager();source=manager.getRecipes().iterator();fuels=NativeHeat.fuels();}
  }
  private Catalog catalog;private Capture capturing;private int catalogBuilds;
  String catalogStatus(){return "builds:"+catalogBuilds+",ready:"+(catalog!=null)+",capturing:"+(capturing!=null);}
@@ -27,15 +27,77 @@ final class ProductionSession implements AutoCloseable {
    if(c.source.hasNext())return;
    String revision=UUID.randomUUID().toString();
    var personal=c.recipes.stream().filter(r->{var g=c.layouts.get(r.id());return g.width<=2&&g.height<=2;}).toList();
-   catalog=new Catalog(c.manager,c.level.getGameTime(),new RuleCatalog(revision+":personal",personal),new RuleCatalog(revision+":table",c.recipes),Map.copyOf(c.layouts),Map.copyOf(c.holders));
+   var small=new RuleCatalog(revision+":personal",personal);var table=new RuleCatalog(revision+":table",c.recipes);
+   catalog=new Catalog(c.manager,c.level.getGameTime(),small,table,Map.copyOf(c.layouts),Map.copyOf(c.holders),new RecipeNeedAdvisor.Index(table,small,c.heat));
    capturing=null;catalogBuilds++;
    SkyLynMod.LOG.info("SKYLYN_CATALOG builds={} table={} personal={}",catalogBuilds,catalog.table.recipes().size(),catalog.personal.recipes().size());
  }
  void invalidateCatalog(){catalog=null;capturing=null;}
+ RecipeNeedAdvisor.Index adviceView(ServerLevel l){
+   warm(l);return catalog!=null&&catalog.manager()==l.getRecipeManager()?catalog.advice():null;
+ }
+ private final Set<Future<?>> advisory=new HashSet<>();
+ Future<List<RecipeNeedAdvisor.Advice>> advise(RecipeNeedAdvisor.Index index,Map<String,Integer> stock,List<RecipeNeedAdvisor.Source> sources,boolean table,boolean furnace,List<RecipeNeedAdvisor.Root> roots){
+   return advise(index,stock,sources,table,furnace,roots,Map.of());
+ }
+ Future<List<RecipeNeedAdvisor.Advice>> advise(RecipeNeedAdvisor.Index index,Map<String,Integer> stock,List<RecipeNeedAdvisor.Source> sources,boolean table,boolean furnace,List<RecipeNeedAdvisor.Root> roots,Map<String,Integer> floors){
+   advisory.removeIf(Future::isDone);if(advisory.size()>=4)return null;
+   var input=Map.copyOf(stock);var evidence=List.copyOf(sources);var goals=List.copyOf(roots);var protectedCounts=Map.copyOf(floors);
+   try{var job=worker.submit(()->RecipeNeedAdvisor.advise(index,input,evidence,table,furnace,goals,1200,protectedCounts));advisory.add(job);return job;}catch(RejectedExecutionException ex){return null;}
+ }
+
+ /** Execute one exact L0 step under the caller's live settlement task and input-floor guard.
+  * Native match, identity, layout, output, capacity and actual inventory deltas are rechecked. */
+ String craftAdvised(SkyLynMod.Actor a,BlockPos p,String revision,RecipeNeedAdvisor.Step step,java.util.function.BooleanSupplier taskLive,java.util.function.Predicate<Map<String,Integer>> spend){
+   if(!taskLive.getAsBoolean()||step.mode()!=RecipeNeedAdvisor.Mode.CRAFT)return "AID_TASK_STALE";
+   if(!(a.level() instanceof ServerLevel l)||!accessible(a,l,p)||catalog==null||catalog.manager()!=l.getRecipeManager()||!catalog.advice().revision().equals(revision))return "AID_RULE_CHANGED";
+   var holder=catalog.holders().get(step.reference());var layout=catalog.layouts().get(step.reference());
+   if(holder==null||layout==null||l.getRecipeManager().byKey(holder.id()).orElse(null)!=holder)return "AID_RULE_CHANGED";
+   if(p==null&&(layout.width()>2||layout.height()>2))return "AID_STATION_REQUIRED";
+   var recipe=catalog.table().recipes().stream().filter(x->x.id().equals(step.reference())).findFirst().orElse(null);
+   if(recipe==null)return "AID_RULE_CHANGED";
+   var chosen=RecipeNeedAdvisor.bindCraft(recipe,step).orElse(null);
+   if(chosen==null||chosen.size()!=layout.positions().size())return "AID_LAYOUT_CHANGED";
+   var cells=new ArrayList<String>(Collections.nCopies(layout.width()*layout.height(),""));var consumed=new HashMap<String,Integer>();
+   for(int i=0;i<chosen.size();i++){cells.set(layout.positions().get(i),chosen.get(i));consumed.merge(chosen.get(i),1,Integer::sum);}
+   if(!spend.test(Map.copyOf(consumed)))return "AID_INPUT_RESERVED";
+   var grid=new CraftGrid(layout.width(),layout.height(),cells);
+   return admittedCraft(a,l,p,grid,step.reference(),step.item(),step.quantity(),
+       ()->taskLive.getAsBoolean(),()->catalog!=null&&catalog.manager()==l.getRecipeManager()&&catalog.advice().revision().equals(revision)&&l.getRecipeManager().byKey(holder.id()).orElse(null)==holder,spend);
+ }
+ /** Shared native submission gate. Callers retain their real task/intent owners;
+  * this adapter must not manufacture a strategic decision to authorize an aid step. */
+ private String admittedCraft(SkyLynMod.Actor a,ServerLevel l,BlockPos p,CraftGrid grid,String recipe,String output,int quantity,
+       java.util.function.BooleanSupplier taskLive,java.util.function.BooleanSupplier ruleLive,java.util.function.Predicate<Map<String,Integer>> spend){
+   var needed=new HashMap<String,Integer>();
+   for(String key:grid.cells())if(!key.isEmpty())needed.merge(key,1,Integer::sum);
+   var inputs=Map.copyOf(needed);
+   java.util.function.BooleanSupplier guard=()->{
+     boolean task=taskLive.getAsBoolean();
+     boolean actor=a.isAlive()&&!a.isRemoved()&&a.level()==l&&l.getEntity(a.getUUID())==a;
+     boolean site=actor&&accessible(a,l,p);
+     var stock=CraftBackend.plainStock(a.inventory().stage());
+     var checks=new EnumMap<AdmissionPolicy.Check,AdmissionPolicy.State>(AdmissionPolicy.Check.class);
+     checks.put(AdmissionPolicy.Check.RULE,state(ruleLive.getAsBoolean()));
+     checks.put(AdmissionPolicy.Check.AUTHORITY,state(task));
+     checks.put(AdmissionPolicy.Check.ACTOR,state(actor));
+     checks.put(AdmissionPolicy.Check.TASK,state(task));
+     checks.put(AdmissionPolicy.Check.INTENT,state(task));
+     checks.put(AdmissionPolicy.Check.AFFECTED_OBJECTS,state(actor));
+     checks.put(AdmissionPolicy.Check.OBSERVATION,state(site));
+     checks.put(AdmissionPolicy.Check.PRECONDITIONS,state(site&&grid.width()<=(p==null?2:3)&&grid.height()<=(p==null?2:3)));
+     checks.put(AdmissionPolicy.Check.RESOURCE,state(task&&inputs.entrySet().stream().allMatch(e->stock.getOrDefault(e.getKey(),0)>=e.getValue())&&spend.test(inputs)));
+     return AdmissionPolicy.evaluate(checks).allowed();
+   };
+   return CraftBackend.craft(a,l,p,grid,recipe,output,quantity,guard);
+ }
 
  private static final class Job {
    final SkyLynMod.Actor actor;final ServerLevel level;final BlockPos station;final ProductionTask task;final int quantity;
    Catalog rules;
+   final DecisionRegister decisions=new DecisionRegister();
+   final CommitmentLedger ledger=new CommitmentLedger(decisions);
+   final IntentRuntime runtime=new IntentRuntime(ledger,decisions);
    Future<Plan> future;Plan plan;int committedSteps; Knowledge.Scope scope; StrategicDecision decision; long intentRevision;
    Job(SkyLynMod.Actor a,ServerLevel l,BlockPos p,String goal,int q){
      actor=a;level=l;station=p==null?null:p.immutable();task=new ProductionTask(goal,q);quantity=q;
@@ -44,9 +106,6 @@ final class ProductionSession implements AutoCloseable {
  }
  private final Map<UUID,Job> jobs=new LinkedHashMap<>();
  private final Map<UUID,String> statuses=new HashMap<>();
- private final DecisionRegister decisions=new DecisionRegister();
- private final CommitmentLedger ledger=new CommitmentLedger(decisions);
- private final IntentRuntime runtime=new IntentRuntime(ledger,decisions);
  private final ExecutorService worker;
  ProductionSession(ExecutorService worker){this.worker=Objects.requireNonNull(worker);}
  private final FairWork schedule=new FairWork();
@@ -58,45 +117,45 @@ final class ProductionSession implements AutoCloseable {
    var j=new Job(a,l,p,goal,count);long now=l.getGameTime();
    j.scope=new Knowledge.Scope("ordinary-crafting",l.dimension().location().toString(),a.getUUID(),0);
    j.decision=new StrategicDecision(UUID.randomUUID(),1,j.scope,"obtain requested inventory stock",a.getUUID()+":inventory",Map.of(goal,count),Set.of(),"craft",Set.of(),Map.of(),Map.of(),0,Map.of(),now+2400,StrategicDecision.Acceptance.CURRENT_STATE);
-   decisions.submit(j.decision);
-   if(!ledger.commit(j.task.id(),j.decision,Set.of(j.decision.object()),Set.of(a.getUUID()),j.scope,now)||!ledger.activate(j.task.id(),j.scope,now)){ledger.revoke(j.task.id(),"activation failed");return false;}
+   j.decisions.submit(j.decision);
+   if(!j.ledger.commit(j.task.id(),j.decision,Set.of(j.decision.object()),Set.of(a.getUUID()),j.scope,now)||!j.ledger.activate(j.task.id(),j.scope,now)){j.ledger.revoke(j.task.id(),"activation failed");return false;}
    jobs.put(a.getUUID(),j);warm(l);statuses.put(a.getUUID(),"WAIT_SHARED_RULES");return true;
  }
- void stop(SkyLynMod.Actor a){var j=jobs.remove(a.getUUID());if(j!=null){j.task.cancel();ledger.revoke(j.task.id(),"production stopped");if(j.future!=null)j.future.cancel(true);}statuses.put(a.getUUID(),"STOPPED");}
+ void stop(SkyLynMod.Actor a){var j=jobs.remove(a.getUUID());if(j!=null){j.task.cancel();j.ledger.revoke(j.task.id(),"production stopped");if(j.future!=null)j.future.cancel(true);}statuses.put(a.getUUID(),"STOPPED");}
  boolean active(SkyLynMod.Actor a){return jobs.containsKey(a.getUUID());}
  String status(SkyLynMod.Actor a){return statuses.getOrDefault(a.getUUID(),"IDLE");}
  private static AdmissionPolicy.State state(boolean b){return b?AdmissionPolicy.State.VERIFIED:AdmissionPolicy.State.DENIED;}
  private boolean live(Job j){
-   return jobs.get(j.actor.getUUID())==j&&decisions.current(j.decision,j.scope,j.level.getGameTime())&&ledger.get(j.task.id()).map(t->t.status()==CommitmentLedger.Status.ACTIVE).orElse(false)&&accessible(j.actor,j.level,j.station);
+   return jobs.get(j.actor.getUUID())==j&&j.decisions.current(j.decision,j.scope,j.level.getGameTime())&&j.ledger.get(j.task.id()).map(t->t.status()==CommitmentLedger.Status.ACTIVE).orElse(false)&&accessible(j.actor,j.level,j.station);
  }
  private void finish(Job j,String reason,boolean accepted){
    jobs.remove(j.actor.getUUID());if(j.future!=null)j.future.cancel(true);
-   if(!accepted)ledger.suspend(j.task.id(),true,reason);
+   if(!accepted)j.ledger.suspend(j.task.id(),true,reason);
    statuses.put(j.actor.getUUID(),reason);
  }
  private boolean acceptObserved(Job j){
    long now=j.level.getGameTime();var stock=new HashMap<String,Long>();
    CraftBackend.plainStock(j.actor.inventory().stage()).forEach((k,v)->stock.put(k,v.longValue()));
-   var t=ledger.get(j.task.id()).orElseThrow();
+   var t=j.ledger.get(j.task.id()).orElseThrow();
    var q=new Knowledge.Query(UUID.randomUUID(),j.scope,"observe actor inventory",now);
    var o=new CommitmentLedger.AcceptanceObservation(t.id(),t.generation(),j.decision.object(),new ConditionSolver.State(stock,Set.of()));
-   return ledger.accept(t.id(),t.generation(),new Knowledge.Result<>(q,Knowledge.Kind.OBSERVATION,Knowledge.Status.CONFIRMED,Optional.of(o),List.of(new Knowledge.Evidence("actor inventory",Knowledge.Kind.OBSERVATION,"plain stock",now)),List.of(),true,now),j.scope,now);
+   return j.ledger.accept(t.id(),t.generation(),new Knowledge.Result<>(q,Knowledge.Kind.OBSERVATION,Knowledge.Status.CONFIRMED,Optional.of(o),List.of(new Knowledge.Evidence("actor inventory",Knowledge.Kind.OBSERVATION,"plain stock",now)),List.of(),true,now),j.scope,now);
  }
  private String execute(Job j,CraftGrid grid,ProductionAdvisor.Step step){
-   long now=j.level.getGameTime();var t=ledger.get(j.task.id()).orElseThrow();
+   long now=j.level.getGameTime();var t=j.ledger.get(j.task.id()).orElseThrow();
    var intent=new IntentRuntime.Intent(UUID.randomUUID(),t.id(),t.generation(),j.actor.getUUID(),++j.intentRevision,j.decision.purpose(),Set.of("craft"),Set.of(step.recipe()),now);
-   if(!runtime.install(intent,j.scope,now))return "INTENT_REJECTED";
+   if(!j.runtime.install(intent,j.scope,now))return "INTENT_REJECTED";
    var cmd=new IntentRuntime.Command(UUID.randomUUID(),intent,IntentRuntime.Mode.PRIMARY,"craft",step.recipe());
    String[] effect={"NOT_SUBMITTED"};
-   var receipt=runtime.execute(cmd,j.scope,now,new IntentRuntime.Host(){
+   var receipt=j.runtime.execute(cmd,j.scope,now,new IntentRuntime.Host(){
      public Map<AdmissionPolicy.Check,AdmissionPolicy.State> checks(IntentRuntime.Command request){
        var checks=new EnumMap<AdmissionPolicy.Check,AdmissionPolicy.State>(AdmissionPolicy.Check.class);
        boolean valid=cmd.equals(request)&&live(j);
        checks.put(AdmissionPolicy.Check.RULE,state(valid&&j.rules.layouts.containsKey(step.recipe())&&j.level.getRecipeManager().byKey(j.rules.holders.get(step.recipe()).id()).orElse(null)==j.rules.holders.get(step.recipe())));
        checks.put(AdmissionPolicy.Check.AUTHORITY,state(valid)); // inherited explicit legacy job delegation, not universal authorization
        checks.put(AdmissionPolicy.Check.ACTOR,state(valid&&j.actor.isAlive()&&j.actor.level()==j.level));
-       checks.put(AdmissionPolicy.Check.TASK,state(valid&&ledger.get(t.id()).map(x->x.generation()==t.generation()&&x.status()==CommitmentLedger.Status.ACTIVE).orElse(false)));
-       checks.put(AdmissionPolicy.Check.INTENT,state(valid&&runtime.current(j.actor.getUUID(),j.scope,now).filter(intent::equals).isPresent()));
+       checks.put(AdmissionPolicy.Check.TASK,state(valid&&j.ledger.get(t.id()).map(x->x.generation()==t.generation()&&x.status()==CommitmentLedger.Status.ACTIVE).orElse(false)));
+       checks.put(AdmissionPolicy.Check.INTENT,state(valid&&j.runtime.current(j.actor.getUUID(),j.scope,now).filter(intent::equals).isPresent()));
        checks.put(AdmissionPolicy.Check.AFFECTED_OBJECTS,state(valid&&j.decision.object().equals(j.actor.getUUID()+":inventory")));
        checks.put(AdmissionPolicy.Check.OBSERVATION,state(valid&&accessible(j.actor,j.level,j.station)));
        checks.put(AdmissionPolicy.Check.PRECONDITIONS,state(valid&&grid.width()<=(j.station==null?2:3)&&grid.height()<=(j.station==null?2:3)));
@@ -109,7 +168,9 @@ final class ProductionSession implements AutoCloseable {
      }
      public boolean submit(IntentRuntime.Command request){
        if(!cmd.equals(request)||!live(j))return false;
-       effect[0]=CraftBackend.craft(j.actor,j.level,j.station,grid,step.recipe(),step.output(),step.count());
+       effect[0]=admittedCraft(j.actor,j.level,j.station,grid,step.recipe(),step.output(),step.count(),
+         ()->live(j)&&j.runtime.current(j.actor.getUUID(),j.scope,j.level.getGameTime()).filter(intent::equals).isPresent(),
+         ()->j.rules.holders.containsKey(step.recipe())&&j.level.getRecipeManager().byKey(j.rules.holders.get(step.recipe()).id()).orElse(null)==j.rules.holders.get(step.recipe()),used->true);
        return effect[0].equals("COMMITTED");
      }
    });
@@ -117,6 +178,7 @@ final class ProductionSession implements AutoCloseable {
  }
  private void capture(Capture j,RecipeHolder<?> holder){
    var recipe=holder.value();
+   if(recipe.getClass()==SmeltingRecipe.class){j.heat.addAll(NativeHeat.rules(j.level,holder,j.fuels));return;}
    if(recipe.getClass()!=ShapedRecipe.class&&recipe.getClass()!=ShapelessRecipe.class)return;
    int width=3,height=width;
    if(recipe instanceof ShapedRecipe shaped){width=shaped.getWidth();height=shaped.getHeight();}
@@ -127,7 +189,7 @@ final class ProductionSession implements AutoCloseable {
      var keys=new HashSet<String>();
      for(var stack:ingredient.getItems()){
        if(!stack.getComponentsPatch().isEmpty())return;
-       keys.add(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+       keys.add(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());if(keys.size()>128)return;
      }
      if(keys.isEmpty())return;
      inputs.add(new RuleCatalog.Ingredient(keys,1));positions.add(i);
@@ -183,5 +245,5 @@ final class ProductionSession implements AutoCloseable {
    }catch(InterruptedException e){Thread.currentThread().interrupt();}
     catch(ExecutionException|RuntimeException e){stop(j.actor);statuses.put(id,"ERROR "+e.getClass().getSimpleName());}
  }
- @Override public void close(){for(var j:List.copyOf(jobs.values()))stop(j.actor);statuses.clear();invalidateCatalog();}
+ @Override public void close(){for(var j:List.copyOf(jobs.values()))stop(j.actor);statuses.clear();for(var f:advisory)f.cancel(true);advisory.clear();invalidateCatalog();}
 }

@@ -3,9 +3,10 @@
 Requires an already installed and EULA-accepted *disposable* server, with this built JAR
 in mods/. Console never directs actor work. No client or RCON is needed.
 """
-import argparse, collections, hashlib, json, os, pathlib, queue, re, subprocess, sys, threading, time, zipfile
-VERSION = "0.1.0-alpha.60.2"
-EVENT = re.compile(r"SKYLYN_WORK tick=(\d+) actor=([0-9a-f-]+) task=(\S+) event=(\S+) pos=([^\n]*)")
+import argparse, collections, hashlib, json, os, pathlib, platform, queue, re, subprocess, sys, threading, time, zipfile, uuid
+VERSION = "0.1.0-alpha.70.2"
+from state_evidence import summarize
+EVENT = re.compile(r"SKYLYN_WORK tick=(\d+) actor=([0-9a-f-]+) task=(\S+)(?: mission=(\S+))? event=(\S+) pos=([^\n]*)")
 MOVE = re.compile(r"SKYLYN_MOVE actor=([0-9a-f-]+) target=.*? result=(\S+) continuous=(\d+) retries=(\d+) peer_waits=(\d+)(?: drive_ticks=(\d+) wait_ticks=(\d+) distance=([0-9.]+))?")
 PERF = re.compile(r"SKYLYN_PERF tick=(\d+) actors=(\d+) mod_avg_ms=([0-9.]+) mod_max_ms=([0-9.]+) move_avg_ms=([0-9.]+) production_avg_ms=([0-9.]+) settlement_avg_ms=([0-9.]+) queue=(\d+) catalog=(\S+) interval_ms=([0-9.]+)")
 def digest(p):
@@ -25,7 +26,7 @@ def read_mods(root):
         except (OSError,zipfile.BadZipFile) as e: raise ValueError(f"invalid mod {p}: {e}")
     return mods
 def evaluate(lines):
-    actors={}; events=collections.Counter(); outcomes=collections.Counter(); movement={}; performance=[]; facilities={}; station_users={}
+    actors={}; events=collections.Counter(); outcomes=collections.Counter(); movement={}; performance=[]; facilities={}; station_users={}; missions={}; stock_delta=collections.Counter(); stages=collections.Counter(); profiles=collections.Counter(); heat_batches={}; pending_heat={}; relay_batches={}; store_delta=collections.Counter(); aid_requests={}; memory_events=collections.Counter(); memory_rechecks=collections.Counter(); recovery_events=collections.Counter(); recovery_reviews=collections.Counter(); aid_production_events=collections.Counter(); aid_production_results=collections.Counter()
     for line in lines:
         perf=PERF.search(line)
         if perf:
@@ -41,9 +42,104 @@ def evaluate(lines):
             if drive is not None:stats["drive_ticks"]+=int(drive);stats["wait_ticks"]+=int(waiting);stats["distance_blocks"]+=float(distance)
         m=EVENT.search(line)
         if not m: continue
-        tick,actor,task,event,detail=m.groups()
+        tick,actor,task,mission,event,detail=m.groups()
         v=actors.setdefault(actor,{"events":collections.Counter(),"first_tick":int(tick),"last_tick":int(tick),"kinds_observed":collections.Counter()})
         events[event]+=1;v["events"][event]+=1;v["last_tick"]=int(tick)
+        if event=="REGISTER":
+            profile=re.search(r"profile=(\S+)",detail)
+            if profile:profiles[profile.group(1)]+=1
+        if event in ("L0_DEPENDENCY","STOCK_RESERVED","WAREHOUSE_OBSERVED","PLOT_TILLED","PLOT_PLANTED","PLOT_RENEWED","PLOT_NEEDS_SEED","PLOT_INVALID","CONTEXT_OBSERVED","L1_OPPORTUNITY_REVIEW","PLAYER_SHARED_ACCESS","L1_REVIEW_REQUIRED","HEAT_LOADED","HEAT_LOAD_EFFECT","HEAT_COLLECTED","HEAT_ABANDONED","TRAVEL_HINT_USED"):
+            stages[event]+=1
+        if event in ("AID_DEPENDENCY","AID_DEPENDENCY_RESULT","AID_PLAN_BLOCKED"):
+            stages[event]+=1
+            aid_production_events[event]+=1
+            if event=="AID_DEPENDENCY_RESULT":
+                mode=re.search(r"\bmode=(\S+)",detail)
+                confirmed=re.search(r"\bconfirmed=(\S+)",detail)
+                if mode and confirmed:aid_production_results[mode.group(1)+":"+confirmed.group(1)]+=1
+        if event in ("RECOVERY_GRANTED","RECOVERY_REVIEW","RECOVERY_FACILITY","RECOVERY_DEFERRED"):
+            stages[event]+=1
+            recovery_events[event]+=1
+            if event=="RECOVERY_REVIEW":
+                disposition=re.search(r"\bdisposition=(\S+)",detail)
+                if disposition:recovery_reviews[disposition.group(1)]+=1
+        if event in ("MEMORY_ATTACHED","MEMORY_RECHECK","MEMORY_UNAVAILABLE"):
+            stages[event]+=1
+            memory_events[event]+=1
+            if event=="MEMORY_RECHECK":
+                kind=re.search(r"\bkind=(\S+)",detail);outcome=re.search(r"\boutcome=(\S+)",detail)
+                if kind and outcome:memory_rechecks[kind.group(1)+":"+outcome.group(1)]+=1
+        if event in ("PLAYER_AID_REQUESTED","PLAYER_AID_ASSIGNED","PLAYER_AID_PICKED","PLAYER_AID_DELIVERED","PLAYER_AID_STOPPED","PLAYER_AID_CANCELLED","PLAYER_AID_EXPIRED"):
+            stages[event]+=1
+            fields=dict(re.findall(r"\b(request|attempt|player|role|item|qty|remaining|source|state)=([^\s]+)",detail))
+            key=fields.get("request");attempt=fields.get("attempt")
+            qty=int(fields["qty"]) if fields.get("qty","").isdigit() else 0
+            if event=="PLAYER_AID_REQUESTED" and key and key not in aid_requests and fields.get("player") and 0<qty<=16:
+                aid_requests[key]={"player":fields["player"],"role":fields.get("role"),"item":fields.get("item"),"requested":qty,"delivered":0,"state":"OPEN_REPORTED","attempts":{}}
+            elif key in aid_requests:
+                req=aid_requests[key];attempts=req["attempts"]
+                if event=="PLAYER_AID_CANCELLED" and req["state"]=="OPEN_REPORTED" and fields.get("player")==req["player"]:
+                    req["state"]="CANCELLED_REPORTED"
+                elif event=="PLAYER_AID_EXPIRED" and req["state"]=="OPEN_REPORTED" and fields.get("player")==req["player"]:
+                    req["state"]="EXPIRED_REPORTED"
+                elif event=="PLAYER_AID_ASSIGNED" and req["state"]=="OPEN_REPORTED" and attempt and attempt not in attempts and fields.get("player")==req["player"] and 0<qty<=req["requested"]-req["delivered"] and (req["item"]=="any_food" or req["item"]==fields.get("item")) and not any(a["state"] in ("ASSIGNED","PICKED") for a in attempts.values()):
+                    attempts[attempt]={"actor":actor,"state":"ASSIGNED","source":fields.get("source"),"item":fields.get("item"),"quantity":qty}
+                elif attempt in attempts and attempts[attempt]["actor"]==actor:
+                    a=attempts[attempt]
+                    match=fields.get("player")==req["player"] and fields.get("item")==a["item"] and qty==a["quantity"]
+                    if event=="PLAYER_AID_PICKED" and req["state"]=="OPEN_REPORTED" and a["state"]=="ASSIGNED" and a["source"]!="held" and match:
+                        a["state"]="PICKED"
+                    elif event=="PLAYER_AID_DELIVERED" and req["state"]=="OPEN_REPORTED" and match and (a["state"]=="PICKED" or a["state"]=="ASSIGNED" and a["source"]=="held") and qty<=req["requested"]-req["delivered"] and fields.get("remaining")==str(req["requested"]-req["delivered"]-qty):
+                        a["state"]="DELIVERED_REPORTED";req["delivered"]+=qty
+                        if req["delivered"]==req["requested"]:req["state"]="FULFILLED_REPORTED"
+                    elif event=="PLAYER_AID_STOPPED" and a["state"] in ("ASSIGNED","PICKED"):
+                        a["state"]="STOPPED_REPORTED";a["stop_state"]=fields.get("state")
+                        if req["state"]=="OPEN_REPORTED" and fields.get("state") in ("UNCERTAIN","EXPIRED","CANCELLED"):
+                            req["state"]=fields["state"]+"_REPORTED"
+        if event in ("RELAY_RESERVED","RELAY_PICKED","RELAY_DELIVERED","RELAY_STOPPED"):
+            stages[event]+=1
+            fields=dict(re.findall(r"\b(haul|source|destination|item|qty|state)=([^\s]+)",detail))
+            key=fields.get("haul")
+            if key:
+                if event=="RELAY_RESERVED" and key not in relay_batches and fields.get("source")!=fields.get("destination"):
+                    relay_batches[key]={"actor":actor,"state":"RESERVED","source":fields.get("source"),"destination":fields.get("destination"),"item":fields.get("item"),"quantity":int(fields["qty"]) if fields.get("qty","").isdigit() else 0,"picked":0,"delivered":0,"start_tick":int(tick)}
+                elif key in relay_batches and relay_batches[key]["actor"]==actor:
+                    batch=relay_batches[key]
+                    matches=all(fields.get(k)==batch[k] for k in ("source","destination","item"))
+                    qty=int(fields["qty"]) if fields.get("qty","").isdigit() else 0
+                    if event=="RELAY_PICKED" and batch["state"]=="RESERVED" and matches and qty==batch["quantity"] and qty>0:
+                        batch["state"]="IN_TRANSIT";batch["picked"]=qty
+                    elif event=="RELAY_DELIVERED" and batch["state"]=="IN_TRANSIT" and matches and qty==batch["picked"]:
+                        batch["state"]="DELIVERED_REPORTED";batch["delivered"]=qty;batch["end_tick"]=int(tick)
+                    elif event=="RELAY_STOPPED" and batch["state"] in ("RESERVED","IN_TRANSIT"):
+                        batch["state"]="STOPPED_REPORTED";batch["stop_state"]=fields.get("state");batch["end_tick"]=int(tick)
+        if event in ("HEAT_LOADED","HEAT_COLLECTED","HEAT_ABANDONED"):
+            batch=re.search(r"\bbatch=(\S+)",detail)
+            if batch:
+                key=batch.group(1)
+                if event=="HEAT_LOADED" and key not in heat_batches and actor not in pending_heat:
+                    heat_batches[key]={"actor":actor,"load_tick":int(tick),"loaded_detail":detail,"state":"WAITING","other_decisions":0,"other_effects":0}
+                    pending_heat[actor]=key
+                elif event in ("HEAT_COLLECTED","HEAT_ABANDONED") and key in heat_batches and heat_batches[key]["actor"]==actor and heat_batches[key]["state"]=="WAITING":
+                    heat_batches[key]["state"]="COLLECTED_REPORTED" if event=="HEAT_COLLECTED" else "ABANDONED"
+                    heat_batches[key]["end_tick"]=int(tick);heat_batches[key]["end_detail"]=detail
+                    if pending_heat.get(actor)==key:pending_heat.pop(actor)
+        if actor in pending_heat and "heat:" not in detail and "heat-collect:" not in detail:
+            batch=heat_batches[pending_heat[actor]]
+            if event=="DECISION":batch["other_decisions"]+=1
+            if event=="EFFECT_OBSERVED":batch["other_effects"]+=1
+        if event.startswith("MISSION_"):
+            ident=re.search(r"\bid=(\S+)",detail)
+            key=ident.group(1) if ident else mission
+            if key and key!="none":
+                trace=missions.setdefault(key,{"actor":actor,"events":collections.Counter(),"local_intents":set(),"last_detail":""})
+                trace["events"][event]+=1;trace["last_detail"]=detail
+                if task!="none":trace["local_intents"].add(task)
+        if event=="STOCK_DELTA":
+            role=re.search(r"role=(\S+)",detail);item=re.search(r"item=(\S+)",detail);delta=re.search(r"delta=(-?\d+)",detail)
+            if role and item and delta:stock_delta[role.group(1)+":"+item.group(1)]+=int(delta.group(1))
+            store=re.search(r"store=(\S+)",detail)
+            if store and item and delta:store_delta[store.group(1)+":"+item.group(1)]+=int(delta.group(1))
         if event=="FACILITY_SHARED":
             group=re.search(r"group=(\S+)",detail);role=re.search(r"role=(\S+)",detail)
             if group and role:facilities.setdefault(group.group(1),collections.Counter())[role.group(1)]+=1
@@ -53,14 +149,69 @@ def evaluate(lines):
         if event in ("EFFECT_OBSERVED","TASK_BLOCKED","COMBAT_REPORT","BLOCK_OBSERVED"):
             kind=re.search(r"kind=(\w+)",detail);key=f"{event}:{kind.group(1) if kind else 'unspecified'}";outcomes[key]+=1
             if event=="EFFECT_OBSERVED" and kind:v["kinds_observed"][kind.group(1)]+=1
-    return {"actors":actors,"events":events,"outcomes":outcomes,"movement":movement,"performance":performance,"confirmed_facility_events":facilities,"production_site_decision_actors":{k:sorted(v) for k,v in station_users.items()},
+    for v in missions.values():v["local_intents"]=sorted(v["local_intents"])
+    return {"aid_production_events":aid_production_events,"aid_production_results":aid_production_results,"recovery_events":recovery_events,"recovery_reviews":recovery_reviews,"memory_events":memory_events,"memory_rechecks":memory_rechecks,"aid_requests":aid_requests,"relay_batches":relay_batches,"store_delta":store_delta,"heat_batches":heat_batches,"profiles":profiles,"research_events":stages,"missions":missions,"stock_delta":stock_delta,"actors":actors,"events":events,"outcomes":outcomes,"movement":movement,"performance":performance,"confirmed_facility_events":facilities,"production_site_decision_actors":{k:sorted(v) for k,v in station_users.items()},
             "note":"Host telemetry labels are not independent verification of effects or survival. mod_* is measured hook cost, not full server MSPT; post_tick_interval_ms includes pauses."}
+def experiment_gate(lines, expected, profile, ticks, reason, exit_code, started):
+    """Assess only the active measurement window; shutdown REVOKED is not a failure."""
+    registered = {}
+    duplicates = set()
+    groups = set()
+    ready_tick = None
+    measurement_start = None
+    end_tick = None
+    revoked = set()
+    effects = collections.Counter()
+    perf_samples = []
+    for line in lines:
+        m = EVENT.search(line)
+        if m:
+            tick, actor, task, mission, event, detail = m.groups()
+            tick = int(tick)
+            if event == "REGISTER":
+                if actor in registered: duplicates.add(actor)
+                registered[actor] = tick
+                role = re.search(r"\bprofile=(\S+)", detail)
+                group = re.search(r"\bgroup=(\S+)", detail)
+                if group: groups.add(group.group(1))
+                if not group or not role or role.group(1).lower() != profile:
+                    duplicates.add(actor)
+                if len(registered) == expected and ready_tick is None:
+                    ready_tick = tick
+            if end_tick is None:
+                if event == "REVOKED" and actor in registered: revoked.add(actor)
+                if ready_tick is not None and event == "EFFECT_OBSERVED" and actor in registered:
+                    effects[actor] += 1
+        perf = PERF.search(line)
+        if perf and ready_tick is not None and end_tick is None:
+            tick, count = int(perf.group(1)), int(perf.group(2))
+            if measurement_start is None: measurement_start = tick
+            perf_samples.append((tick, count))
+            if tick - measurement_start >= ticks:
+                end_tick = tick
+    checks = {
+        "startup": bool(started),
+        "clean_exit": exit_code == 0,
+        "measurement_end": reason == "tick_budget_observed" and end_tick is not None,
+        "registered_members": len(registered) == expected and not duplicates,
+        "single_group": len(groups) == 1,
+        "no_early_revocation": not revoked,
+        "population_samples": bool(perf_samples) and all(n == expected for _, n in perf_samples),
+    }
+    return {"checks": checks, "runtime_window_pass": all(checks.values()),
+            "registered": sorted(registered), "ready_world_tick": ready_tick, "start_server_tick": measurement_start, "end_server_tick": end_tick,
+            "early_revocations": sorted(revoked), "performance_samples": len(perf_samples),
+            "actors_with_reported_effects": sorted(effects),
+            "autonomy_pass": None,
+            "note": "Population and elapsed-window gate only. Reported effects are not independent inventory/world evidence."}
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--server-dir",type=pathlib.Path,required=True)
     p.add_argument("--disposable-test-world",action="store_true",required=True)
     p.add_argument("--java",default="java")
     p.add_argument("--actors",type=int,default=1,choices=range(1,17))
+    p.add_argument("--profile",default="full",choices=("full","production","food","logistics","exploration","guard"))
     p.add_argument("--x",type=int,default=0);p.add_argument("--z",type=int,default=0)
     p.add_argument("--ticks",type=int,default=24000)
     p.add_argument("--startup-timeout",type=int,default=240)
@@ -83,15 +234,16 @@ def main():
     if not native.is_absolute():native=root/native
     if not native.is_file():p.error("Missing NeoForge args file")
     if not native.resolve().is_relative_to(root):p.error("args file must belong to this disposable server")
-    stamp=time.strftime("%Y%m%d-%H%M%S");out=(a.output.resolve()/stamp);out.mkdir(parents=True,exist_ok=False)
+    stamp=time.strftime("%Y%m%d-%H%M%S")+"-"+uuid.uuid4().hex[:8];out=(a.output.resolve()/stamp);out.mkdir(parents=True,exist_ok=False)
     manifest={"version":VERSION,"server":str(root),"java":a.java,"native_args":str(native),"mods":mods,
-              "planned_ticks":a.ticks,"actors":a.actors,"origin":[a.x,a.z]}
+              "planned_ticks":a.ticks,"actors":a.actors,"profile":a.profile,"origin":[a.x,a.z],"sample_interval_ticks":100,"snapshot_enabled":True,"platform":platform.platform(),"machine":platform.machine(),"cpu_count":os.cpu_count(),"native_args_sha256":digest(native)}
+    if (root/"user_jvm_args.txt").is_file():manifest["jvm_args_sha256"]=digest(root/"user_jvm_args.txt")
     if (root/"server.properties").is_file():
         manifest["server_properties_sha256"]=digest(root/"server.properties")
         for line in (root/"server.properties").read_text(errors="replace").splitlines():
             if line.startswith(("level-name=","level-seed=","level-type=","difficulty=","gamemode=")):manifest.setdefault("world_settings",[]).append(line)
     (out/"manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
-    cmd=[a.java]
+    cmd=[a.java,"-Dskylyn.research.snapshot=true"]
     if (root/"user_jvm_args.txt").is_file():cmd.append("@user_jvm_args.txt")
     cmd.extend(["@"+str(native),"nogui"])
     proc=subprocess.Popen(cmd,cwd=root,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors="replace",bufsize=1)
@@ -103,29 +255,32 @@ def main():
     def console(s):
         if proc.poll() is None:
             proc.stdin.write(s+"\n");proc.stdin.flush()
-    started=False;forced=False;spawn_at=None;first_tick=None;last_tick=None;lines=[];reason="startup_timeout";deadline=time.monotonic()+a.startup_timeout
+    started=False;forced=False;spawn_at=None;first_tick=None;last_tick=None;registered=set();lines=[];measurement=[];reason="startup_timeout";deadline=time.monotonic()+a.startup_timeout
     x0,z0=a.x-32,a.z-32;x1,z1=a.x+32,a.z+32
     try:
         with (out/"server.log").open("w",encoding="utf-8") as f:
             while time.monotonic()<deadline:
                 if spawn_at is not None and time.monotonic()>=spawn_at:
-                    console(f"execute in minecraft:overworld positioned {a.x+.5} 0 {a.z+.5} positioned over motion_blocking_no_leaves run skylyn spawn_survival {a.actors}")
+                    console(f"execute in minecraft:overworld positioned {a.x+.5} 0 {a.z+.5} positioned over motion_blocking_no_leaves run skylyn spawn_survival {a.actors} {a.profile}")
                     spawn_at=None
                 try: line=q.get(timeout=.5)
                 except queue.Empty:continue
                 if line is None:reason="server_exited";break
-                f.write(line);f.flush();lines.append(line)
+                f.write(line);f.flush();lines.append(line);measurement.append(line)
                 if not started and "Done (" in line:
                     started=True;deadline=time.monotonic()+a.wall_timeout;reason="wall_timeout"
                     console("skylyn version")
                     console(f"execute in minecraft:overworld run forceload add {x0} {z0} {x1} {z1}");forced=True
                     spawn_at=time.monotonic()+5
                 m=EVENT.search(line)
-                if m:
-                    tick=int(m.group(1))
-                    if first_tick is None:first_tick=tick
-                    last_tick=max(tick,last_tick or tick)
-                    if last_tick-first_tick>=a.ticks:reason="tick_budget_observed";break
+                if m and m.group(5)=="REGISTER":
+                    registered.add(m.group(2))
+                perf=PERF.search(line)
+                if perf and len(registered)==a.actors:
+                    last_tick=int(perf.group(1))
+                    if first_tick is None:first_tick=last_tick
+                    if last_tick-first_tick>=a.ticks:
+                        reason="tick_budget_observed";break
             if proc.poll() is None:
                 if forced:console(f"execute in minecraft:overworld run forceload remove {x0} {z0} {x1} {z1}");forced=False
                 console("stop")
@@ -146,8 +301,11 @@ def main():
             except (OSError,subprocess.TimeoutExpired):proc.terminate()
         try:proc.wait(timeout=15)
         except subprocess.TimeoutExpired:proc.kill();proc.wait()
-        summary=evaluate(lines);summary.update({"reason":reason,"exit_code":proc.returncode,"first_tick":first_tick,"last_tick":last_tick,"startup_observed":started})
+        (out/"measurement.log").write_text("".join(measurement),encoding="utf-8")
+        summary=evaluate(lines);summary["gate"]=experiment_gate(measurement,a.actors,a.profile,a.ticks,reason,proc.returncode,started);summary["native_state"],state_samples=summarize(measurement,summary["gate"],a.profile,[int(m.group(1)) for line in measurement if (m:=PERF.search(line))])
+        (out/"state.jsonl").write_text("".join(json.dumps(s,sort_keys=True)+"\n" for s in state_samples),encoding="utf-8")
+        summary.update({"reason":reason,"exit_code":proc.returncode,"first_server_tick":first_tick,"last_server_tick":last_tick,"startup_observed":started})
         (out/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
         print(out,reason,summary["outcomes"])
-    return 0 if reason=="tick_budget_observed" and proc.returncode==0 and len(summary["actors"])==a.actors else 2
+    return 0 if summary["gate"]["runtime_window_pass"] and summary["native_state"]["state_coverage_pass"] else 2
 if __name__=="__main__":sys.exit(main())

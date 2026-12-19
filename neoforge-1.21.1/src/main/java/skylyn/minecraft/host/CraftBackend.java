@@ -21,9 +21,13 @@ final class CraftBackend {
    return hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK&&hit.getBlockPos().equals(p);
  }
  static String craft(SkyLynMod.Actor a,ServerLevel l,BlockPos p,CraftGrid grid,String expectedRecipe,String expectedOutput,int expectedCount){
+   return craft(a,l,p,grid,expectedRecipe,expectedOutput,expectedCount,()->true);
+ }
+ static String craft(SkyLynMod.Actor a,ServerLevel l,BlockPos p,CraftGrid grid,String expectedRecipe,String expectedOutput,int expectedCount,java.util.function.BooleanSupplier stillAuthorized){
+   if(!stillAuthorized.getAsBoolean())return "CRAFT_ADMISSION_DENIED";
    if(p==null){if(!a.isAlive()||a.isRemoved()||a.level()!=l||l.getEntity(a.getUUID())!=a||grid.width()>2||grid.height()>2)return "PERSONAL_GRID_INVALID";}
    else if(!station(a,l,p))return "STATION_INVALID";
-   var before=plainStock(a.inventory().stage());
+   var initial=a.inventory().stage();var before=plainStock(initial);
    var staged=a.inventory().stage();var cells=new ArrayList<ItemStack>();
    for(String key:grid.cells()){
      if(key.isEmpty()){cells.add(ItemStack.EMPTY);continue;}
@@ -58,6 +62,7 @@ final class CraftBackend {
      produced.merge(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),stack.getCount(),Integer::sum);
    }
    if(!skylyn.minecraft.core.InventoryTransition.matches(before,plainStock(staged),consumed,produced))return "STAGED_EFFECT_INCONSISTENT";
+   if(!stillAuthorized.getAsBoolean()||!StorageExecution.same(initial,a.inventory().stage()))return "CRAFT_ADMISSION_CHANGED";
    a.inventory().commit(staged);
    return skylyn.minecraft.core.InventoryTransition.matches(before,plainStock(a.inventory().stage()),consumed,produced)?"COMMITTED":"EFFECT_UNCONFIRMED";
  }

@@ -1,0 +1,25 @@
+package skylyn.minecraft.core;
+import java.util.*;
+/** L0 nutrition and cultivation needs, relative to the observed population and risk horizon.
+ * Grow-time/harvest variability is not assumed to be a guaranteed periodic income. */
+public final class FoodSecurityAdvisor {
+ public record Member(int hunger,int heldNutrition,boolean pick,boolean weapon){public Member{if(hunger<0||hunger>20||heldNutrition<0)throw new IllegalArgumentException();}}
+ public record Need(int sharedNutrition,int materialUnits,int mineralUnits,int desiredPlots,int personalDeficit){}
+ public static Need evaluate(Collection<Member> members,int sharedNutrition,int planted,int horizonTicks,int ticksPerHunger){
+  if(sharedNutrition<0||planted<0||horizonTicks<0||ticksPerHunger<=0)throw new IllegalArgumentException();
+  int n=members.size(),horizon=(horizonTicks+ticksPerHunger-1)/ticksPerHunger,deficit=0,picks=0,weapons=0;
+  for(var m:members){deficit+=Math.max(0,16-m.hunger()+horizon-m.heldNutrition());if(!m.pick())picks++;if(!m.weapon())weapons++;}
+  // Shared buffer is an explicit policy horizon; actual nutrition only, not seed/wheat counts.
+  int desired=Math.max(0,deficit)+n*horizon;
+  // Establish a bounded renewable capacity even if immediate stock is sufficient.
+  int plotTarget=Math.min(32,Math.max(n,Math.min(n*2,Math.max(0,desired-sharedNutrition))));
+  return new Need(desired,picks+weapons+Math.max(1,n/2),picks+Math.max(1,n/2),plotTarget,deficit);
+ }
+ public record Soil(String id,boolean natural,boolean observedWater,boolean light,boolean clear,boolean protectedLand,boolean traveled,boolean adjacentFacility,int nearbyPlots,double distance){
+  public Soil{Objects.requireNonNull(id);if(nearbyPlots<0||distance<0||!Double.isFinite(distance))throw new IllegalArgumentException();}
+ }
+ public static List<Soil> rank(Collection<Soil> soils){
+  return soils.stream().filter(x->x.natural()&&x.observedWater()&&x.light()&&x.clear()&&!x.protectedLand()&&!x.traveled()&&!x.adjacentFacility())
+   .sorted(Comparator.<Soil>comparingDouble(x->x.distance()-Math.min(4,x.nearbyPlots())*2).thenComparing(Soil::id)).toList();
+ }
+}

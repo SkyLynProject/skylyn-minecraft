@@ -1,0 +1,7 @@
+Java core: 87/87 passed (javac --release 17, java -ea)
+Python: 20/20 passed
+Parsed 231 Java sources; syntax errors=0
+Gradle: unavailable
+Host type compilation: NOT RUN
+Dedicated server: NOT RUN
+Performance: NOT RUN

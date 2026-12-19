@@ -1,3 +1,7 @@
+# M67 / alpha.67.0 host candidate
+
+See ../M67-STATUS.md and ../M67-TEST-GATE.md before using. JDK 21 and Gradle 8.12.1, NeoForge 21.1.200. Host not compiled in current environment; the following old documentation is historical.
+
 # NeoForge 1.21.1 host — alpha.42 development
 Experimental host source; the current alpha.42 changes have not been compiled or game-tested here. Plugin and loader pins are provisional.
 Use Java 21 and Gradle 8.10+ (or copy wrapper files from official 1.21.1 ModDevGradle MDK).

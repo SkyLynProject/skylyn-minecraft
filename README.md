@@ -1,6 +1,18 @@
-# M60c / alpha.60.2 群体协调与时序修正
+# M70c / alpha.70.2 — 长期自治与规模对照研究工具
 
-请先阅读 **M60C-HOST-TEST.md** 与 **M60C-STATUS.md**。一次 /skylyn spawn_survival 4 即为同组自治实验，另开独立测试世界对比 16 Actor。客户端和服务端必须使用同版本。旧版文档为历史参考。
+参见 `M70C-STATUS.md`、`M70C-TEST-GATE.md`。本包仍为源码阶段，宿主构建与真实运行未验证。矩阵默认只预检。
+
+# M70b / alpha.70.1 — 原生状态证据与合成准入整合
+
+参见 `M70B-STATUS.md` 与 `M70B-TEST-GATE.md`。当前为源码阶段；未通过宿主编译或实机验收。
+
+# M70a / alpha.70.0 — 架构整合与分级验收门
+
+参见 `M70A-STATUS.md`、`M70A-TEST-GATE.md`。运行 `python tools/build_gate.py --core-only` 执行核心与工具测试；完整构建需 JDK 21 / Gradle。源码快照，尚未通过宿主编译与实机验收。
+
+# M69c / alpha.69.2 — 请求驱动的原生生产与持续补给
+
+请先阅读 **M69C-STATUS.md** 与 **M69C-TEST-GATE.md**；继承 M69b、M69a、M68c 及此前验收门。本版为内部研究候选，尚未完成宿主编译及实机测试。客户端和服务端必须同版本。
 
 # SkyLyn Minecraft — M4.2f / alpha.42 development
 Java 17 core / NeoForge 1.21.1 Java 21. Forge 1.20.1 reserved. This archive carries alpha.41 forward with directional projectile threat observation.

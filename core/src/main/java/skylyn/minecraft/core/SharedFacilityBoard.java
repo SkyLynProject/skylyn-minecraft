@@ -17,6 +17,11 @@ public final class SharedFacilityBoard<T> {
    var p=leases.get(role);if(p==null||p.until<now||!p.owner.equals(actor)||facilities.containsKey(role))return false;
    facilities.put(role,Objects.requireNonNull(site));leases.remove(role);return true;
  }
+ /** New-session recovery, after current host identity, scope and physical evidence checks. */
+ public boolean recover(String role,T site,boolean verified){
+   if(!verified||site==null||facilities.containsKey(role)||facilities.containsValue(site)||leases.containsKey(role))return false;
+   facilities.put(role,site);return true;
+ }
  public void invalidate(String role,T site){facilities.remove(role,site);}
  public void release(String role,UUID actor){var p=leases.get(role);if(p!=null&&p.owner.equals(actor))leases.remove(role);}
  public void releaseActor(UUID actor){leases.values().removeIf(p->p.owner.equals(actor));}

@@ -1,0 +1,41 @@
+{
+  "ticks": 72000,
+  "origin": [
+    0,
+    0
+  ],
+  "profile": "full",
+  "repeats": 2,
+  "cases": [
+    {
+      "actors": 1,
+      "repeat": 1,
+      "server_dir": "fixtures/n1-r1"
+    },
+    {
+      "actors": 4,
+      "repeat": 1,
+      "server_dir": "fixtures/n4-r1"
+    },
+    {
+      "actors": 16,
+      "repeat": 1,
+      "server_dir": "fixtures/n16-r1"
+    },
+    {
+      "actors": 1,
+      "repeat": 2,
+      "server_dir": "fixtures/n1-r2"
+    },
+    {
+      "actors": 4,
+      "repeat": 2,
+      "server_dir": "fixtures/n4-r2"
+    },
+    {
+      "actors": 16,
+      "repeat": 2,
+      "server_dir": "fixtures/n16-r2"
+    }
+  ]
+}
