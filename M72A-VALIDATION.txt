@@ -1,0 +1,2 @@
+Java core: 100/100 passed\nPython unittest: 55/55 passed\nParsed 256 Java sources; syntax errors=0
+Host type compilation: NOT RUN (Gradle unavailable)\nReal server: NOT RUN\nM72a playability: NOT VERIFIED\n

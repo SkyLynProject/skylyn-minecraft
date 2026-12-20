@@ -44,7 +44,7 @@ public final class SettlementPolicy {
    goals.add(new Goal(Purpose.RECOVER,role,1,82,false,n));
   }
   goals.add(new Goal(Purpose.INFRASTRUCTURE,"access",1,56,false,parallel));
-  goals.add(new Goal(Purpose.SURVEY,"frontier",1,10,false,n));
+  goals.add(new Goal(Purpose.SURVEY,"frontier",1,10,false,Math.max(1,(n+3)/4)));
   return List.copyOf(goals);
  }
  public static Optional<Goal> cultivate(int members,int desiredPlots,int planted){

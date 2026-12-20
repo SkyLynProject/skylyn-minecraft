@@ -45,6 +45,11 @@ public final class SkyLynMod {
    NeoForge.EVENT_BUS.addListener(this::humanBreak);
    NeoForge.EVENT_BUS.addListener(this::humanPlace);
    NeoForge.EVENT_BUS.addListener(this::humanInteract);
+   NeoForge.EVENT_BUS.addListener(this::actorDeath);
+ }
+ private void actorDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent e){
+   if(settlement!=null&&e.getEntity() instanceof Actor a&&a.level() instanceof net.minecraft.server.level.ServerLevel
+      &&settlement.respawn(a))e.setCanceled(true);
  }
  private void humanBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e){
    if(e.getLevel() instanceof net.minecraft.server.level.ServerLevel l)HumanProtection.touch(l,e.getPos());
@@ -103,7 +108,7 @@ public final class SkyLynMod {
  private void commands(RegisterCommandsEvent e){
    e.getDispatcher().register(Commands.literal("skylyn").requires(s->s.hasPermission(2))
      .then(Commands.literal("version").executes(c->{
-       c.getSource().sendSuccess(()->Component.literal("SkyLyn M71e / 0.1.0-alpha.71.4; vertical resource access candidate"),false);
+       c.getSource().sendSuccess(()->Component.literal("SkyLyn M72e / 0.1.0-alpha.72.4; integrated settlement validation candidate"),false);
        return 1;
      }))
      .then(Commands.literal("mine_grant").then(Commands.argument("actor",EntityArgument.entity())

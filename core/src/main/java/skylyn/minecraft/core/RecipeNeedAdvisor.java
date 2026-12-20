@@ -195,6 +195,15 @@ public final class RecipeNeedAdvisor {
   }
   return best==null?full:new Advice(index.revision(),root,Status.PARTIAL,best.steps(),full.missing(),spent,best.heldRequired());
  }
+ /** Keep multiple tool alternatives from crowding all other delegated needs out of a query. */
+ public static List<Root> balancedRoots(Collection<Root> roots,int limit){
+   if(limit<=0)return List.of();
+   var ranked=roots.stream().sorted(Comparator.comparingInt(Root::preference).reversed().thenComparing(Root::item).thenComparing(Root::goal)).toList();
+   var selected=new LinkedHashSet<Root>();var goalsSeen=new HashSet<String>();
+   for(var root:ranked)if(goalsSeen.add(root.goal())&&selected.size()<limit)selected.add(root);
+   for(var root:ranked)if(selected.size()<limit)selected.add(root);
+   return List.copyOf(selected);
+ }
  /** One result per requested root; all roots consume a fixed per-query budget. */
  public static List<Advice> advise(Index index,Map<String,Integer> stock,List<Source> sources,boolean table,List<Root> roots,int budgetPerRoot){
   return advise(index,stock,sources,table,false,roots,budgetPerRoot);

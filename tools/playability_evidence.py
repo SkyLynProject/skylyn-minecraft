@@ -6,6 +6,7 @@ from server_research import EVENT, PERF, experiment_gate, VERSION
 from state_evidence import summarize, stock, position, integer, number
 from longitudinal import analyze_run
 from movement_evidence import analyze as movement
+from settlement_evidence import analyze as settlement_evidence
 PREFIX="SKYLYN_EFFECT "
 KINDS=("movement","gathering","mining","tilling","planting","renewal","crafting","smelting","combat_damage","combat_defeat","storage_deposit","resume")
 def parse_effect(line):
@@ -151,7 +152,8 @@ def analyze_folder(folder):
     summary=json.loads((folder/"summary.json").read_text(encoding="utf-8"))
     lines=(folder/"measurement.log").read_text(encoding="utf-8").splitlines()
     gate=experiment_gate(lines,m["actors"],m["profile"],m["planned_ticks"],summary["reason"],summary["exit_code"],summary["startup_observed"])
-    return {"version":VERSION,"actors":m["actors"],"manifest":m,"longitudinal":longitudinal,"evidence":screen(lines,gate,m["profile"],longitudinal["qualified_for_comparison"])}
+    return {"version":VERSION,"actors":m["actors"],"manifest":m,"longitudinal":longitudinal,"evidence":screen(lines,gate,m["profile"],longitudinal["qualified_for_comparison"]),
+            "settlement_evidence":settlement_evidence(lines)}
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("run_dir",type=pathlib.Path);a=p.parse_args()
     try:

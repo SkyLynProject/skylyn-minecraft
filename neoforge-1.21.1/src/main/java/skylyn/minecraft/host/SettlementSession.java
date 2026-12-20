@@ -46,13 +46,14 @@ final class SettlementSession {
    final Map<String,Warehouse> warehouses=new HashMap<>();
    Heating heat;UUID aidHeatRequest;UUID furnaceToken;boolean recoveryEnabled;final Set<UUID> recoveryDeferred=new HashSet<>();String toolRevision="";List<String> pickOutputs=List.of();
    final SettlementCommitments commitments=new SettlementCommitments();
-   final WarehouseLedger stock=new WarehouseLedger();final RelayReservations relayLocks=new RelayReservations();final Map<UUID,Integer> emptySlots=new HashMap<>();List<RelayAdvisor.Proposal> relayAdvice=List.of();PlayerAidRequest aidRequest;UUID aidExpiryReported;long lastAidInteraction=-100;Map<String,Integer> aidFloor=Map.of();final FarmLedger<BlockPos> farm=new FarmLedger<>();
+   final WarehouseLedger stock=new WarehouseLedger();final RelayReservations relayLocks=new RelayReservations();final Map<UUID,Integer> emptySlots=new HashMap<>();final Map<UUID,WarehouseCapacityAdvisor.Capacity> capacities=new HashMap<>();List<RelayAdvisor.Proposal> relayAdvice=List.of();PlayerAidRequest aidRequest;UUID aidExpiryReported;long lastAidInteraction=-100;Map<String,Integer> aidFloor=Map.of();final FarmLedger<BlockPos> farm=new FarmLedger<>();
    final ContextJournal context=new ContextJournal();final FrontierMemory<BlockPos> frontier=new FrontierMemory<>(2048);final TravelMemory<BlockPos> travel=new TravelMemory<>(4096,12);List<ContextJournal.Opportunity> opportunities=List.of();final Set<String> reviewed=new HashSet<>();
    final Map<BlockPos,Long> water=new LinkedHashMap<>(),seeds=new LinkedHashMap<>();
-   BlockPos anchor,memoryAnchor;WorldMemory.Key memoryKey;String foodRevision="";List<String> foodOutputs=List.of();Map<String,Integer> foodEffects=Map.of();RecipeNeedAdvisor.Index foodIndex;
-   final Map<UUID,Long> playerAccess=new HashMap<>();final Set<UUID> saturatedStores=new HashSet<>();int desiredPlots,foodNeed,materialNeed,mineralNeed,memberCount;
+   BlockPos anchor,memoryAnchor,baseSite;WorldMemory.Key memoryKey;String foodRevision="";List<String> foodOutputs=List.of();Map<String,Integer> foodEffects=Map.of();RecipeNeedAdvisor.Index foodIndex;
+   final Map<UUID,Long> playerAccess=new HashMap<>();final Set<UUID> saturatedStores=new HashSet<>();int desiredPlots,foodNeed,materialNeed,mineralNeed,memberCount,heldSeeds,sharedSeeds;
    List<Goal> goals=List.of();long planned=-100;boolean planDirty=true;
-   final Map<UUID,Long> seenDrops=new LinkedHashMap<>();
+   final Map<UUID,Long> seenDrops=new LinkedHashMap<>(),dropRetry=new LinkedHashMap<>();
+   final LinkedHashMap<String,Long> surveyFacts=new LinkedHashMap<>();
    final Map<BlockPos,Seen> resources=new LinkedHashMap<>();final Map<BlockPos,Integer> traffic=new LinkedHashMap<>();
    Group(ServerLevel l){this(l,DelegationProfile.FULL);}
    Group(ServerLevel l,DelegationProfile profile){this(l,profile,null);}
@@ -61,12 +62,12 @@ final class SettlementSession {
  }
  private record Seen(BlockPos pos,BlockState state,String output,long at){}
  private static final class Worker {
-   final SkyLynMod.Actor actor;final ServerLevel level;final BlockPos home;final long expires;final Group group;
+   final SkyLynMod.Actor actor;final ServerLevel level;final BlockPos home;long expires;final Group group;
    final Map<String,Long> cooldown=new HashMap<>();final Map<BlockPos,Integer> traffic=new LinkedHashMap<>();
    final Map<BlockPos,Seen> resources=new LinkedHashMap<>();final Map<String,Warehouse> warehouses=new HashMap<>();
    BlockPos last,station,furnace,scanOrigin,routeFrom,routeTo;int scan,siteCursor,scoutCursor,memoryCursor,soilCursor;long sample,lastStarve,lastHeartbeat,lastHeal,lastThreatCheck=-100,nextDecision,lastBlocked=-100;Mob cachedThreat;String buildRole;WorkDirector.Ledger.Task task;Candidate selected;
-   Map<String,Object> researchBefore;
-   int beforeItem,transferred,blocked,withdrawAllowance;WarehouseLedger.Claim stockClaim;Relay relay;PlayerAid aid;long missionBlockedAt,lastSupportAt=-100;
+   Map<String,Object> researchBefore;boolean revoked;
+   int beforeItem,transferred,blocked,withdrawAllowance;WarehouseLedger.Claim stockClaim;Relay relay;PlayerAid aid;long missionBlockedAt,lastSupportAt=-100,lastFarmDiagnostic=-200;
    AdviceKey adviceKey;Future<List<RecipeNeedAdvisor.Advice>> adviceFuture;List<RecipeNeedAdvisor.Advice> advice=List.of();long adviceStarted,adviceAt;
    List<RecipeNeedAdvisor.Source> adviceSources=List.of();
    AidAdviceKey aidAdviceKey;Future<List<RecipeNeedAdvisor.Advice>> aidFuture;List<RecipeNeedAdvisor.Advice> aidAdvice=List.of();long aidAdviceAt=-100,lastAidPlanReport=-100;
@@ -78,6 +79,9 @@ final class SettlementSession {
    final Map<BlockPos,Set<BlockPos>> approachTried=new HashMap<>();
    final ResourceContinuation resourceProcess=new ResourceContinuation();
    final Set<BlockPos> supportTried=new HashSet<>();
+   final Set<VoxelTerrain.Cell> batchTried=new HashSet<>();BlockPos activeResourcePos;int batchRemoved;
+   ResourceProcessAdvisor harvestProcess;BlockState resourceExpected;int batchMoves;
+   SurveyEvidence surveyEvidence;long surveyWaitAt;int surveyArrivalSamples;double baseReturnDistance;
    final Set<UUID> resourceDrops=new HashSet<>(),supportDebris=new HashSet<>();
    String supportItem,resourceOutcome;boolean resourceOk;
    TemporarySupportSession support;String afterSupport;int resourceQuantity;
@@ -106,7 +110,7 @@ final class SettlementSession {
  boolean grant(SkyLynMod.Actor a,Group group){return grant(a,group,a.blockPosition(),false);}
  private boolean grant(SkyLynMod.Actor a,Group group,BlockPos home,boolean recovered){
    if(!(a.level() instanceof ServerLevel l)||!a.isAlive()||workers.size()>=MAX_ACTORS||group.level!=l||workers.containsKey(a.getUUID())||l.getEntity(a.getUUID())!=a)return false;
-   var w=new Worker(a,l,group,home);if(!inside(w,a.blockPosition()))return false;if(group.anchor==null)group.anchor=a.blockPosition().immutable();group.planDirty=true;workers.put(a.getUUID(),w);a.autonomous=true;move.setBoundary(a,p->inside(w,p));
+   var w=new Worker(a,l,group,home);if(!inside(w,a.blockPosition()))return false;if(group.anchor==null)group.anchor=a.blockPosition().immutable();group.planDirty=true;workers.put(a.getUUID(),w);a.autonomous=true;move.setBoundary(a,p->inside(w,p)&&!TemporarySupportSession.foreignColumn(l,p,a.getUUID()));
    if(group.sponsor!=null&&group.memoryKey==null){
      var anchor=group.memoryAnchor==null?group.anchor:group.memoryAnchor;
      try{
@@ -245,6 +249,9 @@ final class SettlementSession {
      row.put("equipment",equipped);actors.add(row);
      if(!seen.add(w.group.id))continue;
      var g=w.group;var group=new LinkedHashMap<String,Object>();group.put("id",g.id.toString());
+     if(g.baseSite!=null)group.put("base",List.of(g.baseSite.getX(),g.baseSite.getY(),g.baseSite.getZ()));
+     group.put("seed_held",g.heldSeeds);group.put("seed_shared_available",g.sharedSeeds);
+     group.put("desired_plots",g.desiredPlots);
      var facilities=new ArrayList<Map<String,Object>>();
      for(var e:new TreeMap<>(g.board.snapshot()).entrySet()){
        var pos=e.getValue();var facility=new LinkedHashMap<String,Object>();facility.put("role",e.getKey());
@@ -278,12 +285,12 @@ final class SettlementSession {
    SkyLynMod.LOG.info("SKYLYN_STATE "+new com.google.gson.Gson().toJson(data));
  }
  String status(SkyLynMod.Actor a){var w=workers.get(a.getUUID());return w==null?"no production lease":"group="+w.group.id+" profile="+w.group.profile+" mission="+w.group.commitments.current(a.getUUID()).map(m->m.goal().key()+" "+m.progress()+"/"+m.goal().quantity()).orElse("guard")+" phase="+w.phase+" action="+a.visualAction()+" task="+(w.task==null?"none":w.task.id()+" "+w.task.offer().identity())+" observed="+w.resources.size()+" shared_observed="+w.group.resources.size()+" roads="+w.group.traffic.size()+" warehouses="+w.warehouses.size()+" aid="+(w.group.aidRequest==null?"none":w.group.aidRequest.state()+":"+w.group.aidRequest.remaining())+" farm="+w.group.farm.planted()+"/"+w.group.desiredPlots+" movement="+move.diagnostic(a)+" until="+w.expires;}
- private static boolean live(Worker w){var a=w.actor;var l=w.level;return a.autonomous&&a.isAlive()&&!a.isRemoved()&&a.level()==l&&l.getEntity(a.getUUID())==a&&l.getGameTime()<=w.expires;}
+ private static boolean live(Worker w){var a=w.actor;var l=w.level;return !w.revoked&&a.autonomous&&a.isAlive()&&!a.isRemoved()&&a.level()==l&&l.getEntity(a.getUUID())==a&&l.getGameTime()<=w.expires;}
  private static boolean inside(Worker w,BlockPos p){return Math.abs(p.getX()-w.home.getX())<=HORIZONTAL&&Math.abs(p.getZ()-w.home.getZ())<=HORIZONTAL&&p.getY()-w.home.getY()<=ABOVE&&w.home.getY()-p.getY()<=BELOW;}
  private static boolean known(Worker w,BlockPos p){return inside(w,p)&&!w.level.isOutsideBuildHeight(p)&&w.level.hasChunkAt(p)&&w.level.getWorldBorder().isWithinBounds(p);}
  /** Explicit selected region is necessary but not sufficient. Buffer known human edits and recheck every mutation. */
  private static boolean land(Worker w,BlockPos p){
-   return !TemporarySupportSession.reserved(w.level,p)&&baseLand(w,p);
+   return !TemporarySupportSession.protects(w.level,p)&&baseLand(w,p);
  }
  private static boolean baseLand(Worker w,BlockPos p){
    if(!known(w,p)||!w.level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING))return false;
@@ -320,8 +327,46 @@ final class SettlementSession {
      w.support=null;
    }
    move.stop(w.actor);mine.stop(w.actor);MiningAuthority.revoke(w.actor.getUUID());pickup.stop(w.actor);production.stop(w.actor);combat.stop(w.actor);smelt.stop(w.actor);}
+ /** Experimental keep-inventory respawn: cancel a lethal event only after finding a safe
+  * original spawn-area cell. No replacement entity, copied inventory or fresh lease. */
+ boolean respawn(SkyLynMod.Actor a){
+   var old=workers.get(a.getUUID());
+   if(old==null||!a.autonomous||a.isRemoved()||a.level()!=old.level||old.level.getGameTime()>old.expires)return false;
+   var level=old.level;BlockPos dest=null;
+   outer:for(int radius=0;radius<=4;radius++)for(int dx=-radius;dx<=radius;dx++)for(int dz=-radius;dz<=radius;dz++){
+     if(Math.max(Math.abs(dx),Math.abs(dz))!=radius)continue;
+     for(int dy:new int[]{0,1,-1,2,-2,3,-3}){
+       var p=old.home.offset(dx,dy,dz);
+       if(!known(old,p)||!known(old,p.above())||!known(old,p.below())||!MoveSession.stand(level,p)||TemporarySupportSession.protects(level,p.below())||TemporarySupportSession.foreignColumn(level,p,a.getUUID()))continue;
+       var box=a.getBoundingBox().move(p.getX()+.5-a.getX(),p.getY()-a.getY(),p.getZ()+.5-a.getZ());
+       if(!level.noCollision(a,box)||!level.getEntities(a,box.inflate(.1)).isEmpty())continue;
+       dest=p.immutable();break outer;
+     }
+   }
+   if(dest==null){report(old,"RESPAWN_BLOCKED","no safe loaded original spawn cell; normal death");return false;}
+   var before=a.inventory().stage();var equipment=new EnumMap<EquipmentSlot,ItemStack>(EquipmentSlot.class);
+   for(var slot:EquipmentSlot.values())equipment.put(slot,a.getItemBySlot(slot).copy());
+   long expiry=old.expires;
+   revoke(a); // all previous reservations, action handles and missions are released
+   a.setHealth(a.getMaxHealth());a.hunger=20;a.hungerTicks=0;a.setRemainingFireTicks(0);a.fallDistance=0;
+   a.setDeltaMovement(Vec3.ZERO);a.moveTo(dest.getX()+.5,dest.getY(),dest.getZ()+.5,a.getYRot(),0);
+   a.recoveryCheckpoint=null;
+   boolean restored=grant(a,old.group,old.home,false);
+   if(restored)workers.get(a.getUUID()).expires=expiry;
+   boolean inventoryEqual=StorageExecution.same(before,a.inventory().stage());
+   boolean equipmentEqual=equipment.entrySet().stream().allMatch(e->ItemStack.matches(e.getValue(),a.getItemBySlot(e.getKey())));
+   var receipt=new LinkedHashMap<String,Object>();
+   receipt.put("actor",a.getUUID().toString());receipt.put("group",old.group.id.toString());receipt.put("server_tick",level.getServer().getTickCount());
+   receipt.put("home",List.of(old.home.getX(),old.home.getY(),old.home.getZ()));receipt.put("site",List.of(dest.getX(),dest.getY(),dest.getZ()));
+   receipt.put("lease_restored",restored);receipt.put("inventory_equal",inventoryEqual);receipt.put("equipment_equal",equipmentEqual);
+   receipt.put("expiry_unchanged",restored&&workers.get(a.getUUID()).expires==expiry);
+   receipt.put("health",a.getHealth());receipt.put("hunger",a.hunger);
+   SkyLynMod.LOG.info("SKYLYN_RESPAWN "+new com.google.gson.Gson().toJson(receipt));
+   if(!inventoryEqual||!equipmentEqual){SkyLynMod.LOG.warn("SKYLYN_RESPAWN_UNCONFIRMED actor="+a.getUUID());if(restored)revoke(a);}
+   return true;
+ }
  void revoke(SkyLynMod.Actor a){
-   var w=workers.remove(a.getUUID());if(w==null)return;move.clearBoundary(a);
+   var w=workers.remove(a.getUUID());if(w==null)return;w.revoked=true;move.clearBoundary(a);
    if(w.actor.recoveryCheckpoint==null||w.actor.recoveryCheckpoint.cargo()!=RecoveryRecord.CargoState.UNKNOWN)captureRecovery(w,false);
    if(w.group.heat!=null&&w.group.heat.work().actor().equals(a.getUUID())){var h=w.group.heat;h.work().abandon();w.group.heat=null;report(w,"HEAT_ABANDONED","batch="+h.work().id()+" native contents retained");}
    cancelAid(w,"production lease lost");cancelRelay(w,"production lease lost");closeMission(w,SettlementCommitments.State.REVOKED,"production lease lost");if(w.adviceFuture!=null)w.adviceFuture.cancel(true);if(w.aidFuture!=null)w.aidFuture.cancel(true);w.group.stock.releaseActor(a.getUUID());halt(w);w.group.board.releaseActor(a.getUUID());a.clearPresentation(a.visualAction());if(w.task!=null)ledger.finish(w.task);w.task=null;a.autonomous=false;report(w,"REVOKED","production lease lost");
@@ -338,7 +383,13 @@ final class SettlementSession {
      if(w.task!=null&&w.selected.offer().kind()==WorkDirector.Kind.DEFEND&&w.selected.enemy()!=null&&w.selected.enemy().isAlive()&&!inside(w,w.selected.enemy().blockPosition())){
        finish(w,false,"THREAT_LEFT_SCOPE");continue;
      }
-     if(w.task!=null&&w.selected.pos()!=null&&w.selected.offer().kind()!=WorkDirector.Kind.SCOUT&&!land(w,w.selected.pos())){
+     if(w.task!=null&&w.harvestProcess!=null&&w.phase.equals("MINING")&&(!processLive(w)||w.activeResourcePos==null||!resourceSurfaceSafe(w,w.activeResourcePos))){
+       finish(w,false,"RESOURCE_PROCESS_AUTHORITY_LOST");continue;
+     }
+     if(w.task!=null&&w.activeResourcePos!=null&&(w.phase.equals("MINING")||w.phase.equals("RESOURCE_APPROACH")||w.phase.equals("SUPPORT_ASCEND"))&&(!land(w,w.activeResourcePos)||!resourceSurfaceSafe(w,w.activeResourcePos))){
+       finish(w,false,"RESOURCE_LAND_REVOKED");continue;
+     }
+     if(w.task!=null&&w.selected.pos()!=null&&w.selected.offer().kind()!=WorkDirector.Kind.SCOUT&&!(w.harvestProcess!=null&&w.batchRemoved>0)&&!land(w,w.selected.pos())){
        finish(w,false,"LAND_REVOKED");continue;
      }
      if(w.task!=null&&w.activeAidDependency!=null&&!aidDependencyLive(w,w.activeAidDependency)){finish(w,false,"AID_REQUEST_CHANGED");continue;}
@@ -367,7 +418,7 @@ final class SettlementSession {
      if(w.sample!=0){long total=w.actor.hungerTicks+Math.min(elapsed,200);w.actor.hungerTicks=(int)(total%600);if(total>=600)w.actor.hunger=Math.max(0,w.actor.hunger-(int)(total/600));}
      w.sample=now;
      try{
-       if(w.actor.hunger==0&&now-w.lastStarve>=80){w.lastStarve=now;w.actor.hurt(w.level.damageSources().starve(),1.0f);if(!w.actor.isAlive())continue;}
+       if(w.actor.hunger==0&&now-w.lastStarve>=80){w.lastStarve=now;w.actor.hurt(w.level.damageSources().starve(),1.0f);if(!live(w))continue;}
        // Stagger threat sensing (up to four ticks) instead of one actor every N ticks.
        if(now-w.lastThreatCheck>=4&&(Math.floorMod(w.actor.getUUID().hashCode(),4)==Math.floorMod(now,4)||now-w.lastThreatCheck>=8)){
          w.cachedThreat=threat(w);w.lastThreatCheck=now;
@@ -514,6 +565,28 @@ final class SettlementSession {
    }
    return false;
  }
+ private void surveyFact(Worker w,SurveyEvidence.Topic topic,BlockPos p){
+   String key=topic.name()+":"+p.asLong();
+   boolean novel=w.group.surveyFacts.remove(key)==null;
+   w.group.surveyFacts.put(key,w.level.getGameTime());
+   while(w.group.surveyFacts.size()>4096)w.group.surveyFacts.remove(w.group.surveyFacts.keySet().iterator().next());
+   if(w.surveyEvidence!=null)w.surveyEvidence.observe(topic,Long.toString(p.asLong()),novel);
+ }
+ private String surveyFocus(Worker w){
+   var m=w.group.commitments.current(w.actor.getUUID()).orElse(null);
+   if(m!=null){
+     var g=m.goal();
+     if(g.purpose()==Purpose.CULTIVATE)return "cultivate";
+     if(g.purpose()==Purpose.SUPPLY&&Set.of("materials","minerals","food").contains(g.subject()))return g.subject();
+     if(g.purpose()==Purpose.FACILITY)return "materials";
+     if(g.purpose()==Purpose.EQUIP)return w.group.resources.values().stream().anyMatch(x->x.state().is(BlockTags.LOGS))?"minerals":"materials";
+   }
+   if(w.group.farm.planted()<w.group.desiredPlots&&w.group.water.isEmpty())return "cultivate";
+   if(w.group.materialNeed>0&&w.group.resources.values().stream().noneMatch(x->x.state().is(BlockTags.LOGS)))return "materials";
+   if(w.group.mineralNeed>0)return "minerals";
+   if(w.group.foodNeed>0)return "food";
+   return "frontier";
+ }
  private void observe(Worker w){
    var now=w.level.getGameTime();var origin=w.actor.blockPosition();
    w.resources.values().removeIf(s->now-s.at()>400||!known(w,s.pos()));
@@ -524,6 +597,7 @@ final class SettlementSession {
      if(extra++>=4)break;if(known(w,resident.blockPosition())&&w.actor.hasLineOfSight(resident))contextFact(w,resident.blockPosition(),ContextJournal.Signal.RESIDENT,now);
    }
    int cues=0;var ownedSites=new HashSet<>(w.group.board.snapshot().values());var probes=memoryProbes(w,origin,now);
+   if(w.surveyEvidence!=null)w.surveyEvidence.sample();
    for(int n=0;n<48;n++){
      var p=n<probes.size()?probes.get(n):w.scanOrigin.offset(SENSE_OFFSETS.get(Math.floorMod(w.scan++,SENSE_OFFSETS.size())));
      if(!known(w,p))continue;
@@ -558,12 +632,16 @@ final class SettlementSession {
      if(state.is(Blocks.WATER)){
        if(sight(w,p,true)){
           if(w.group.water.size()<128||w.group.water.containsKey(p))w.group.water.put(p.immutable(),now);
+          surveyFact(w,SurveyEvidence.Topic.WATER,p);
           remember(w,WorldMemory.Kind.WATER,p,"minecraft:water");
           if(n<probes.size())report(w,"MEMORY_RECHECK","kind=WATER site="+p.toShortString()+" outcome=observed");
         }continue;
      }
      if(state.is(Blocks.SHORT_GRASS)){
-       if(land(w,p)&&sight(w,p,false)&&(w.group.seeds.size()<128||w.group.seeds.containsKey(p)))w.group.seeds.put(p.immutable(),now);continue;
+       if(land(w,p)&&sight(w,p,false)){
+         if(w.group.seeds.size()<128||w.group.seeds.containsKey(p))w.group.seeds.put(p.immutable(),now);
+         surveyFact(w,SurveyEvidence.Topic.SEED,p);
+       }continue;
      }
      if(!(MiningResources.allowed(state)||state.is(Blocks.SWEET_BERRY_BUSH)))continue;
      if(!sight(w,p,false)||!land(w,p))continue;
@@ -574,6 +652,9 @@ final class SettlementSession {
      if(observed==null){String output=resource(w,p,state);if(output==null){w.group.resources.remove(p);w.resources.remove(p);continue;}observed=new Seen(p.immutable(),state,output,now);}
      if(w.resources.size()<256||w.resources.containsKey(p))w.resources.put(p.immutable(),observed);
      if(w.group.resources.size()<512||w.group.resources.containsKey(p))w.group.resources.put(p.immutable(),observed);
+      if(state.is(BlockTags.LOGS))surveyFact(w,SurveyEvidence.Topic.MATERIAL,p);
+      else if(state.is(Blocks.SWEET_BERRY_BUSH))surveyFact(w,SurveyEvidence.Topic.FOOD,p);
+      else if(MiningResources.mineral(state)!=null)surveyFact(w,SurveyEvidence.Topic.MINERAL,p);
       remember(w,WorldMemory.Kind.RESOURCE,p,observed.output());
       if(n<probes.size())report(w,"MEMORY_RECHECK","kind=RESOURCE site="+p.toShortString()+" outcome=observed");
    }
@@ -682,7 +763,7 @@ final class SettlementSession {
        valid=marker!=null&&marker.group().equals(g.id)&&marker.sponsor().equals(g.sponsor)&&marker.dimension().equals(w.level.dimension().location().toString())
          &&marker.pos().equals(memoryPos(p))&&marker.role().equals(role)&&(role.equals("furnace")?marker.token().equals(g.furnaceToken):warehouse!=null&&marker.token().equals(warehouse.store()));
      }
-     if(!valid||HumanProtection.protectedNear(w.level,p)){g.board.invalidate(role,p);forget(w,WorldMemory.Kind.FACILITY,p);g.warehouses.remove(role);if(warehouse!=null){g.stock.invalidate(warehouse.store());g.saturatedStores.remove(warehouse.store());g.playerAccess.remove(warehouse.store());g.emptySlots.remove(warehouse.store());g.relayLocks.invalidate(warehouse.store());}g.planDirty=true;report(w,"FACILITY_INVALID","role="+role+" site="+p.toShortString());}
+     if(!valid||HumanProtection.protectedNear(w.level,p)){g.board.invalidate(role,p);forget(w,WorldMemory.Kind.FACILITY,p);g.warehouses.remove(role);if(warehouse!=null){g.stock.invalidate(warehouse.store());g.saturatedStores.remove(warehouse.store());g.playerAccess.remove(warehouse.store());g.emptySlots.remove(warehouse.store());g.capacities.remove(warehouse.store());g.relayLocks.invalidate(warehouse.store());}g.planDirty=true;report(w,"FACILITY_INVALID","role="+role+" site="+p.toShortString());}
    }
    w.station=g.board.site("table").filter(p->land(w,p)).orElse(null);
    w.furnace=g.board.site("furnace").filter(p->land(w,p)).orElse(null);
@@ -703,7 +784,11 @@ final class SettlementSession {
  }
  private static int reserve(Worker w,ItemStack s,net.minecraft.world.SimpleContainer inv){
    String role=category(w,s);if(role==null)return Integer.MAX_VALUE;
-   if(s.is(Items.WHEAT_SEEDS))return Math.min(16,Math.max(w.group.farm.planted()>0?1:0,w.group.desiredPlots-w.group.farm.planted()));
+   if(s.is(Items.WHEAT_SEEDS)){
+     boolean cultivating=w.group.commitments.current(w.actor.getUUID()).filter(m->m.goal().purpose()==Purpose.CULTIVATE).isPresent();
+     boolean sharedStore=w.group.warehouses.values().stream().anyMatch(wh->wh.category().equals("general"));
+     return CultivationSupplyAdvisor.retention(w.group.desiredPlots,w.group.farm.planted(),cultivating,hoeSlot(w)>=0,sharedStore);
+   }
    if(s.is(Items.WHEAT)){
      int need=(w.group.foodNeed+Math.max(1,w.group.memberCount)-1)/Math.max(1,w.group.memberCount);
      return w.group.foodIndex==null?Math.min(16,count(CraftBackend.plainStock(inv),item(s))):Math.min(64,w.group.foodIndex.inputForEffect(item(s),w.group.foodEffects,need).orElse(0));
@@ -732,6 +817,13 @@ final class SettlementSession {
  private static int roleQuantity(Worker w,String role,net.minecraft.world.SimpleContainer inv){
    int total=0;for(int i=0;i<inv.getContainerSize();i++){var st=inv.getItem(i);if(role.equals(category(w,st)))total+=st.getCount();}return total;
  }
+ private static WarehouseCapacityAdvisor.Store capacityStore(Worker w,Warehouse storage,long now){
+   var cap=w.group.capacities.get(storage.store());
+   boolean fresh=cap!=null&&w.group.stock.fresh(storage.store(),now,STOCK_AGE);
+   if(cap==null)cap=new WarehouseCapacityAdvisor.Capacity(0,0,Map.of());
+   return new WarehouseCapacityAdvisor.Store(storage.role(),fresh,cap,Math.sqrt(w.actor.blockPosition().distSqr(storage.pos())),
+     !playerUsing(w,storage)&&!w.group.relayLocks.locked(storage.store(),now));
+ }
  private static Set<String> cargoRoles(Worker w,net.minecraft.world.SimpleContainer inv){
    var stock=CraftBackend.plainStock(inv);var roles=new HashSet<String>();var inspected=new HashSet<String>();
    for(int i=0;i<inv.getContainerSize();i++){var st=inv.getItem(i);if(st.isEmpty()||!inspected.add(item(st)))continue;String role=category(w,st);
@@ -742,19 +834,46 @@ final class SettlementSession {
  private void planGroup(Worker w){
    var g=w.group;long now=w.level.getGameTime();
    if(g.planned>=0&&(now-g.planned<5||now-g.planned<20&&!g.planDirty))return;
-   var shared=new HashMap<String,Integer>();var cargo=new HashSet<String>();var stale=new HashSet<String>();var members=new ArrayList<FoodSecurityAdvisor.Member>();int n=0;boolean ironEvidence=false;
-   for(var x:workers.values())if(x.group==g&&live(x)){n++;var inv=x.actor.inventory().stage();cargo.addAll(cargoRoles(x,inv));var actual=CraftBackend.plainStock(inv);ironEvidence|=count(actual,"minecraft:raw_iron")+count(actual,"minecraft:iron_ingot")>0;members.add(new FoodSecurityAdvisor.Member(x.actor.hunger,heldNutrition(x,inv),hasPick(x),weapon(x)));}
+   chooseBase(w);
+   var shared=new HashMap<String,Integer>();var cargo=new HashSet<String>();var pendingCargo=new HashMap<String,Map<String,Integer>>();var stale=new HashSet<String>();var members=new ArrayList<FoodSecurityAdvisor.Member>();int n=0,heldSeeds=0,sharedSeeds=0;boolean ironEvidence=false;
+   for(var x:workers.values())if(x.group==g&&live(x)){n++;var inv=x.actor.inventory().stage();var actual=CraftBackend.plainStock(inv);var cargoItems=new HashSet<String>();heldSeeds+=count(actual,"minecraft:wheat_seeds");
+     for(int i=0;i<inv.getContainerSize();i++){
+       var stack=inv.getItem(i);if(stack.isEmpty()||!stack.getComponentsPatch().isEmpty()||!cargoItems.add(item(stack)))continue;
+       String cat=category(x,stack);if(cat==null||excess(count(actual,item(stack)),reserve(x,stack,inv),1)<=0)continue;
+       cargo.add(cat);pendingCargo.computeIfAbsent(cat,k->new TreeMap<>()).put(item(stack),stack.getMaxStackSize());
+     }ironEvidence|=count(actual,"minecraft:raw_iron")+count(actual,"minecraft:iron_ingot")>0;members.add(new FoodSecurityAdvisor.Member(x.actor.hunger,heldNutrition(x,inv),hasPick(x),weapon(x)));}
    for(var wh:g.warehouses.values()){
      if(!g.stock.fresh(wh.store(),now,STOCK_AGE)){stale.add(wh.category());continue;}
+     sharedSeeds+=g.stock.available(wh.store(),"minecraft:wheat_seeds",now,STOCK_AGE);
      ironEvidence|=g.stock.available(wh.store(),"minecraft:raw_iron",now,STOCK_AGE)+g.stock.available(wh.store(),"minecraft:iron_ingot",now,STOCK_AGE)>0;
      int free=0;for(var item:wh.observed().keySet())free+=g.stock.available(wh.store(),item,now,STOCK_AGE)*(wh.category().equals("food")?nutrition(w,item):1);shared.merge(wh.category(),free,Integer::sum);
    }
    var needs=FoodSecurityAdvisor.evaluate(members,shared.getOrDefault("food",0),g.farm.planted(),2400,600);
    g.aidFloor=Map.of("food",needs.sharedNutrition(),"materials",needs.materialUnits(),"minerals",needs.mineralUnits(),"general",Math.max(1,n));
     g.foodNeed=Math.max(0,needs.sharedNutrition()-shared.getOrDefault("food",0));g.materialNeed=Math.max(0,needs.materialUnits()-shared.getOrDefault("materials",0));g.mineralNeed=Math.max(0,needs.mineralUnits()-shared.getOrDefault("minerals",0));g.desiredPlots=needs.desiredPlots();g.memberCount=n;
+   if(g.heldSeeds!=heldSeeds||g.sharedSeeds!=sharedSeeds)report(w,"FARM_SEED_SUPPLY","held="+heldSeeds+" shared_available="+sharedSeeds+" target="+CultivationSupplyAdvisor.target(g.desiredPlots,g.farm.planted()));
+   g.heldSeeds=heldSeeds;g.sharedSeeds=sharedSeeds;
    var goals=new ArrayList<>(portfolio(n,WarehouseNetwork.categories(g.board.snapshot().keySet()),shared,cargo,stale,Map.of("food",needs.sharedNutrition(),"materials",needs.materialUnits(),"minerals",needs.mineralUnits())));
-   for(String role:WarehouseNetwork.expansion(g.warehouses.values().stream().map(wh->new WarehouseNetwork.Store(wh.role(),g.stock.fresh(wh.store(),now,STOCK_AGE),g.saturatedStores.contains(wh.store()))).toList(),cargo))
-      goals.add(new Goal(Purpose.FACILITY,role,1,91,false,1));
+   goals.removeIf(goal->goal.purpose()==Purpose.EQUIP&&goal.subject().equals("pick"));
+   boolean basicMissing=workers.values().stream().anyMatch(x->x.group==g&&live(x)&&!supports(x,Blocks.STONE.defaultBlockState()));
+   boolean ironMissing=workers.values().stream().anyMatch(x->x.group==g&&live(x)&&supports(x,Blocks.STONE.defaultBlockState())&&!ironOreTool(x));
+   if(basicMissing)goals.add(new Goal(Purpose.EQUIP,"basic_pick",1,88,false,Math.max(1,(n+2)/3)));
+   if(ironMissing&&(ironEvidence||g.resources.values().stream().anyMatch(x->x.output().equals("minecraft:raw_iron"))))goals.add(new Goal(Purpose.EQUIP,"pick",1,87,false,Math.max(1,(n+2)/3)));
+   final boolean heatEvidence=ironEvidence||g.resources.values().stream().anyMatch(x->x.output().equals("minecraft:raw_iron"));
+   goals.removeIf(goal->goal.purpose()==Purpose.FACILITY&&(
+     (goal.subject().equals("food")||goal.subject().equals("minerals")||goal.subject().equals("general"))&&!cargo.contains(goal.subject())
+     ||goal.subject().equals("furnace")&&!heatEvidence));
+
+   var capacityStores=g.warehouses.values().stream().map(wh->capacityStore(w,wh,now)).toList();
+   for(var entry:pendingCargo.entrySet()){
+     for(var item:entry.getValue().entrySet()){
+       var expansion=WarehouseCapacityAdvisor.expansion(capacityStores,entry.getKey(),item.getKey(),item.getValue());
+       if(expansion.isPresent()){
+         goals.add(new Goal(Purpose.FACILITY,expansion.get(),1,91,false,1));
+         break;
+       }
+     }
+   }
     var cultivation=cultivate(n,g.desiredPlots,g.farm.planted());
    if(cultivation.isPresent())goals.add(cultivation.get());
    else if(g.farm.snapshot().stream().anyMatch(plot->plot.stage()==FarmLedger.Stage.MATURE))
@@ -765,7 +884,7 @@ final class SettlementSession {
       boolean fresh=g.stock.fresh(wh.store(),now,STOCK_AGE)&&!g.relayLocks.locked(wh.store(),now);
       var free=new HashMap<String,Integer>();if(fresh)for(String item:wh.observed().keySet())free.put(item,g.stock.available(wh.store(),item,now,STOCK_AGE));
       return new RelayAdvisor.Store(wh.store(),wh.role(),fresh,g.emptySlots.getOrDefault(wh.store(),0),free);
-    }).toList());
+    }).toList()).stream().filter(proposal->pendingCargo.containsKey(proposal.category())).toList();
     for(String category:g.relayAdvice.stream().map(RelayAdvisor.Proposal::category).distinct().toList())
       goals.add(new Goal(Purpose.REBALANCE,category,1,66,true,1));
     if(g.aidRequest!=null){
@@ -780,7 +899,7 @@ final class SettlementSession {
     g.goals=nextGoals;
    g.opportunities=g.context.assess(now);
    for(var o:g.opportunities)if(g.reviewed.size()<256&&g.reviewed.add(o.id()))report(w,"L1_OPPORTUNITY_REVIEW","kind="+o.kind()+" site="+o.center()+" evidence="+o.evidence()+" disposition="+(o.protect()?"PROTECT_OBSERVE_ONLY":"SURVEY_IF_DELEGATED"));
-   g.planned=now;g.planDirty=false;g.seenDrops.entrySet().removeIf(e->now-e.getValue()>400);
+   g.planned=now;g.planDirty=false;g.seenDrops.entrySet().removeIf(e->now-e.getValue()>400);g.dropRetry.entrySet().removeIf(e->e.getValue()<=now);
  }
  private Option describe(Worker w,Candidate c){
    var k=c.offer().kind();String role=null,product=null;
@@ -805,15 +924,25 @@ final class SettlementSession {
    return new Option(k,role,product,taking,k==WorkDirector.Kind.PRODUCE&&"pick".equals(product)||k==WorkDirector.Kind.LIGHT||k==WorkDirector.Kind.ROAD);
  }
  private boolean scoped(Worker w,Goal g,Candidate c){return w.scopes.getOrDefault(c.offer().identity(),Map.of()).containsKey(g.key());}
- private static boolean miningMission(Goal g){return g.purpose()==Purpose.SUPPLY&&g.subject().equals("minerals")||g.purpose()==Purpose.EQUIP&&(g.subject().equals("pick")||g.subject().equals("deep_pick"));}
+ private static boolean miningMission(Goal g){return g.purpose()==Purpose.SUPPLY&&g.subject().equals("minerals")||g.purpose()==Purpose.EQUIP&&(g.subject().equals("basic_pick")||g.subject().equals("pick")||g.subject().equals("deep_pick"));}
  private boolean allowed(Worker w,Goal g,Candidate c,Option o){
    if(g.purpose()==Purpose.PLAYER_AID)return validAidGoal(w,g)&&(allows(g,o)||aidScoped(w,g,c));
    if(isAid(c)||isAidNative(c))return false;
+   if(g.purpose()==Purpose.EQUIP&&Set.of("basic_pick","pick","deep_pick").contains(g.subject())&&o.kind()==WorkDirector.Kind.PICKUP&&"pick".equals(o.product())){
+     var id=net.minecraft.resources.ResourceLocation.tryParse(c.item());
+     var probe=g.subject().equals("basic_pick")?Blocks.STONE.defaultBlockState():g.subject().equals("pick")?Blocks.IRON_ORE.defaultBlockState():Blocks.DIAMOND_ORE.defaultBlockState();
+     return id!=null&&BuiltInRegistries.ITEM.containsKey(id)&&new ItemStack(BuiltInRegistries.ITEM.get(id)).isCorrectToolForDrops(probe);
+   }
    return isRelay(c)||g.purpose()==Purpose.REBALANCE?allows(g,o):miningMission(g)&&o.kind()==WorkDirector.Kind.LIGHT||scoped(w,g,c)||!w.restricted.contains(c.offer().identity())&&allows(g,o);
  }
  private boolean initial(Worker w,Goal g,Candidate c,Option o){
    if(g.purpose()==Purpose.PLAYER_AID)return validAidGoal(w,g)&&(direct(g,o)||aidScoped(w,g,c));
    if(isAid(c)||isAidNative(c))return false;
+   if(g.purpose()==Purpose.EQUIP&&Set.of("basic_pick","pick","deep_pick").contains(g.subject())&&o.kind()==WorkDirector.Kind.PICKUP&&"pick".equals(o.product())){
+     var id=net.minecraft.resources.ResourceLocation.tryParse(c.item());
+     var probe=g.subject().equals("basic_pick")?Blocks.STONE.defaultBlockState():g.subject().equals("pick")?Blocks.IRON_ORE.defaultBlockState():Blocks.DIAMOND_ORE.defaultBlockState();
+     return id!=null&&BuiltInRegistries.ITEM.containsKey(id)&&new ItemStack(BuiltInRegistries.ITEM.get(id)).isCorrectToolForDrops(probe);
+   }
    return isRelay(c)||g.purpose()==Purpose.REBALANCE?direct(g,o):scoped(w,g,c)||!w.restricted.contains(c.offer().identity())&&direct(g,o);
  }
  private void authorizeAdvice(Worker w,RecipeNeedAdvisor.Root root,Candidate c,int amount){
@@ -855,24 +984,25 @@ final class SettlementSession {
        case SUPPLY -> null;
        default -> null;
      };
-     if(g.purpose()==Purpose.EQUIP&&(g.subject().equals("pick")||g.subject().equals("deep_pick"))||g.purpose()==Purpose.SUPPLY&&g.subject().equals("minerals")&&!hasPick(w)){
-       BlockState probe=g.subject().equals("deep_pick")?Blocks.DIAMOND_ORE.defaultBlockState():hasPick(w)?Blocks.IRON_ORE.defaultBlockState():Blocks.STONE.defaultBlockState();
+     if(g.purpose()==Purpose.EQUIP&&(g.subject().equals("basic_pick")||g.subject().equals("pick")||g.subject().equals("deep_pick"))||g.purpose()==Purpose.SUPPLY&&g.subject().equals("minerals")&&!hasPick(w)){
+       BlockState probe=g.subject().equals("deep_pick")?Blocks.DIAMOND_ORE.defaultBlockState():g.subject().equals("pick")?Blocks.IRON_ORE.defaultBlockState():Blocks.STONE.defaultBlockState();
        if(!supports(w,probe))for(String tool:pickTargets(w,index,probe))if(count(stock,tool)<1)roots.add(new RecipeNeedAdvisor.Root(g.key(),tool,1,g.priority()));
      }
      if(product!=null&&index.outputs().contains(product)){
        int target=g.purpose()==Purpose.INFRASTRUCTURE?4:1;
-       if(count(stock,product)<target)roots.add(new RecipeNeedAdvisor.Root(g.key(),product,target,g.priority()));
+       if(count(stock,product)<target)roots.add(new RecipeNeedAdvisor.Root(g.key(),product,target,g.priority()+(g.purpose()==Purpose.CULTIVATE&&count(stock,"minecraft:wheat_seeds")>0?32:0)));
      }
      if(m!=null&&miningMission(g)&&count(stock,"minecraft:torch")<2&&w.level.getBrightness(LightLayer.BLOCK,w.actor.blockPosition())<7&&w.level.getBrightness(LightLayer.SKY,w.actor.blockPosition())<7&&index.outputs().contains("minecraft:torch"))roots.add(new RecipeNeedAdvisor.Root(g.key(),"minecraft:torch",2,g.priority()));
      if(g.purpose()==Purpose.SUPPLY&&g.subject().equals("food")){
        for(String food:foods.stream().limit(3).toList())if(count(stock,food)<16)roots.add(new RecipeNeedAdvisor.Root(g.key(),food,count(stock,food)+1,g.priority()));
      }
    }
-   return roots.stream().sorted(Comparator.comparingInt(RecipeNeedAdvisor.Root::preference).reversed().thenComparing(RecipeNeedAdvisor.Root::item)).limit(8).toList();
+   return RecipeNeedAdvisor.balancedRoots(roots,8);
  }
  /** Poll only completed detached L0 results. Source and station authority are rechecked on the server thread. */
  private boolean ruleOffers(Worker w,List<Candidate> out,Map<String,Integer> stock){
    var index=production.adviceView(w.level);if(index==null)return false;
+   refreshFoodCatalog(w,index);
    var local=new LinkedHashMap<String,Candidate>();
    for(var c:out){
      var k=c.offer().kind();if(c.item()==null||w.cooldown.containsKey(c.offer().identity()))continue;
@@ -1060,7 +1190,7 @@ final class SettlementSession {
    if(w.goalCooldown.containsKey(g.key()))return false;
    if(g.purpose()==Purpose.PLAYER_AID)return validAidGoal(w,g);
    if(g.purpose()==Purpose.FACILITY)return canBuild(w,g.subject());
-   if(g.purpose()==Purpose.EQUIP)return g.subject().equals("pick")?!ironOreTool(w):g.subject().equals("deep_pick")?ironOreTool(w)&&!deepTool(w):!weapon(w);
+   if(g.purpose()==Purpose.EQUIP)return g.subject().equals("basic_pick")?!supports(w,Blocks.STONE.defaultBlockState()):g.subject().equals("pick")?supports(w,Blocks.STONE.defaultBlockState())&&!ironOreTool(w):g.subject().equals("deep_pick")?ironOreTool(w)&&!deepTool(w):!weapon(w);
    if(g.purpose()==Purpose.CULTIVATE)return w.group.farm.planted()<w.group.desiredPlots||w.group.farm.snapshot().stream().anyMatch(p->p.stage()==FarmLedger.Stage.MATURE);
    return true;
  }
@@ -1073,12 +1203,16 @@ final class SettlementSession {
      var feasible=options.stream().filter(c->!w.cooldown.containsKey(c.offer().identity())&&!safety(descriptions.get(c))
        &&c.offer().kind()!=WorkDirector.Kind.SCOUT&&allowed(w,g,c,descriptions.get(c))).toList();
      var ready=feasible.stream().filter(c->initial(w,g,c,descriptions.get(c))).toList();
-     int readiness=!ready.isEmpty()?2:!feasible.isEmpty()?1:g.purpose()==Purpose.SURVEY&&options.stream().anyMatch(c->c.offer().kind()==WorkDirector.Kind.SCOUT&&!w.cooldown.containsKey(c.offer().identity()))?0:-1;
+     boolean baseReturn=g.purpose()==Purpose.FACILITY&&options.stream().anyMatch(c->c.offer().target().startsWith("base-return:")&&!w.cooldown.containsKey(c.offer().identity()))
+       &&count(CraftBackend.plainStock(w.actor.inventory().stage()),g.subject().equals("table")?"minecraft:crafting_table":g.subject().equals("furnace")?"minecraft:furnace":"minecraft:chest")>0;
+     boolean plotAction=g.purpose()==Purpose.CULTIVATE&&feasible.stream().anyMatch(c->Set.of(WorkDirector.Kind.TILL,WorkDirector.Kind.PLANT,WorkDirector.Kind.HARVEST).contains(c.offer().kind()));
+     int readiness=plotAction?3:!ready.isEmpty()?2:!feasible.isEmpty()||baseReturn?1:g.purpose()==Purpose.SURVEY&&options.stream().anyMatch(c->c.offer().kind()==WorkDirector.Kind.SCOUT&&!w.cooldown.containsKey(c.offer().identity()))?0:-1;
      if(readiness<0)continue;
      double local=(readiness==2?ready:feasible).stream().mapToDouble(c->c.offer().benefit()/(1+c.offer().effort())).max().orElse(0);
      // L1 priorities plus bounded delegated cost/assistance adjustment.
      // Standing L1 delegation: small bounded support preference, no preemption.
      double score=g.priority()+Math.min(20,local/5)+(w.group.commitments.requested(g,w.level.getGameTime())?8:0)+(g.purpose()==Purpose.SUPPLY&&g.subject().equals("food")?Math.max(0,16-w.actor.hunger)*3:0);
+     if(g.purpose()==Purpose.CULTIVATE)score+=CultivationSupplyAdvisor.readiness(plotAction,count(CraftBackend.plainStock(w.actor.inventory().stage()),"minecraft:wheat_seeds")>0,hoeSlot(w)>=0,!w.group.water.isEmpty())*12;
      if(readiness>bestReadiness||readiness==bestReadiness&&score>max){bestReadiness=readiness;max=score;best=g;}
    }
    if(best==null&&(w.group.profile==DelegationProfile.PRODUCTION||w.group.profile==DelegationProfile.FOOD)&&options.stream().anyMatch(c->c.offer().kind()==WorkDirector.Kind.SCOUT&&!w.cooldown.containsKey(c.offer().identity()))){
@@ -1108,7 +1242,7 @@ final class SettlementSession {
    for(var e:w.level.getEntitiesOfClass(ItemEntity.class,a.getBoundingBox().inflate(8),x->x.isAlive()&&!x.hasPickUpDelay())){
      if(inspected++>=24)break;
      var st=e.getItem();var role=category(w,st);boolean tool=st.is(net.minecraft.tags.ItemTags.PICKAXES)||st.is(net.minecraft.tags.ItemTags.SWORDS)||st.getItem() instanceof net.minecraft.world.item.HoeItem;
-     if((role==null&&!tool)||!a.hasLineOfSight(e)||!land(w,e.blockPosition())||!PickupSession.unrestricted(e))continue;
+     if(w.group.dropRetry.getOrDefault(e.getUUID(),0L)>now||(role==null&&!tool)||!a.hasLineOfSight(e)||!land(w,e.blockPosition())||!PickupSession.unrestricted(e))continue;
      // L4 observed fact -> L2 shared notice. This neither credits stock nor changes the actor's task.
      if(!w.group.seenDrops.containsKey(e.getUUID())&&w.group.seenDrops.size()<128){
        w.group.seenDrops.put(e.getUUID(),now);report(w,"OPPORTUNITY_OBSERVED","drop="+e.getUUID()+" item="+item(st)+" count="+st.getCount()+" role="+role+" site="+e.blockPosition().toShortString());
@@ -1120,7 +1254,8 @@ final class SettlementSession {
    // Needs are evaluated independently; production uses native recipe search, not a fixed build order.
    var fit=new HashMap<String,Boolean>();
    var capability=new HashMap<BlockState,Boolean>();
-   if(count(stock,"minecraft:wheat_seeds")<Math.min(2,Math.max(0,w.group.desiredPlots-w.group.farm.planted()))){
+   boolean cultivating=w.group.commitments.current(a.getUUID()).filter(m->m.goal().purpose()==Purpose.CULTIVATE).isPresent();
+   if(CultivationSupplyAdvisor.gather(count(stock,"minecraft:wheat_seeds"),w.group.heldSeeds,w.group.sharedSeeds,w.group.desiredPlots,w.group.farm.planted(),cultivating,hoeSlot(w)>=0)){
      for(var p:w.group.seeds.keySet().stream().filter(x->known(w,x)&&x.distSqr(a.blockPosition())<=100).sorted(Comparator.comparingDouble(x->x.distSqr(a.blockPosition()))).limit(8).toList())
        if(w.level.getBlockState(p).is(Blocks.SHORT_GRASS)&&land(w,p)&&sight(w,p,false))offer(out,w,WorkDirector.Kind.SEED_GATHER,p.toShortString(),p,"minecraft:wheat_seeds",1,74,Math.sqrt(p.distSqr(a.blockPosition()))/8,null,null,true);
    }
@@ -1133,7 +1268,7 @@ final class SettlementSession {
        continue;
      }
      // Preserve the surface and existing traveled support; mine only exposed side/top resources.
-     if(p.equals(a.blockPosition().below())||w.group.traffic.containsKey(p.above())||farmNear(w,p,0)||farmNear(w,p.above(),0))continue;
+     if(!resourceSurfaceSafe(w,p))continue;
      boolean log=s.state().is(BlockTags.LOGS);
      if(!fit.computeIfAbsent(s.output(),key->{var id=net.minecraft.resources.ResourceLocation.tryParse(key);return id!=null&&BuiltInRegistries.ITEM.containsKey(id)&&a.inventory().stage().addItem(new ItemStack(BuiltInRegistries.ITEM.get(id))).isEmpty();}))continue;
      int deficit=log?w.group.materialNeed:w.group.mineralNeed;
@@ -1143,19 +1278,28 @@ final class SettlementSession {
    if(w.station!=null&&(!known(w,w.station)||!w.level.getBlockState(w.station).is(Blocks.CRAFTING_TABLE)||!land(w,w.station)))w.station=null;
    if(w.furnace!=null&&(!known(w,w.furnace)||!land(w,w.furnace)||!w.level.getBlockState(w.furnace).is(Blocks.FURNACE)))w.furnace=null;
    // L0 rank local verified sites relative to group anchor, not a fixed per-actor layout.
-   for(var p:count(stock,"minecraft:crafting_table")+count(stock,"minecraft:chest")+count(stock,"minecraft:furnace")+count(stock,"minecraft:torch")>0?facilitySites(w):List.<BlockPos>of()){
-     if(!placeable(w,p)||w.group.traffic.getOrDefault(p,0)>0)continue;
-     if(canBuild(w,"furnace")&&count(stock,"minecraft:furnace")>0)offer(out,w,WorkDirector.Kind.FACILITY,"furnace:"+p.toShortString(),p,"minecraft:furnace",1,80,0,null,null,true);
-     if(canBuild(w,"table")&&count(stock,"minecraft:crafting_table")>0)offer(out,w,WorkDirector.Kind.FACILITY,"table:"+p.toShortString(),p,"minecraft:crafting_table",1,100,0,null,null,true);
-     if(count(stock,"minecraft:chest")>0&&chestRole(w)!=null&&chestClear(w,p)){
-       for(String type:List.of(chestRole(w)))if(canBuild(w,type)){
-         offer(out,w,WorkDirector.Kind.FACILITY,type+":"+p.toShortString(),p,"minecraft:chest",1,60,0,null,null,true);break;
+   if(count(stock,"minecraft:crafting_table")+count(stock,"minecraft:chest")+count(stock,"minecraft:furnace")+count(stock,"minecraft:torch")>0){
+     var sites=facilitySites(w);
+     var roles=new LinkedHashMap<String,String>();
+     if(count(stock,"minecraft:crafting_table")>0&&canBuild(w,"table"))roles.put("table","minecraft:crafting_table");
+     if(count(stock,"minecraft:furnace")>0&&canBuild(w,"furnace"))roles.put("furnace","minecraft:furnace");
+     String chest=chestRole(w);
+     if(count(stock,"minecraft:chest")>0&&chest!=null&&canBuild(w,chest))roles.put(chest,"minecraft:chest");
+     for(var role:roles.entrySet()){
+       var ranked=new HashMap<BlockPos,Double>();
+       for(var p:sites){
+         if(role.getValue().equals("minecraft:chest")&&(!chestClear(w,p)||!known(w,p.above(2))||!w.level.getBlockState(p.above()).isAir()))continue;
+         double value=facilityScore(w,p,role.getKey());if(Double.isFinite(value))ranked.put(p,value);
+       }
+       for(var entry:ranked.entrySet().stream().sorted(Map.Entry.<BlockPos,Double>comparingByValue().reversed().thenComparing(e->e.getKey().toShortString())).limit(4).toList()){
+         var p=entry.getKey();double benefit=(role.getKey().equals("table")?100:role.getKey().equals("furnace")?80:70)+Math.max(-20,Math.min(20,entry.getValue()));
+         offer(out,w,WorkDirector.Kind.FACILITY,role.getKey()+":"+p.toShortString(),p,role.getValue(),1,benefit,Math.sqrt(p.distSqr(a.blockPosition()))/8,null,null,true);
        }
      }
-     if(count(stock,"minecraft:torch")>0){
+     if(count(stock,"minecraft:torch")>0)for(var p:sites){
        boolean adjacent=false;for(var q:Direction.Plane.HORIZONTAL){var floor=p.relative(q).below();if(known(w,floor)&&(w.level.getBlockState(floor).is(Blocks.COBBLESTONE)||w.group.traffic.getOrDefault(p.relative(q),0)>=2))adjacent=true;}
        var c=new InfrastructureAdvisor.Cell(p.toShortString(),0,true,false,false,false,true,w.level.getBrightness(LightLayer.BLOCK,p),adjacent);
-       for(var o:InfrastructureAdvisor.evaluate(List.of(c)))offer(out,w,o.kind(),o.target(),p,"minecraft:torch",1,o.benefit(),0,null,null,true);
+       for(var o:InfrastructureAdvisor.evaluate(List.of(c)))offer(out,w,o.kind(),o.target(),p,"minecraft:torch",1,o.benefit(),Math.sqrt(p.distSqr(a.blockPosition()))/8,null,null,true);
      }
    }
    if(excess(count(stock,"minecraft:cobblestone"),reserve(w,new ItemStack(Items.COBBLESTONE),inv),1)>0){
@@ -1191,6 +1335,10 @@ final class SettlementSession {
          String name="take:"+storage.role()+":"+entry.getKey();
          offer(out,w,WorkDirector.Kind.HAUL,name,storage.pos(),entry.getKey(),Math.min(16,available),food&&personal>0?110:62,reach(w,storage.pos(),false)?0:2,null,null,true);
          if(personal==0)w.restricted.add(WorkDirector.Kind.HAUL+":"+name);
+         if(st.is(Items.WHEAT_SEEDS)&&have==0&&CultivationSupplyAdvisor.target(w.group.desiredPlots,w.group.farm.planted())>0){
+           int qty=Math.min(Math.min(4,available),CultivationSupplyAdvisor.target(w.group.desiredPlots,w.group.farm.planted()));
+           w.scopes.computeIfAbsent(WorkDirector.Kind.HAUL+":"+name,k->new HashMap<>()).put("CULTIVATE:food",qty);
+         }
        }
      }
    }
@@ -1199,22 +1347,31 @@ final class SettlementSession {
      var s=inv.getItem(i);if(s.isEmpty()||!s.getComponentsPatch().isEmpty()||!offeredDeposits.add(item(s)))continue;
      String type=category(w,s);if(type==null)continue;
      int surplus=excess(count(stock,item(s)),reserve(w,s,inv),16);
-      if(surplus>0)for(var storage:w.warehouses.values()){
-        if(!storage.category().equals(type)||playerUsing(w,storage)||w.group.relayLocks.locked(storage.store(),now))continue;
-        if(w.group.stock.fresh(storage.store(),now,STOCK_AGE)&&w.group.saturatedStores.contains(storage.store()))continue;
-        offer(out,w,WorkDirector.Kind.HAUL,storage.role()+":"+item(s),storage.pos(),item(s),surplus,102,Math.sqrt(a.blockPosition().distSqr(storage.pos()))/8,null,null,true);
-      }
+     if(surplus<=0)continue;
+     var options=w.warehouses.values().stream().filter(storage->ledger.free(claim(w,storage.pos())))
+       .map(storage->capacityStore(w,storage,now)).toList();
+     for(var ranked:WarehouseCapacityAdvisor.rank(options,type,item(s),surplus,s.getMaxStackSize()).stream().limit(3).toList()){
+       var storage=w.warehouses.get(ranked.store().role());
+       double benefit=102+Math.max(-15,Math.min(15,ranked.score()));
+       offer(out,w,WorkDirector.Kind.HAUL,storage.role()+":"+item(s),storage.pos(),item(s),ranked.quantity(),benefit,ranked.store().distance()/8,null,null,true);
+     }
    }
    farmOffers(w,out,stock);planGroup(w);relayOffers(w,out);aidOffers(w,out);aidRuleOffers(w,out,stock);boolean pendingRules=ruleOffers(w,out,stock);
    // Scout scores are bounded by 24; no need to raycast 108 fallback cells when better work exists.
    var active=w.group.commitments.current(a.getUUID()).orElse(null);
    var admissibleGoals=active==null?w.group.goals.stream().filter(g->eligibleGoal(w,g)&&w.group.commitments.available(g)).toList():List.<Goal>of();
+   long exploring=workers.values().stream().filter(x->x.group==w.group&&x!=w&&x.task!=null&&x.selected!=null&&x.selected.offer().kind()==WorkDirector.Kind.SCOUT&&!x.selected.offer().target().startsWith("base-return:")).count();
+   boolean surveySlot=exploring<Math.max(1,(w.group.memberCount+3)/4);
    if(WorkDirector.choose(out.stream().filter(c->{var o=describe(w,c);return active==null?admissibleGoals.stream().anyMatch(g->initial(w,g,c,o)):allowed(w,active.goal(),c,o);}).map(Candidate::offer).toList(),w.cooldown.keySet()).map(WorkDirector.Decision::score).orElse(0.0)<=24){
      var origin=a.blockPosition();var candidates=new ArrayList<FrontierMemory.Candidate<BlockPos>>();
+     var base=w.group.baseSite;
+     boolean returnBase=base!=null&&origin.distSqr(base)>36&&count(stock,"minecraft:crafting_table")+count(stock,"minecraft:chest")+count(stock,"minecraft:furnace")>0;
+     BlockPos baseLeg=null;double baseDistance=returnBase?origin.distSqr(base):0;
      var offsets=SCOUT_OFFSETS;
-     for(int i=0;i<Math.min(72,offsets.size())&&candidates.size()<12;i++){
+     for(int i=0;(surveySlot||returnBase)&&i<Math.min(72,offsets.size())&&candidates.size()<12;i++){
        var p=origin.offset(offsets.get(Math.floorMod(w.scoutCursor++,offsets.size())));
        if(!known(w,p)||HumanProtection.protectedNear(w.level,p)||w.group.context.guarded(contextPos(p))||!w.group.frontier.retry(p,now)||!MoveSession.supported(origin,p)||!walkStand(w,p)||!move.destinationAvailable(a,p)||!walkSight(w,p))continue;
+       if(returnBase&&p.distSqr(base)<baseDistance){baseDistance=p.distSqr(base);baseLeg=p.immutable();}
        int visits=0;var history=journal(w);
        for(var d:Direction.Plane.HORIZONTAL){
          var neighbor=p.relative(d);int liveVisits=w.group.frontier.visits(neighbor);
@@ -1223,9 +1380,13 @@ final class SettlementSession {
        double opportunity=w.group.opportunities.stream().anyMatch(x->!x.protect()&&x.center().distance2(contextPos(p))<=16)?4:0;
        candidates.add(new FrontierMemory.Candidate<>(p.immutable(),Math.sqrt(origin.distSqr(p)),p.getY()-origin.getY(),true,true,true,false,opportunity,visits));
      }
-     for(var ranked:w.group.frontier.rank(candidates,now,8))offer(out,w,WorkDirector.Kind.SCOUT,ranked.site().toShortString(),ranked.site(),null,0,ranked.score(),0,null,null,true);
+     if(baseLeg!=null)offer(out,w,WorkDirector.Kind.SCOUT,"base-return:"+baseLeg.toShortString(),baseLeg,null,0,40,0,null,null,true);
+     else if(surveySlot)for(var ranked:w.group.frontier.rank(candidates,now,8))offer(out,w,WorkDirector.Kind.SCOUT,ranked.site().toShortString(),ranked.site(),null,0,ranked.score(),0,null,null,true);
    }
-   if(pendingRules&&active==null&&out.stream().noneMatch(c->!w.cooldown.containsKey(c.offer().identity())&&(safety(describe(w,c))||urgentFood(w,c)||collectHeat(c)||isRelay(c)||isAid(c)||w.aidDependencies.containsKey(c.offer().identity())||c.offer().kind()!=WorkDirector.Kind.SCOUT&&admissibleGoals.stream().anyMatch(g->allowed(w,g,c,describe(w,c))))))return;
+   if(pendingRules&&active==null&&out.stream().noneMatch(c->!w.cooldown.containsKey(c.offer().identity())&&(safety(describe(w,c))||urgentFood(w,c)||collectHeat(c)||isRelay(c)||isAid(c)||w.aidDependencies.containsKey(c.offer().identity())||c.offer().kind()!=WorkDirector.Kind.SCOUT&&admissibleGoals.stream().anyMatch(g->allowed(w,g,c,describe(w,c)))))){
+     if(now-w.lastBlocked>=60){w.lastBlocked=now;report(w,"IDLE_REASON","WAITING_RECIPE_ADVICE candidates="+out.size());}return;
+   }
+   if(!surveySlot&&out.isEmpty()&&now-w.lastBlocked>=60){w.lastBlocked=now;report(w,"IDLE_REASON","SURVEY_QUOTA_WAIT observation_continues=true");}
    commitBest(w,out);
  }
  private static boolean collectHeat(Candidate c){return c.offer().kind()==WorkDirector.Kind.PRODUCE&&c.offer().target().startsWith("heat-collect:");}
@@ -1237,8 +1398,11 @@ final class SettlementSession {
    // Standard guard / eating is standing authority, not a new organization-level task.
    var safetyOptions=out.stream().filter(c->safety(descriptions.get(c))||urgentFood(w,c)).toList();
    var emergency=WorkDirector.choose(safetyOptions.stream().map(Candidate::offer).toList(),w.cooldown.keySet());
-   if(m!=null&&(m.goal().purpose()==Purpose.FACILITY&&m.goal().subject().contains("#")||m.goal().purpose()==Purpose.SUPPLY||m.goal().purpose()==Purpose.CULTIVATE||m.goal().purpose()==Purpose.INSPECT||m.goal().purpose()==Purpose.DELIVER||m.goal().purpose()==Purpose.REBALANCE||m.goal().purpose()==Purpose.PLAYER_AID)&&!currentObjective(w,m.goal())){
+   if(m!=null&&(m.goal().purpose()==Purpose.EQUIP||m.goal().purpose()==Purpose.FACILITY||m.goal().purpose()==Purpose.SUPPLY||m.goal().purpose()==Purpose.CULTIVATE||m.goal().purpose()==Purpose.INSPECT||m.goal().purpose()==Purpose.DELIVER||m.goal().purpose()==Purpose.REBALANCE||m.goal().purpose()==Purpose.PLAYER_AID)&&!currentObjective(w,m.goal())){
      closeMission(w,SettlementCommitments.State.PAUSED,"L1 portfolio no longer has this deficit or condition");m=null;
+   }
+   if(m!=null&&m.goal().purpose()==Purpose.SURVEY&&w.group.goals.stream().anyMatch(g->g.purpose()!=Purpose.SURVEY&&eligibleGoal(w,g)&&w.group.commitments.available(g)&&out.stream().anyMatch(c->c.offer().kind()!=WorkDirector.Kind.SCOUT&&!w.cooldown.containsKey(c.offer().identity())&&!safety(descriptions.get(c))&&allowed(w,g,c,descriptions.get(c))))){
+     closeMission(w,SettlementCommitments.State.PAUSED,"survey yielded to observed productive work");m=null;
    }
    var retrieval=WorkDirector.choose(out.stream().filter(SettlementSession::collectHeat).map(Candidate::offer).toList(),w.cooldown.keySet());
    if(emergency.isEmpty()&&retrieval.isEmpty()&&m==null){selectMission(w,out,descriptions);m=w.group.commitments.current(a.getUUID()).orElse(null);}
@@ -1249,7 +1413,16 @@ final class SettlementSession {
    if(mission!=null&&mission.goal().purpose()==Purpose.PLAYER_AID&&scoped.stream().anyMatch(c->isAid(c)&&!w.cooldown.containsKey(c.offer().identity())))
      advised=scoped.stream().filter(SettlementSession::isAid).toList();
    // A validated direct dependency receives precedence within this mission; safety remains first.
-   var actionable=(advised.isEmpty()?scoped:advised).stream().filter(c->c.offer().kind()!=WorkDirector.Kind.SCOUT&&!w.cooldown.containsKey(c.offer().identity())).toList();
+   var productive=scoped.stream().filter(c->c.offer().kind()!=WorkDirector.Kind.SCOUT&&!w.cooldown.containsKey(c.offer().identity())).toList();
+   var advisedProductive=advised.stream().filter(productive::contains).toList();
+   var actionable=advisedProductive.isEmpty()?productive:advisedProductive;
+   if(mission!=null&&mission.goal().purpose()==Purpose.CULTIVATE){
+     var plotActions=productive.stream().filter(c->Set.of(WorkDirector.Kind.PLANT,WorkDirector.Kind.HARVEST,WorkDirector.Kind.TILL).contains(c.offer().kind())).toList();
+     if(!plotActions.isEmpty()){
+       var renew=plotActions.stream().filter(c->c.offer().kind()!=WorkDirector.Kind.TILL).toList();
+       actionable=renew.isEmpty()?plotActions:renew;
+     }
+   }
    var decision=emergency.isPresent()?emergency:retrieval.isPresent()?retrieval:WorkDirector.choose((actionable.isEmpty()?scoped:actionable).stream().map(Candidate::offer).toList(),w.cooldown.keySet());
    if(decision.isEmpty()){
      if(mission!=null&&now-w.missionBlockedAt>=10){w.missionBlockedAt=now;if(++w.blocked==2)requestSupport(w,mission);if(w.blocked>=5){if(w.group.commitments.pending(now).stream().anyMatch(r->r.parent().equals(mission.id())))report(w,"L1_REVIEW_REQUIRED","parent="+mission.id()+" reason=unresolved assistance within local budget; no preemption");
@@ -1306,7 +1479,7 @@ final class SettlementSession {
    if(w.furnace==null&&advice.stream().anyMatch(x->x.root().goal().equals(g.key())&&x.missing().contains("station:furnace")))needed="FACILITY:furnace";
    if(w.station==null&&advice.stream().anyMatch(x->x.root().goal().equals(g.key())&&x.missing().contains("station:table")))needed="FACILITY:table";
    if(g.purpose()==Purpose.EQUIP&&w.station==null||g.purpose()==Purpose.CULTIVATE&&hoeSlot(w)<0&&w.station==null)needed="FACILITY:table";
-   if(g.purpose()==Purpose.SUPPLY&&g.subject().equals("minerals")&&!hasPick(w))needed="EQUIP:pick";
+   if(g.purpose()==Purpose.SUPPLY&&g.subject().equals("minerals")&&!hasPick(w))needed="EQUIP:basic_pick";
    if(g.purpose()==Purpose.FACILITY)needed="SUPPLY:"+(g.subject().equals("furnace")?"minerals":"materials");
    if(g.purpose()==Purpose.SUPPLY&&g.delivery()&&w.warehouses.values().stream().noneMatch(wh->wh.category().equals(g.subject())))needed="FACILITY:"+g.subject();
    if(needed==null){report(w,"ASSIST_REQUEST","goal="+g.key()+" reason=local route or capability unresolved; no confirmed compatible helper goal");return;}
@@ -1340,13 +1513,13 @@ final class SettlementSession {
      boolean matching=Objects.equals(g.subject(),o.role());
      credit=switch(g.purpose()){
        case FACILITY -> o.kind()==WorkDirector.Kind.FACILITY&&matching&&w.group.board.site(g.subject()).isPresent()?1:0;
-       case EQUIP -> g.subject().equals("pick")?ironOreTool(w)?1:0:g.subject().equals("deep_pick")?deepTool(w)?1:0:weapon(w)?1:0;
+       case EQUIP -> g.subject().equals("basic_pick")?supports(w,Blocks.STONE.defaultBlockState())?1:0:g.subject().equals("pick")?ironOreTool(w)?1:0:g.subject().equals("deep_pick")?deepTool(w)?1:0:weapon(w)?1:0;
        case PLAYER_AID -> isAid(c)&&outcome.equals("AID_DELIVERED")?1:0;
        case REBALANCE -> isRelay(c)&&outcome.equals("RELAY_DELIVERED")?1:0;
         case DELIVER -> o.kind()==WorkDirector.Kind.HAUL&&matching&&!o.taking()&&!isRelay(c)?w.transferred:0;
        case SUPPLY -> matching?(g.delivery()?o.kind()==WorkDirector.Kind.HAUL&&!o.taking()?w.transferred:0:(o.kind()==WorkDirector.Kind.ACQUIRE||o.kind()==WorkDirector.Kind.ACQUIRE_FOOD||o.kind()==WorkDirector.Kind.PICKUP||o.kind()==WorkDirector.Kind.PRODUCE)?gain:0)*("food".equals(g.subject())?nutrition(w,c.item()):1):0;
        case RECOVER -> o.kind()==WorkDirector.Kind.PICKUP&&matching?gain:0;
-       case SURVEY -> o.kind()==WorkDirector.Kind.SCOUT?1:0;
+       case SURVEY -> o.kind()==WorkDirector.Kind.SCOUT&&outcome.equals("SURVEY_GAIN")?1:0;
        case INFRASTRUCTURE -> o.kind()==WorkDirector.Kind.LIGHT||o.kind()==WorkDirector.Kind.ROAD?1:0;
        case INSPECT -> o.kind()==WorkDirector.Kind.INSPECT&&matching?1:0;
        case CULTIVATE -> (o.kind()==WorkDirector.Kind.PLANT||o.kind()==WorkDirector.Kind.HARVEST&&outcome.equals("RENEWAL_OBSERVED"))
@@ -1356,7 +1529,8 @@ final class SettlementSession {
    var revised=w.group.commitments.observe(w.actor.getUUID(),m.id(),w.task.id(),ok,credit,outcome+" kind="+o.kind()+" item="+c.item()+" transfer="+w.transferred).orElse(null);
    if(revised==null)return;
    report(w,"MISSION_PROGRESS","id="+m.id()+" goal="+g.key()+" delta="+credit+" progress="+revised.progress()+"/"+g.quantity()+" steps="+revised.steps()+" outcome="+outcome);
-   if(revised.progress()>=g.quantity())closeMission(w,SettlementCommitments.State.ACCEPTED,"confirmed task acceptance");
+   if(g.purpose()==Purpose.SURVEY&&outcome.equals("SURVEY_NO_NEW_EVIDENCE"))closeMission(w,SettlementCommitments.State.PAUSED,"no relevant new survey evidence");
+   else if(revised.progress()>=g.quantity())closeMission(w,SettlementCommitments.State.ACCEPTED,"confirmed task acceptance");
    else if(revised.steps()>=3&&credit==0&&w.level.getGameTime()-w.lastSupportAt>=100&&w.advice.stream().anyMatch(x->x.root().goal().equals(g.key())&&x.status()!=RecipeNeedAdvisor.Status.FOUND&&x.status()!=RecipeNeedAdvisor.Status.ALREADY))requestSupport(w,revised);
  }
  private int withdrawalNeed(Worker w,Candidate c){
@@ -1367,22 +1541,62 @@ final class SettlementSession {
  private static boolean farmNear(Worker w,BlockPos p,int radius){
    if(w.group.farm.owns(p))return true;if(radius==0)return false;for(var d:Direction.values())if(w.group.farm.owns(p.relative(d)))return true;return false;
  }
- private List<BlockPos> facilitySites(Worker w){
-   var center=w.actor.blockPosition();var positions=new HashMap<String,BlockPos>();var candidates=new ArrayList<SettlementLayoutAdvisor.Site>();var built=w.group.board.snapshot().values();
-   var offsets=new ArrayList<BlockPos>();for(int dx=-3;dx<=3;dx++)for(int dz=-3;dz<=3;dz++)if(Math.max(Math.abs(dx),Math.abs(dz))>=2&&Math.abs(dx)+Math.abs(dz)<=4)for(int dy:new int[]{0,-1,1})offsets.add(new BlockPos(dx,dy,dz));
-   offsets.sort(Comparator.comparingDouble(x->x.distSqr(BlockPos.ZERO)));
-   for(int i=0;i<Math.min(18,offsets.size());i++){
-     var p=center.offset(offsets.get(Math.floorMod(w.siteCursor++,offsets.size())));
-     if(!placeable(w,p)||w.group.traffic.getOrDefault(p,0)>0)continue;
-     int faces=0;for(var d:Direction.Plane.HORIZONTAL)if(walkStand(w,p.relative(d)))faces++;
-     double near=built.stream().mapToDouble(q->Math.sqrt(q.distSqr(p))).min().orElse(8);
-     var key=p.toShortString();positions.put(key,p);
-     candidates.add(new SettlementLayoutAdvisor.Site(key,Math.sqrt(p.distSqr(w.group.anchor)),0,faces,near,true,false,false,false));
+ private void chooseBase(Worker w){
+   var g=w.group;if(g.baseSite!=null)return;
+   if(!g.board.snapshot().isEmpty()){
+     g.baseSite=g.board.site("table").orElseGet(()->g.board.snapshot().values().iterator().next()).immutable();
+     report(w,"BASE_SELECTED","site="+g.baseSite.toShortString()+" source=existing_facility");return;
    }
-   return SettlementLayoutAdvisor.rank(candidates).stream().limit(8).map(x->positions.get(x.id())).toList();
+   var candidates=new ArrayList<BaseSiteAdvisor.Site>();var a=w.actor;var origin=a.blockPosition();
+   for(int dx:new int[]{0,-2,2,-4,4})for(int dz:new int[]{0,-2,2,-4,4}){
+     var p=origin.offset(dx,0,dz);
+     if(p.distSqr(g.anchor)>144||!land(w,p)||!walkStand(w,p)||!walkSight(w,p))continue;
+     int faces=0;for(var d:Direction.Plane.HORIZONTAL)if(walkStand(w,p.relative(d))&&land(w,p.relative(d)))faces++;
+     boolean water=g.water.keySet().stream().anyMatch(q->q.distSqr(p)<=64&&known(w,q)&&w.level.getBlockState(q).is(Blocks.WATER));
+     candidates.add(new BaseSiteAdvisor.Site(new VoxelTerrain.Cell(p.getX(),p.getY(),p.getZ()),faces,Math.sqrt(p.distSqr(g.anchor)),water,true));
+   }
+   BaseSiteAdvisor.select(candidates).ifPresent(site->{var c=site.cell();g.baseSite=new BlockPos(c.x(),c.y(),c.z());
+     report(w,"BASE_SELECTED","site="+g.baseSite.toShortString()+" clear_faces="+site.clearNeighbors()+" water="+site.waterNearby());});
  }
- private static boolean placeable(Worker w,BlockPos p){
-   return !farmNear(w,p,1)&&land(w,p)&&reach(w,p,true)&&stand(w,p)&&!w.actor.getBoundingBox().intersects(new AABB(p))&&w.level.getEntities(w.actor,new AABB(p)).isEmpty();
+ private static boolean inBase(Worker w,BlockPos p){
+   var b=w.group.baseSite;
+   return b!=null&&BaseSiteAdvisor.inDistrict(new VoxelTerrain.Cell(b.getX(),b.getY(),b.getZ()),new VoxelTerrain.Cell(p.getX(),p.getY(),p.getZ()),8);
+ }
+ /** Keep the shared plaza and observed service approaches clear. No terrain is claimed by advice. */
+ private static boolean baseAccess(Worker w,BlockPos p){
+   var b=w.group.baseSite;
+   if(b!=null&&BaseLayoutAdvisor.central(resourceCell(b),resourceCell(p)))return true;
+   if(w.group.traffic.getOrDefault(p,0)>=2)return true;
+   for(var q:w.group.board.snapshot().values()){
+     if(q.equals(p))return true;
+     if(Math.abs(q.getY()-p.getY())<=1&&Math.abs(q.getX()-p.getX())+Math.abs(q.getZ()-p.getZ())==1)return true;
+   }
+   return false;
+ }
+ private static double facilityScore(Worker w,BlockPos p,String role){
+   if(w.group.baseSite==null||baseAccess(w,p)||!placeable(w,p,false))return Double.NEGATIVE_INFINITY;
+   int faces=0;
+   for(var d:Direction.Plane.HORIZONTAL)if(walkStand(w,p.relative(d))&&land(w,p.relative(d))&&!farmNear(w,p.relative(d),0))faces++;
+   var sites=new HashMap<String,VoxelTerrain.Cell>();
+   w.group.board.snapshot().forEach((k,v)->sites.put(k,resourceCell(v)));
+   var site=new BaseLayoutAdvisor.Site(resourceCell(p),faces,Math.sqrt(p.distSqr(w.actor.blockPosition())),w.group.traffic.getOrDefault(p,0),true);
+   return BaseLayoutAdvisor.score(resourceCell(w.group.baseSite),site,role,sites,Set.of());
+ }
+ private List<BlockPos> facilitySites(Worker w){
+   if(w.group.baseSite==null)return List.of();
+   var center=w.actor.blockPosition();var candidates=new ArrayList<BlockPos>();
+   var offsets=new ArrayList<BlockPos>();
+   for(int dx=-5;dx<=5;dx++)for(int dz=-5;dz<=5;dz++)if(Math.abs(dx)+Math.abs(dz)>=2&&Math.abs(dx)+Math.abs(dz)<=6)for(int dy:new int[]{0,-1,1})offsets.add(new BlockPos(dx,dy,dz));
+   offsets.sort(Comparator.comparingDouble(x->x.distSqr(BlockPos.ZERO)));
+   for(int i=0;i<Math.min(24,offsets.size());i++){
+     var p=center.offset(offsets.get(Math.floorMod(w.siteCursor++,offsets.size())));
+     if(inBase(w,p)&&!baseAccess(w,p)&&placeable(w,p,false))candidates.add(p.immutable());
+   }
+   return List.copyOf(candidates);
+ }
+ private static boolean placeable(Worker w,BlockPos p){return placeable(w,p,true);}
+ private static boolean placeable(Worker w,BlockPos p,boolean requireReach){
+   return !farmNear(w,p,1)&&land(w,p)&&(requireReach?reach(w,p,true):sight(w,p,true))&&stand(w,p)&&!w.actor.getBoundingBox().intersects(new AABB(p))&&w.level.getEntities(w.actor,new AABB(p)).isEmpty();
  }
  private static boolean chestClear(Worker w,BlockPos p){
    for(var d:Direction.Plane.HORIZONTAL){var q=p.relative(d);if(!known(w,q)||w.level.getBlockState(q).is(Blocks.CHEST))return false;}return true;
@@ -1453,7 +1667,7 @@ final class SettlementSession {
    tried.add(best.immutable());return true;
  }
  private boolean supportLand(Worker w,BlockPos p){
-   return baseLand(w,p)&&!farmNear(w,p,1)&&ledger.free(claim(w,p))
+   return baseLand(w,p)&&(!inBase(w,p)||!baseAccess(w,p)||TemporarySupportSession.reserved(w.level,p))&&!farmNear(w,p,1)&&ledger.free(claim(w,p))
      &&w.group.board.snapshot().values().stream().noneMatch(q->q.distSqr(p)<=4);
  }
  private boolean tryVertical(Worker w,BlockPos target){
@@ -1472,14 +1686,15 @@ final class SettlementSession {
    return true;
  }
  private void observeNewResourceDrops(Worker w){
-   w.resourceDrops.clear();w.resourceQuantity=0;
    for(var id:mine.observedDrops(w.actor)){
      var entity=w.level.getEntity(id);
-     if(!(entity instanceof ItemEntity e)||!e.isAlive()||!item(e.getItem()).equals(w.selected.item())||!land(w,e.blockPosition())||!PickupSession.unrestricted(e))continue;
-     w.resourceDrops.add(e.getUUID());w.resourceQuantity=Math.min(16,w.resourceQuantity+e.getItem().getCount());
+     if(!(entity instanceof ItemEntity e)||!e.isAlive()||!item(e.getItem()).equals(w.selected.item())||!baseLand(w,e.blockPosition())||!PickupSession.unrestricted(e))continue;
+     if(w.resourceDrops.size()<32)w.resourceDrops.add(e.getUUID());
    }
  }
  private void collectResourceDrops(Worker w){
+   w.resourceQuantity=0;
+   for(var id:w.resourceDrops){var entity=w.level.getEntity(id);if(entity instanceof ItemEntity e&&e.isAlive()&&item(e.getItem()).equals(w.selected.item())&&land(w,e.blockPosition())&&PickupSession.unrestricted(e))w.resourceQuantity=Math.min(16,w.resourceQuantity+e.getItem().getCount());}
    if(w.resourceQuantity<=0){completeResource(w,false,"BLOCK_REMOVED_NO_ATTRIBUTABLE_DROP");return;}
    var ids=Set.copyOf(w.resourceDrops);var c=w.selected;
    pickup.assignScoped(w.actor,c.item(),w.resourceQuantity,e->land(w,e.blockPosition())&&ids.contains(e.getUUID()));
@@ -1490,7 +1705,7 @@ final class SettlementSession {
      var ids=Set.copyOf(w.supportDebris);int count=0;
      for(var id:ids){
        var entity=w.level.getEntity(id);
-       if(entity instanceof ItemEntity e&&e.isAlive()&&item(e.getItem()).equals(w.supportItem)&&land(w,e.blockPosition())&&PickupSession.unrestricted(e))count=Math.min(3,count+e.getItem().getCount());
+       if(entity instanceof ItemEntity e&&e.isAlive()&&item(e.getItem()).equals(w.supportItem)&&land(w,e.blockPosition())&&PickupSession.unrestricted(e))count=Math.min(5,count+e.getItem().getCount());
      }
      if(count>0){
        w.resourceOk=ok;w.resourceOutcome=outcome;
@@ -1500,6 +1715,56 @@ final class SettlementSession {
    }
    finish(w,ok,outcome);
  }
+ private static VoxelTerrain.Cell resourceCell(BlockPos p){return new VoxelTerrain.Cell(p.getX(),p.getY(),p.getZ());}
+ private boolean processLive(Worker w){
+   var m=w.group.commitments.current(w.actor.getUUID()).orElse(null);
+   return w.task!=null&&live(w)&&ledger.current(w.actor.getUUID()).filter(w.task::equals).isPresent()
+     &&m!=null&&m.id().equals(w.taskMission)&&currentObjective(w,m.goal());
+ }
+ /** Apply the same surface/plot/facility protection to each step of a batch. */
+ private static boolean resourceSurfaceSafe(Worker w,BlockPos p){
+   if(p.equals(w.actor.blockPosition().below())||w.group.traffic.containsKey(p.above())
+     ||farmNear(w,p,0)||farmNear(w,p.above(),0))return false;
+   if(w.group.board.snapshot().values().stream().anyMatch(q->q.equals(p)||q.below().equals(p)))return false;
+   return !baseAccess(w,p.above());
+ }
+ private boolean startResourceMining(Worker w,BlockPos p){
+   if(!processLive(w)||!land(w,p)||!resourceSurfaceSafe(w,p)||!reach(w,p,false)||w.resourceExpected==null||!w.level.getBlockState(p).equals(w.resourceExpected))return false;
+   if(!freeHand(w)||!MiningAuthority.grant(w.actor,w.level,p,p)||!mine.assign(w.actor,p,miningPolicy(w)))return false;
+   w.phase="MINING";return true;
+ }
+ private boolean continueResourceProcess(Worker w,BlockPos last){
+   if(w.harvestProcess==null||w.activeAidDependency!=null||!processLive(w)||w.batchRemoved>=6)return false;
+   if(w.support!=null&&!w.support.readySafe())return false;
+   for(var c:w.harvestProcess.candidates()){
+     var p=new BlockPos(c.x(),c.y(),c.z());
+     if(!land(w,p)||!sight(w,p,false)||!ledger.free(claim(w,p))||!resourceSurfaceSafe(w,p))continue;
+     var state=w.level.getBlockState(p);
+     if(!canMine(w,state)||!Objects.equals(resource(w,p,state),w.harvestProcess.item()))continue;
+     boolean reachable=reach(w,p,false);
+     boolean elevated=!reachable&&w.support!=null&&p.getY()>w.actor.blockPosition().getY();
+     if(!reachable&&!elevated&&(w.support!=null||w.batchMoves>=2))continue;
+     if(!w.harvestProcess.attempt(c)||!ledger.extend(w.task,claim(w,p)))continue;
+     w.activeResourcePos=p.immutable();w.resourceExpected=state;
+     if(reachable&&startResourceMining(w,p)){
+       report(w,"RESOURCE_PROCESS_CONTINUE","target="+p.toShortString()+" removed="+w.batchRemoved+" method="+(w.support==null?"ground":"platform"));return true;
+     }
+     if(elevated&&w.support.extendTo(p,q->known(w,q)&&w.level.getBlockState(q).isAir()&&sight(w,q,true))){
+       w.phase="SUPPORT_ASCEND";report(w,"RESOURCE_PROCESS_CONTINUE","target="+p.toShortString()+" removed="+w.batchRemoved+" method=extend_platform");return true;
+     }
+     if(w.support==null&&!reachable&&w.batchMoves<2){
+       w.batchMoves++;
+       if(tryVertical(w,p)){
+         report(w,"RESOURCE_PROCESS_CONTINUE","target="+p.toShortString()+" removed="+w.batchRemoved+" method=new_platform");return true;
+       }
+       if(approach(w,p)){
+         w.phase="RESOURCE_APPROACH";report(w,"RESOURCE_PROCESS_CONTINUE","target="+p.toShortString()+" removed="+w.batchRemoved+" method=approach");return true;
+       }
+     }
+     MiningAuthority.revoke(w.actor.getUUID());ledger.releaseExtra(w.task,claim(w,p));
+   }
+   return false;
+ }
  private void finishResource(Worker w,String failure){
    if(w.support!=null&&w.support.state()==TemporarySupportSession.State.READY){
      if(w.support.beginDescent()){
@@ -1507,12 +1772,20 @@ final class SettlementSession {
      }
      finish(w,false,"SUPPORT_DESCENT_UNAVAILABLE");return;
    }
-   if(failure!=null)completeResource(w,false,failure);else collectResourceDrops(w);
+   if(failure!=null&&w.batchRemoved==0)completeResource(w,false,failure);
+   else {if(failure!=null)report(w,"RESOURCE_BATCH_PARTIAL","removed="+w.batchRemoved+" final_reason="+failure);collectResourceDrops(w);}
  }
  private void finish(Worker w,boolean ok,String outcome){
    researchEnd(w,ok,outcome);
    if(w.activeAidDependency!=null)report(w,"AID_DEPENDENCY_RESULT","request="+w.activeAidDependency.request()+" mode="+w.activeAidDependency.step().mode()+" item="+w.activeAidDependency.step().item()+" outcome="+outcome+" confirmed="+ok);
-   if(w.selected.offer().kind()==WorkDirector.Kind.SCOUT&&!ok&&!outcome.startsWith("PREEMPTED_BY_"))w.group.frontier.blocked(w.selected.pos(),w.level.getGameTime());
+   if(w.selected.offer().kind()==WorkDirector.Kind.SCOUT&&!outcome.startsWith("PREEMPTED_BY_")){
+     if(ok||outcome.equals("SURVEY_NO_NEW_EVIDENCE"))w.group.frontier.surveyed(w.selected.pos(),w.level.getGameTime());
+     else w.group.frontier.blocked(w.selected.pos(),w.level.getGameTime());
+   }
+   if(!ok&&outcome.contains("NO_REACHABLE_DROP")){
+     if(w.selected.drop()!=null&&w.group.dropRetry.size()<256)w.group.dropRetry.put(w.selected.drop(),w.level.getGameTime()+200);
+     for(var id:w.resourceDrops)if(w.group.dropRetry.size()<256)w.group.dropRetry.put(id,w.level.getGameTime()+200);
+   }
    report(w,outcome.equals("HEAT_LOADED_PENDING_OUTPUT")?"HEAT_LOAD_EFFECT":ok?"EFFECT_OBSERVED":"TASK_BLOCKED",outcome+" kind="+w.selected.offer().kind()+" target="+w.selected.offer().target());
    if(outcome.contains("UNCONFIRMED")||outcome.contains("UNKNOWN")||outcome.startsWith("EXCEPTION_"))captureRecovery(w,true);
     else if(!ok)captureRecovery(w,false);
@@ -1523,7 +1796,7 @@ final class SettlementSession {
    if(w.buildRole!=null){if(!ok||w.selected.offer().kind()==WorkDirector.Kind.FACILITY)w.group.board.release(w.buildRole,w.actor.getUUID());else if(w.group.commitments.current(w.actor.getUUID()).isPresent())w.group.board.reserve(w.buildRole,w.actor.getUUID(),w.level.getGameTime(),w.level.getGameTime()+300);w.buildRole=null;}
    if(!outcome.startsWith("PREEMPTED_BY_"))w.cooldown.put(w.selected.offer().identity(),w.level.getGameTime()+(ok?30:180));
    if(w.cooldown.size()>1024)w.cooldown.clear();
-   if(!ok&&w.actor.visualAction()==ActionPresentation.EAT)w.actor.clearPresentation(ActionPresentation.EAT);halt(w);ledger.finish(w.task);w.task=null;w.selected=null;w.phase="IDLE";w.activeAidDependency=null;w.activeCraft=null;w.activeCraftMission=null;w.activeCraftEmergency=false;w.taskMission=null;w.food=null;w.expected=null;w.approachTried.clear();w.supportTried.clear();w.resourceDrops.clear();w.resourceQuantity=0;w.afterSupport=null;w.supportDebris.clear();w.supportItem=null;w.resourceOutcome=null;w.resourceOk=false;w.ready=0;w.routeFrom=null;w.routeTo=null;
+   if(!ok&&w.actor.visualAction()==ActionPresentation.EAT)w.actor.clearPresentation(ActionPresentation.EAT);halt(w);ledger.finish(w.task);w.task=null;w.selected=null;w.phase="IDLE";w.activeAidDependency=null;w.activeCraft=null;w.activeCraftMission=null;w.activeCraftEmergency=false;w.taskMission=null;w.food=null;w.expected=null;w.approachTried.clear();w.supportTried.clear();w.resourceDrops.clear();w.batchTried.clear();w.activeResourcePos=null;w.batchRemoved=0;w.harvestProcess=null;w.resourceExpected=null;w.batchMoves=0;w.surveyEvidence=null;w.surveyWaitAt=0;w.resourceQuantity=0;w.afterSupport=null;w.supportDebris.clear();w.supportItem=null;w.resourceOutcome=null;w.resourceOk=false;w.ready=0;w.routeFrom=null;w.routeTo=null;
    if(outcome.contains("UNCONFIRMED")||outcome.contains("UNKNOWN")||outcome.startsWith("EXCEPTION_"))revoke(w.actor);
  }
  private boolean freeHand(Worker w){
@@ -1552,7 +1825,26 @@ final class SettlementSession {
      }
      w.routeFrom=null;w.routeTo=null;w.phase="START";
    }
-   if(w.phase.equals("SCOUT")||w.phase.equals("EVADE")){
+   if(w.phase.equals("SCOUT")){
+     if(move.active(a))return;
+     if(!move.status(a).equals("ARRIVED")){finish(w,false,move.status(a));return;}
+     if(c.offer().target().startsWith("base-return:")){
+       boolean progress=w.group.baseSite!=null&&a.blockPosition().distSqr(w.group.baseSite)<w.baseReturnDistance;
+       finish(w,progress,progress?"BASE_APPROACH_OBSERVED":"BASE_APPROACH_NO_PROGRESS");return;
+     }
+     if(w.surveyEvidence==null){finish(w,false,"SURVEY_STATE_LOST");return;}
+     w.surveyWaitAt=now;w.surveyArrivalSamples=w.surveyEvidence.samples();w.scanOrigin=null;w.phase="SURVEY_SAMPLE";return;
+   }
+   if(w.phase.equals("SURVEY_SAMPLE")){
+     var evidence=w.surveyEvidence;
+     if(evidence==null){finish(w,false,"SURVEY_STATE_LOST");return;}
+     if(evidence.samples()-w.surveyArrivalSamples<2&&now-w.surveyWaitAt<60)return;
+     int gain=evidence.relevant();
+     report(w,"SURVEY_RESULT","focus="+evidence.focus()+" relevant="+gain+" new_facts="+evidence.total()+" samples="+evidence.samples()+" site="+c.pos().toShortString());
+     if(gain==0)w.group.frontier.surveyed(c.pos(),now);
+     finish(w,gain>0,gain>0?"SURVEY_GAIN":"SURVEY_NO_NEW_EVIDENCE");return;
+   }
+   if(w.phase.equals("EVADE")){
      if(move.active(a))return;finish(w,move.status(a).equals("ARRIVED"),move.status(a));return;
    }
    if(w.phase.equals("COMBAT_APPROACH")){
@@ -1569,18 +1861,42 @@ final class SettlementSession {
      finish(w,result.equals("TARGET_DEFEATED")||result.endsWith("_RETREAT_ARRIVED"),"COMBAT_"+result);return;
    }
    if(w.phase.equals("SUPPORT_ASCEND")||w.phase.equals("SUPPORT_DESCEND")){
+     if(w.phase.equals("SUPPORT_ASCEND")&&w.harvestProcess!=null&&!processLive(w)){finish(w,false,"RESOURCE_PROCESS_AUTHORITY_LOST");return;}
      var support=w.support;if(support==null){finish(w,false,"SUPPORT_STATE_LOST");return;}
      support.tick();
-     if(support.state()==TemporarySupportSession.State.FAILED){finish(w,false,support.failure());return;}
+     if(support.state()==TemporarySupportSession.State.FAILED){
+       String failure=support.failure();
+       if(w.phase.equals("SUPPORT_ASCEND")&&support.recoverDescent()){
+         w.afterSupport=failure;w.phase="SUPPORT_DESCEND";
+         report(w,"SUPPORT_RECOVERY_DESCENT","reason="+failure+" remaining="+support.remaining());return;
+       }
+       finish(w,false,failure);return;
+     }
      if(w.phase.equals("SUPPORT_ASCEND")&&support.state()==TemporarySupportSession.State.READY){
-       report(w,"SUPPORT_ASCENDED","target="+c.pos().toShortString()+" height="+support.remaining());
+       report(w,"SUPPORT_ASCENDED","target="+(w.activeResourcePos==null?c.pos():w.activeResourcePos).toShortString()+" height="+support.remaining());
+       if(w.harvestProcess!=null&&w.batchRemoved>0){
+         if(!startResourceMining(w,w.activeResourcePos)){finishResource(w,"NEXT_RESOURCE_UNREACHABLE");return;}
+         return;
+       }
        w.phase="START";
      }else if(w.phase.equals("SUPPORT_DESCEND")&&support.state()==TemporarySupportSession.State.DONE){
        report(w,"SUPPORT_RETURNED","base="+support.base().toShortString()+" remaining=0");
        w.supportDebris.addAll(support.debris());w.supportItem=support.materialKey();w.support=null;
-       if(w.afterSupport!=null)completeResource(w,false,w.afterSupport);else collectResourceDrops(w);
+       if(w.afterSupport!=null&&w.batchRemoved==0)completeResource(w,false,w.afterSupport);
+       else {if(w.afterSupport!=null)report(w,"RESOURCE_BATCH_PARTIAL","removed="+w.batchRemoved+" final_reason="+w.afterSupport);collectResourceDrops(w);}
        return;
      }else return;
+   }
+   if(w.phase.equals("RESOURCE_APPROACH")){
+     if(move.active(a))return;
+     if(!processLive(w)){finishResource(w,"RESOURCE_PROCESS_REVOKED");return;}
+     if(move.status(a).equals("ARRIVED")&&startResourceMining(w,w.activeResourcePos))return;
+     if(w.batchMoves<2&&land(w,w.activeResourcePos)&&sight(w,w.activeResourcePos,false)){
+       w.batchMoves++;
+       if(tryVertical(w,w.activeResourcePos))return;
+       if(approach(w,w.activeResourcePos))return;
+     }
+     finishResource(w,"NEXT_RESOURCE_APPROACH_FAILED");return;
    }
    if(w.phase.equals("MINING")){
      if(mine.active(a))return;
@@ -1589,14 +1905,26 @@ final class SettlementSession {
        if(result.contains("UNCONFIRMED")||result.contains("UNKNOWN")||result.contains("UNVERIFIED")){finish(w,false,"RESOURCE_EFFECT_UNKNOWN "+result);return;}
        finishResource(w,result);return;
      }
-     report(w,"BLOCK_OBSERVED","removed="+c.pos()+" loot_unverified");
-     w.resources.remove(c.pos());w.group.resources.remove(c.pos());forget(w,WorldMemory.Kind.RESOURCE,c.pos());MiningAuthority.revoke(a.getUUID());
+     var removed=w.activeResourcePos==null?c.pos():w.activeResourcePos;
+     w.batchRemoved++;
+     if(w.harvestProcess!=null)w.harvestProcess.observedRemoval(resourceCell(removed));
+     report(w,"BLOCK_OBSERVED","removed="+removed+" loot_unverified");
+     if(Boolean.getBoolean("skylyn.research.snapshot")){
+       var evidence=new LinkedHashMap<String,Object>();evidence.put("actor",a.getUUID().toString());
+       evidence.put("group",w.group.id.toString());evidence.put("task",w.task.id().toString());
+       evidence.put("server_tick",w.level.getServer().getTickCount());evidence.put("site",List.of(removed.getX(),removed.getY(),removed.getZ()));
+       evidence.put("item",c.item());evidence.put("ordinal",w.batchRemoved);
+       evidence.put("air",known(w,removed)&&w.level.getBlockState(removed).isAir());
+       SkyLynMod.LOG.info("SKYLYN_RESOURCE_STEP "+new com.google.gson.Gson().toJson(evidence));
+     }
+     w.resources.remove(removed);w.group.resources.remove(removed);forget(w,WorldMemory.Kind.RESOURCE,removed);MiningAuthority.revoke(a.getUUID());
      var mission=w.group.commitments.current(a.getUUID()).orElse(null);
      if(mission!=null){
-       var p=c.pos();w.resourceProcess.observedRemoval(mission.id(),c.item(),new VoxelTerrain.Cell(p.getX(),p.getY(),p.getZ()),now);
+       var p=removed;w.resourceProcess.observedRemoval(mission.id(),c.item(),new VoxelTerrain.Cell(p.getX(),p.getY(),p.getZ()),now);
        probeContinuation(w);
      }
      observeNewResourceDrops(w);
+     if(continueResourceProcess(w,removed))return;
      finishResource(w,null);return;
    }
    if(w.phase.equals("SUPPORT_RECLAIM")){
@@ -1630,7 +1958,12 @@ final class SettlementSession {
      case DEFEND -> {if(combat.assign(a,c.enemy()))w.phase="COMBAT";else if(!a.isWithinMeleeAttackRange(c.enemy())&&move.assignApproach(a,c.enemy()))w.phase="COMBAT_APPROACH";else if(move.assignRetreat(a))w.phase="EVADE";else finish(w,false,"DEFENSE_UNAVAILABLE");}
      case EVADE -> {if(move.assignRetreat(a))w.phase="EVADE";else finish(w,false,"RETREAT_UNAVAILABLE");}
      case EAT -> {w.food=FoodExecution.choose(a,16).orElse(null);if(w.food==null)finish(w,false,"FOOD_STALE");else{w.ready=now+w.food.duration();w.phase="EAT";a.present(ActionPresentation.EAT,w.food.expected(),null,w.food.duration(),false);}}
-     case SCOUT -> {move.assign(a,c.pos());if(move.active(a))w.phase="SCOUT";else finish(w,false,"SCOUT_NO_ROUTE");}
+     case SCOUT -> {
+       if(c.offer().target().startsWith("base-return:"))w.baseReturnDistance=w.group.baseSite==null?0:a.blockPosition().distSqr(w.group.baseSite);
+       else w.surveyEvidence=new SurveyEvidence(surveyFocus(w));
+       report(w,"TRAVEL_PURPOSE","focus="+(w.surveyEvidence==null?"base-return":w.surveyEvidence.focus())+" target="+c.pos().toShortString());
+       move.assign(a,c.pos());if(move.active(a))w.phase="SCOUT";else finish(w,false,"SCOUT_NO_ROUTE");
+     }
      case PICKUP -> {pickup.assignScoped(a,c.item(),c.quantity(),e->land(w,e.blockPosition())&&e.getUUID().equals(c.drop()));w.phase="PICKUP";}
      case ACQUIRE_FOOD -> {
        if(c.drop()!=null){pickup.assignScoped(a,c.item(),1,e->land(w,e.blockPosition())&&e.getUUID().equals(c.drop()));w.phase="PICKUP";return;}
@@ -1639,7 +1972,7 @@ final class SettlementSession {
      }
      case ACQUIRE -> {
        var seen=w.group.resources.get(c.pos());
-       if(seen==null||!land(w,c.pos())||!w.level.getBlockState(c.pos()).equals(seen.state())){finishResource(w,"RESOURCE_STALE");return;}
+       if(seen==null||!land(w,c.pos())||!resourceSurfaceSafe(w,c.pos())||!w.level.getBlockState(c.pos()).equals(seen.state())){finishResource(w,"RESOURCE_STALE");return;}
        if(!reach(w,c.pos(),false)){
          if(w.support!=null){finishResource(w,"SUPPORT_TARGET_UNREACHABLE");return;}
          if(w.approachTried.getOrDefault(c.pos(),Set.of()).size()>=2&&tryVertical(w,c.pos()))return;
@@ -1647,7 +1980,12 @@ final class SettlementSession {
          else if(!tryVertical(w,c.pos()))finish(w,false,"NO_RESOURCE_APPROACH");
          return;
        }
-       if(!freeHand(w)||!MiningAuthority.grant(a,w.level,c.pos(),c.pos())||!mine.assign(a,c.pos(),miningPolicy(w))){finishResource(w,"MINING_DENIED");return;}w.phase="MINING";
+       if(!freeHand(w)||!MiningAuthority.grant(a,w.level,c.pos(),c.pos())||!mine.assign(a,c.pos(),miningPolicy(w))){finishResource(w,"MINING_DENIED");return;}
+       w.activeResourcePos=c.pos();w.resourceExpected=seen.state();w.phase="MINING";
+       if(w.activeAidDependency==null&&processLive(w)&&(seen.state().is(BlockTags.LOGS)||MiningResources.mineral(seen.state())!=null&&!c.item().contains("cobblestone"))){
+         w.harvestProcess=new ResourceProcessAdvisor(resourceCell(c.pos()),c.item(),6);w.harvestProcess.attempt(resourceCell(c.pos()));
+         report(w,"RESOURCE_PROCESS_BEGIN","target="+c.pos().toShortString()+" item="+c.item()+" limit=6");
+       }
      }
      case PRODUCE -> {
        if(w.activeAidDependency!=null&&w.activeAidDependency.step().mode()==RecipeNeedAdvisor.Mode.CRAFT){
@@ -1748,10 +2086,16 @@ final class SettlementSession {
  /** L4 native block state and inventory change; source debit first, no retry on ambiguous effect. */
  private String build(Worker w,Candidate c){
    var p=c.pos();var l=w.level;boolean road=c.offer().kind()==WorkDirector.Kind.ROAD;
-   if(!live(w)||!land(w,p)||!reach(w,p,!road))return "PLACEMENT_DENIED";
+   if(!live(w)||!land(w,p)||!reach(w,p,!road)||c.offer().kind()==WorkDirector.Kind.FACILITY&&!inBase(w,p))return "PLACEMENT_DENIED";
    if(road){var old=l.getBlockState(p);if(!(old.is(Blocks.DIRT)||old.is(Blocks.GRASS_BLOCK))||!stand(w,p.above()))return "ROAD_STALE";}
    else if(!placeable(w,p))return "PLACEMENT_STALE";
    var block=road?Blocks.COBBLESTONE:c.item().equals("minecraft:torch")?Blocks.TORCH:c.item().equals("minecraft:chest")?Blocks.CHEST:c.item().equals("minecraft:furnace")?Blocks.FURNACE:Blocks.CRAFTING_TABLE;
+   if(!road&&baseAccess(w,p))return "BASE_ACCESS_RESERVED";
+   if(c.offer().kind()==WorkDirector.Kind.FACILITY&&(w.buildRole==null||!Double.isFinite(facilityScore(w,p,w.buildRole))))return "BASE_LAYOUT_CHANGED";
+   if(c.offer().kind()==WorkDirector.Kind.FACILITY){
+     var mission=w.group.commitments.current(w.actor.getUUID()).orElse(null);
+     if(mission==null||mission.goal().purpose()!=Purpose.FACILITY||!Objects.equals(mission.goal().subject(),w.buildRole)||!currentObjective(w,mission.goal()))return "FACILITY_DEMAND_CHANGED";
+   }
    if(block==Blocks.CHEST&&!chestClear(w,p))return "CHEST_SPACING";
    if(c.offer().kind()==WorkDirector.Kind.FACILITY&&(w.buildRole==null||!w.group.board.reserve(w.buildRole,w.actor.getUUID(),l.getGameTime(),l.getGameTime()+300)))return "FACILITY_ALREADY_AVAILABLE";
    var state=block.defaultBlockState();if(!state.canSurvive(l,p))return "SUPPORT_INVALID";
@@ -1802,7 +2146,7 @@ final class SettlementSession {
    if(!land(w,crop)||!land(w,soil)||!known(w,crop.above())||!l.getBlockState(crop).isAir()||!l.getBlockState(crop.above()).isAir()||(requireReach?!reach(w,soil,false):!sight(w,soil,false)))return false;
    var state=l.getBlockState(soil);
    if(!(state.is(Blocks.GRASS_BLOCK)||state.is(Blocks.DIRT))||!waterNear(w,crop)||Math.max(l.getBrightness(LightLayer.SKY,crop),l.getBrightness(LightLayer.BLOCK,crop))<9)return false;
-   if(w.group.traffic.getOrDefault(crop,0)>0||w.group.farm.owns(crop)||!l.getEntities(w.actor,new AABB(crop)).isEmpty()||w.actor.getBoundingBox().intersects(new AABB(crop)))return false;
+   if(baseAccess(w,crop)||w.group.traffic.getOrDefault(crop,0)>0||w.group.farm.owns(crop)||!l.getEntities(w.actor,new AABB(crop)).isEmpty()||w.actor.getBoundingBox().intersects(new AABB(crop)))return false;
    if(w.group.board.snapshot().values().stream().anyMatch(p->p.distSqr(crop)<=4))return false;
    int faces=0;for(var d:Direction.Plane.HORIZONTAL)if(walkStand(w,crop.relative(d))&&!farmNear(w,crop.relative(d),0))faces++;
    return faces>0;
@@ -1826,8 +2170,11 @@ final class SettlementSession {
      if(stage==FarmLedger.Stage.TILLED&&seed&&waterNear(w,p))offer(out,w,WorkDirector.Kind.PLANT,p.toShortString(),p,"minecraft:wheat_seeds",1,100,Math.sqrt(a.blockPosition().distSqr(p))/6,null,null,true);
      if(stage==FarmLedger.Stage.MATURE)offer(out,w,WorkDirector.Kind.HARVEST,p.toShortString(),p,"minecraft:wheat",1,104,Math.sqrt(a.blockPosition().distSqr(p))/6,null,null,true);
    }
-   if(w.group.farm.planted()>=w.group.desiredPlots||w.group.farm.snapshot().size()>=w.group.desiredPlots||!seed||hoeSlot(w)<0)return;
-   var m=w.group.commitments.current(a.getUUID()).orElse(null);if(m!=null&&m.goal().purpose()!=Purpose.CULTIVATE)return;
+   if(w.group.farm.planted()>=w.group.desiredPlots||w.group.farm.snapshot().size()>=w.group.desiredPlots)return;
+   if(!seed||hoeSlot(w)<0||w.group.water.isEmpty()){
+     if(now-w.lastFarmDiagnostic>=200){w.lastFarmDiagnostic=now;report(w,"FARM_BLOCKED","seed="+seed+" hoe="+(hoeSlot(w)>=0)+" water_evidence="+w.group.water.size());}
+     return;
+   }
    var soils=new ArrayList<FoodSecurityAdvisor.Soil>();var cells=new HashMap<String,BlockPos>();
    var origin=a.blockPosition();int examined=0;
    // Nearby verified soil; bounded scan, no remote construction.
@@ -1836,6 +2183,9 @@ final class SettlementSession {
      var offset=offsets.get(Math.floorMod(w.soilCursor++,offsets.size()));var p=origin.offset(offset);if(!soilSuitable(w,p,false))continue;
      int near=0;for(var d:Direction.Plane.HORIZONTAL)if(w.group.farm.owns(p.relative(d)))near++;
      var key=p.toShortString();cells.put(key,p);soils.add(new FoodSecurityAdvisor.Soil(key,true,true,true,true,false,false,false,near,Math.sqrt(p.distSqr(origin))));
+   }
+   if(soils.isEmpty()&&now-w.lastFarmDiagnostic>=200){
+     w.lastFarmDiagnostic=now;report(w,"FARM_BLOCKED","seed=true hoe=true water_evidence="+w.group.water.size()+" soil_candidates=0");
    }
    for(var soil:FoodSecurityAdvisor.rank(soils).stream().limit(4).toList()){
      var p=cells.get(soil.id());offer(out,w,WorkDirector.Kind.TILL,soil.id(),p,"minecraft:wooden_hoe",1,90,soil.distance()/6,null,null,true);
@@ -1854,10 +2204,12 @@ final class SettlementSession {
    if(!l.destroyBlock(p,false,a)||!l.getBlockState(p).isAir())return "SEED_HARVEST_UNCONFIRMED";
    a.inventory().commit(staged);if(!StorageExecution.same(staged,a.inventory().stage()))return "SEED_HARVEST_UNCONFIRMED";
    w.resources.remove(p);w.group.resources.remove(p);w.group.seeds.remove(p);a.present(ActionPresentation.HARVEST,qty>0?new ItemStack(Items.WHEAT_SEEDS):ItemStack.EMPTY,p,12,true);
+   report(w,"SEED_YIELD","site="+p.toShortString()+" quantity="+qty+" group_held_before="+w.group.heldSeeds+" shared_before="+w.group.sharedSeeds);
+   w.group.planDirty=true;
    return qty>0?"SEED_OBSERVED quantity="+qty:"SEED_SOURCE_EXHAUSTED quantity=0";
  }
  private String till(Worker w,BlockPos p){
-   var a=w.actor;var l=w.level;if(!live(w)||!soilSuitable(w,p)||count(CraftBackend.plainStock(a.inventory().stage()),"minecraft:wheat_seeds")==0)return "SOIL_STALE";
+   var a=w.actor;var l=w.level;if(!live(w)||w.group.farm.snapshot().size()>=w.group.desiredPlots||!soilSuitable(w,p)||count(CraftBackend.plainStock(a.inventory().stage()),"minecraft:wheat_seeds")==0)return "SOIL_STALE";
    int slot=hoeSlot(w);if(slot<0)return "HOE_MISSING";var tool=a.inventory().toolAt(slot);var expected=tool.copy();int damage=tool.getDamageValue()+1;
    if(damage>=tool.getMaxDamage())expected.shrink(1);else expected.setDamageValue(damage);
    var soil=p.below();var state=Blocks.FARMLAND.defaultBlockState();if(!state.canSurvive(l,soil)||!a.inventory().sameTool(slot,tool))return "SOIL_STALE";
@@ -2119,7 +2471,7 @@ final class SettlementSession {
     if(from==null||to==null||!m.goal().subject().equals(from.category())||!from.category().equals(to.category())
       ||!warehouseLive(w,from)||!warehouseLive(w,to)||playerUsing(w,from)||playerUsing(w,to)
       ||!ledger.free(claim(w,to.pos()))||!w.group.stock.fresh(to.store(),now,STOCK_AGE)
-      ||w.group.emptySlots.getOrDefault(to.store(),0)<1
+      ||w.group.emptySlots.getOrDefault(to.store(),0)<2||w.group.emptySlots.getOrDefault(from.store(),0)>0
       ||!w.group.stock.fresh(from.store(),now,STOCK_AGE)
       ||w.group.stock.available(from.store(),c.item(),now,STOCK_AGE)-w.group.stock.available(to.store(),c.item(),now,STOCK_AGE)<2*c.quantity())return false;
     var lease=w.group.relayLocks.reserve(w.actor.getUUID(),from.store(),to.store(),now,now+1200).orElse(null);
@@ -2221,6 +2573,15 @@ final class SettlementSession {
     var actual=CraftBackend.plainStock(snapshot);
     boolean saturated=true;int empty=0;
     for(int i=0;i<snapshot.getContainerSize();i++){var stack=snapshot.getItem(i);if(stack.isEmpty()){empty++;saturated=false;}else if(stack.getCount()<stack.getMaxStackSize())saturated=false;}
+    var room=new HashMap<String,Integer>();
+    for(int i=0;i<snapshot.getContainerSize();i++){
+      var stack=snapshot.getItem(i);
+      if(!stack.isEmpty()&&stack.getComponentsPatch().isEmpty())room.merge(item(stack),Math.max(0,stack.getMaxStackSize()-stack.getCount()),Integer::sum);
+    }
+    var capacity=new WarehouseCapacityAdvisor.Capacity(empty,snapshot.getContainerSize(),room);
+    if(!capacity.equals(w.group.capacities.put(wh.store(),capacity))){
+      w.group.planDirty=true;report(w,"WAREHOUSE_CAPACITY","role="+wh.role()+" store="+wh.store()+" slots="+capacity.slots()+" empty="+capacity.empty()+" merge_types="+capacity.mergeRoom().size());
+    }
     Integer priorEmpty=w.group.emptySlots.put(wh.store(),empty);if(!Objects.equals(priorEmpty,empty))w.group.planDirty=true;
     boolean changed=saturated?w.group.saturatedStores.add(wh.store()):w.group.saturatedStores.remove(wh.store());
     if(changed||!w.group.stock.fresh(wh.store(),now,STOCK_AGE)||!actual.equals(wh.observed()))w.group.planDirty=true;
@@ -2246,6 +2607,7 @@ final class SettlementSession {
    var src=take?chest:local;var dst=take?local:chest;
    for(int i=0;i<src.getContainerSize();i++){
      var s=src.getItem(i);if(s.isEmpty()||!item(s).equals(c.item())||!s.getComponentsPatch().isEmpty())continue;
+     if(!take&&!Objects.equals(category(w,s),dest.category()))return "WAREHOUSE_CATEGORY_CHANGED";
      int demand=reserve(w,s,local);int n=Math.min(s.getCount(),take?Math.min(w.stockClaim.quantity(),Math.min(c.quantity(),Math.max(w.withdrawAllowance,Math.max(0,demand==Integer.MAX_VALUE?0:demand-total)))):excess(total,demand,c.quantity()));if(n==0)return "NO_SURPLUS";
      var shown=s.copyWithCount(1);var remainder=dst.addItem(s.copyWithCount(n));int moved=n-remainder.getCount();if(moved<=0){observeWarehouse(w,dest,chestBefore,now);return "WAREHOUSE_FULL";}
      s.shrink(moved);

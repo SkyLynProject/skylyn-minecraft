@@ -1,0 +1,8 @@
+Core passed: 104/104
+CORE GATE PASSED; HOST NOT TESTED
+
+Python unittest: 55/55 passed
+Parsed 264 Java sources; syntax errors=0
+Host type compilation: NOT RUN (Gradle unavailable)
+Real server: NOT RUN
+M72c playability: NOT VERIFIED

@@ -5,9 +5,11 @@ public class RelayAdvisorSmoke {
  public static void main(String[] args){
   UUID a=UUID.randomUUID(),b=UUID.randomUUID();
   var source=new RelayAdvisor.Store(a,"materials",true,0,Map.of("minecraft:oak_log",40));
-  var dest=new RelayAdvisor.Store(b,"materials#2",true,1,Map.of("minecraft:oak_log",4));
+  var dest=new RelayAdvisor.Store(b,"materials#2",true,2,Map.of("minecraft:oak_log",4));
   var p=RelayAdvisor.advise(List.of(source,dest)).get(0);
   assert p.source().equals(a)&&p.destination().equals(b)&&p.quantity()==16;
+  assert RelayAdvisor.advise(List.of(source,new RelayAdvisor.Store(b,"materials#2",true,1,Map.of()))).isEmpty();
+  assert RelayAdvisor.advise(List.of(new RelayAdvisor.Store(a,"materials",true,1,Map.of("minecraft:oak_log",40)),dest)).isEmpty();
   assert RelayAdvisor.advise(List.of(source,new RelayAdvisor.Store(b,"materials#2",false,1,Map.of()))).isEmpty();
   assert RelayAdvisor.advise(List.of(source,new RelayAdvisor.Store(b,"materials#2",true,0,Map.of()))).isEmpty();
   assert RelayAdvisor.advise(List.of(source,new RelayAdvisor.Store(b,"minerals",true,1,Map.of()))).isEmpty();

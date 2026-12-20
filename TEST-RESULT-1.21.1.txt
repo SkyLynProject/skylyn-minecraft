@@ -1,89 +1,90 @@
 NeoForge 1.21.1 build & install record
 =====================================
-Latest: M71e / 0.1.0-alpha.71.4 playability-acceptance candidate — 2026-12-20
+Latest: M72e / 0.1.0-alpha.72.4 integrated settlement validation candidate — 2026-12-20
 
-M71e SOURCE MERGE (commit see git log)
-  Merged m71e.zip over the repo (core 115 classes, 98 core tests, 39 host classes).
-  Up from M70c (106/87/38). Bundles M71a-e milestones. This release is a
-  PLAYABILITY / ACCEPTANCE-EVIDENCE release, not a new gameplay-feature release:
-    - SKYLYN_EFFECT research mode: real task entry/exit boundary evidence
-      (inventory, coords, target block/soil/crop maturity, hostile entity actual
-      health); tied to task/member/collective/mission/result + server tick.
-      Observation-only; never feeds decisions or grants authority.
-    - tools/playability_evidence.py: joins task before/after samples with task
-      receipts; separates block removal, real inventory delta, farm cycle, native
-      recipe crafting, smelting, combat, recovery; flags missing/duplicate/
-      contradictory records, movement stalls, support behavior.
-    - tools/playability_suite.py: read-only preflight; after explicit opt-in
-      copies a NeoForge dedicated-server template into independent dirs, builds
-      one JAR, runs 1/4/16 members in fresh worlds (24000 ticks each), keeps
-      evidence.zip. Never touches original saves.
-    - Upstream build_gate.py --gradle wrapper / --offline / --gradle <path>.
-    - Python tools 55/55 pass; 252 Java sources syntax-parsed OK upstream.
-  Version 0.1.0-alpha.71.4: build.gradle / mods.toml / SkyLynMod.java marker all
-  agree (verified by upstream build_gate.py). Marker:
-    "SkyLyn M71e / 0.1.0-alpha.71.4; vertical resource access candidate"
-  Command set: spawn_survival now takes [count] [profile]; profiles =
-    full, production, food, logistics, exploration, guard. 70 command literals.
-  NOTE: spawned message text still says "M69c spawned" — harmless upstream
-  stale string, not a version mismatch.
+M72e SOURCE MERGE (commit see git log)
+  Merged m72e.zip over the repo (core 228 src files incl. tests, 44 host src files).
+  Up from M71e. Bundles M72a-e milestones — a large integration candidate:
+    - M72a: purposeful exploration re-tasking, ResourceBatchAdvisor vertical
+      adjacent resource batches, base-site advisor, staged warehouse gating,
+      EXPERIMENTAL death-cancel revival (same entity, no item duplication).
+    - M72b: ResourceProcessAdvisor continuous same-resource mining process,
+      SurveyEvidence themed novelty, exploration concurrency caps.
+    - M72c: BaseLayoutAdvisor 3x3 center reserve + traffic-lane protection,
+      WarehouseCapacityAdvisor real capacity observations + expansion caps.
+    - M72d: CultivationSupplyAdvisor shared-seed budget, independent basic/
+      iron pick tool goals, balancedRoots recipe sampling.
+    - M72e: unified ground/batch mining base + base access protection, one-time
+      safe descent recovery on unambiguous ascent failure, starvation-death
+      worker state fix, SKYLYN_RESOURCE_STEP per-block observation receipts,
+      new tools/settlement_evidence.py log analyzer.
+  17 new files + 17 changed files (see git diff of merge commit). Upstream
+  explicitly did NOT do host type compilation, real server run, or playability
+  verdict (autonomy_pass stays null). This round supplies the missing host build.
 
-  LOCAL-INFRA NOTE: m71e.zip already bundles proxy_bridge.py / run-test-env.ps1 /
-  README-test-env.md and a gradle.properties with the same JDK/proxy pins
-  (byte-identical to local). CDN IP 95.173.204.16 still returns HTTP 200.
+  Version 0.1.0-alpha.72.4: build.gradle / mods.toml / SkyLynMod.java marker all
+  agree. Marker: "SkyLyn M72e / 0.1.0-alpha.72.4; integrated settlement validation candidate"
+  76 command literals.
 
-  BUILD FIXES THIS ROUND: NONE. For the first time the upstream source drop
-  already contained the prior long->int fix at AutonomySession.java:19
-  ((int)Math.min(Integer.MAX_VALUE, count)) — previous fixes were absorbed
-  upstream. Still worth re-checking on every future merge.
-  Previous rounds' fixes (now upstream): long->int (5x), duplicate "advised"
-  local in SettlementSession.commitBest.
+  LOCAL-INFRA: m72e.zip gradle.properties / wrapper byte-identical to local pins
+  (JDK21 + proxy bridge 17890). Upstream note about "wrapper local path missing"
+  does NOT apply to this machine — local Gradle zip is present.
 
-  PRIOR DIAGNOSTIC SESSION CLEANED: spawn_survival "0 actors" investigation had
-  left an instrumented SkyLynMod.java (SKYLYN_SPAWN_DIAG) and tools/rcon.py
-  uncommitted. M71e source overwrite removed the instrumentation; rcon.py
-  deleted; diagnostic JAR + .bak removed from the game instance. Root cause of
-  the user-side 0-spawn was never pinned (dev dedicated server spawned 4/4 with
-  the same JAR — pointed to environment/terrain, not code); user reported the
-  issue resolved before diagnosis completed.
+  BUILD FIX THIS ROUND: 1 upstream compile defect fixed.
+    - TemporarySupportSession.java: recoverDescent() used field
+      `recoveryAttempted` (lines 162/166) but the field was never declared —
+      upstream added the M72e one-time-safe-descent feature without compiling.
+      Added `private boolean recoveryAttempted;` field. (Note: the historical
+      AutonomySession long->int class no longer exists in M72e — refactored out;
+      checked AcquisitionRules/ToolGoalRules count() calls, no long->int issue.)
 
-CORE REGRESSION (test-core.ps1, -ea assertions): 98/98 PASS, exit 0
+CORE REGRESSION (javac --release 17 + java -ea): 106/106 PASS, exit 0
+PYTHON TOOLS (unittest discover tools/test_*.py): 58/58 PASS
+JAR JAR JAVA SYNTAX: upstream parsed 267 sources, errors=0
 
-HOST BUILD: PASS (24s, cached deps)
-  ./gradlew clean build -> BUILD SUCCESSFUL, no code fixes needed.
-  Output: build/libs/skylyn-minecraft-neoforge-0.1.0-alpha.71.4.jar (927K, 463 classes)
-  Build gate: exactly one matching JAR; mods.toml version 0.1.0-alpha.71.4 matches
-  build.gradle and SkyLynMod marker; 4 worker_*.png textures packed;
+HOST BUILD: PASS (18s, cached deps)
+  ./gradlew clean build -> BUILD SUCCESSFUL (with JAVA_HOME pinned to JDK21).
+  NOTE: system default JAVA_HOME is JDK 25 -> Gradle fails with
+  "Unsupported class file major version 69". Must set JAVA_HOME=.../jdk-21.0.2
+  before gradlew; build_gate.py --gradle wrapper does NOT pin it automatically.
+  Output: build/libs/skylyn-minecraft-neoforge-0.1.0-alpha.72.4.jar (984K, 476 classes)
+  Build gate: exactly one matching JAR; version 0.1.0-alpha.72.4 consistent;
   upstream tools/build_gate.py --verify-only -> JAR IDENTITY PASSED,
-  SHA256=de72bc8181d0dd23332873b7ccab4a95f5a29876eff88c99ea7ebdd866c79bb4
+  SHA256=585e13f823af6e61a374633a3e195ce61d46bfe2888e3a94f2d240240ef16fad
   Only 2 deprecation warnings (EventBusSubscriber.bus / Bus) — non-fatal.
 
 INSTALLED TO GAME INSTANCE
   Target: E:/LocalGames/Minecraft/Minecraft-1.21.1/.minecraft/
-          versions/1.21.1-NeoForge_21.1.252/mods/skylyn-minecraft-neoforge-0.1.0-alpha.71.4.jar
-  Old M70c jar (alpha.70.2) and its diagnostic .jar.bak REMOVED first
-  (only one version installed, no stale diagnostic build).
+          versions/1.21.1-NeoForge_21.1.252/mods/skylyn-minecraft-neoforge-0.1.0-alpha.72.4.jar
+  Old M71e jar (alpha.71.4) REMOVED first (only one version installed).
   PCL2 version-isolated instance; mods dir lives inside the version folder.
   Game: MC 1.21.1 / NeoForge 21.1.252 — compatible with mods.toml range [21.1,21.2).
-  MD5 verified identical to build output: 0545b43a60e57ebd45d429421d209b89
+  MD5 verified identical to build output: 1c91640445ac8d6f6023647afac041cb
   No other mods present (clean test environment).
 
-STATUS: awaiting real-host / real-server testing by user. Upstream explicitly
-  claims NO host build, NO server run, NO comprehensive playability verdict —
-  autonomy_pass stays null by design. Upstream still lists unresolved limits:
-  tall trees, complex vertical action/recovery, support residue, full farm cycle,
-  native smelting batches, combat/recovery.
-  Quick path (方案 B): /skylyn version -> alpha.71.4, then
-    /skylyn spawn_survival 4 full  in a fresh world (not peaceful,
-    mobGriefing=true, natural trees/water/stone/grass nearby), then observe —
-    do NOT issue per-action commands. Optional JVM flag
-    -Dskylyn.research.snapshot=true records before/after state evidence.
-  Automated path (方案 A): tools/playability_suite.py --template <NeoForge server>
-    --output <new dir> (preflight), then add --execute-disposable-worlds.
-  See M71E-TEST.md / M71E-STATUS.md for evidence interpretation (OBSERVED /
-  NOT_OBSERVED / INCOMPLETE) and the exact acceptance limits.
-  No runtime result claimed.
+STATUS: awaiting real-host testing by user. Upstream claims NO host build, NO
+  server run, NO comprehensive playability verdict. Suggested path (M72E-TEST.md):
+  - JVM flag -Dskylyn.research.snapshot=true (launch param, not a command).
+  - Fresh world, normal difficulty, natural trees/water/stone/grass,
+    mobGriefing=true. /skylyn version -> alpha.72.4.
+  - /skylyn spawn_survival 16 full (or 4 if low on resources); then do NOT issue
+    per-action commands — observe autonomous process ~5000+ ticks.
+  - Watch: stalls, griefing/trespass, item anomalies, crashes, repeat deaths,
+    support residue, real farm/mining/smelting progress, revival behavior.
+  - Offline summary: python tools/settlement_evidence.py <debug.log> > M72e-summary.json
+  - Automated: tools/playability_suite.py --template <NeoForge server> --output <new dir>
+    then add --execute-disposable-worlds (autonomy_pass always null).
+  No runtime result claimed this round.
 
 Toolchain: JDK 21.0.2 C:/Users/haojun0823/.jdks/jdk-21.0.2
            Gradle 8.10.2 (wrapper -> local zip)
            Net: tools/proxy_bridge.py (rewrites blocked maven.neoforged.net CONNECT to CDN IP)
+
+-----------------------------------------------------------------------------
+HISTORY — M71e / 0.1.0-alpha.71.4 playability-acceptance candidate — 2026-12-20
+-----------------------------------------------------------------------------
+  Core 98/98, Python 55/55, host build PASS, JAR 927K/463 classes,
+  SHA256=de72bc8181d0dd23332873b7ccab4a95f5a29876eff88c99ea7ebdd866c79bb4.
+  Playability/acceptance-evidence release (SKYLYN_EFFECT research mode,
+  playability_evidence.py, playability_suite.py). No build fixes needed upstream.
+  spawn_survival 0-actor diagnostic instrumentation cleaned up.

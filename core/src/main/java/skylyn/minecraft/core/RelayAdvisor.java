@@ -11,7 +11,7 @@ public final class RelayAdvisor {
   var out=new ArrayList<Proposal>();
   for(var from:stores)for(var to:stores){
    String category=WarehouseNetwork.category(from.role());
-   if(from.id().equals(to.id())||!from.fresh()||!to.fresh()||to.emptySlots()<1
+   if(from.id().equals(to.id())||!from.fresh()||!to.fresh()||from.emptySlots()>0||to.emptySlots()<2
      ||!category.equals(WarehouseNetwork.category(to.role()))||!Set.of("materials","minerals").contains(category))continue;
    for(var item:from.stock().entrySet()){
     int gap=item.getValue()-to.stock().getOrDefault(item.getKey(),0);

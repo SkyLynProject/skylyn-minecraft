@@ -46,8 +46,10 @@ public final class SettlementCommitmentsSmoke {
    int assigned=0;for(var a:members)if(b.assign(a,f,1).isPresent())assigned++;
    assert assigned==1;assert b.facilityAssigned("table",members.get(1));
    var survey=portfolio(n,Set.of(),Map.of(),Set.of()).stream().filter(g->g.purpose()==Purpose.SURVEY).findFirst().orElseThrow();
-   for(int i=1;i<n;i++)assert b.assign(members.get(i),survey,2).isPresent();
-   assert b.assigned(survey)==n-1;
+   int surveyAssigned=0;
+    for(int i=1;i<n;i++)if(b.assign(members.get(i),survey,2).isPresent())surveyAssigned++;
+    assert surveyAssigned==Math.min(n-1,survey.concurrency());
+    assert b.assigned(survey)==surveyAssigned;
    // An assistance request cannot take a busy actor, and is attached to a live parent.
    assert b.request(members.get(0),survey.key(),3,20);
    assert b.requested(survey,3);

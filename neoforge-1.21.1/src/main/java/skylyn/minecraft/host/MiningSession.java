@@ -37,7 +37,7 @@ final class MiningSession implements AutoCloseable {
  private boolean valid(SkyLynMod.Actor a,ServerLevel l,BlockPos p,BlockState original,boolean support,java.util.function.BooleanSupplier permitted){
    if(!permitted.getAsBoolean()||!a.isAlive()||a.isRemoved()||a.level()!=l||l.getEntity(a.getUUID())!=a||!a.onGround()||a.isInWater()||!a.getMainHandItem().isEmpty()||!a.getActiveEffects().isEmpty())return false;
    if(!l.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING)||!l.hasChunkAt(p)||!l.getWorldBorder().isWithinBounds(p)||a.getEyePosition().distanceToSqr(Vec3.atCenterOf(p))>9)return false;
-   if(!MiningAuthority.allowed(a,l,p)||!support&&TemporarySupportSession.reserved(l,p))return false;
+   if(!MiningAuthority.allowed(a,l,p)||!support&&TemporarySupportSession.protects(l,p))return false;
    if(!l.getBlockState(p).equals(original)||!(support?TemporarySupportSession.material(original):MiningResources.allowed(original)))return false;
    if(!BuiltInRegistries.BLOCK.getKey(original.getBlock()).getNamespace().equals("minecraft"))return false;
    var hit=l.clip(new ClipContext(a.getEyePosition(),Vec3.atCenterOf(p),ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,a));

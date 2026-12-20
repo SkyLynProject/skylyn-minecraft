@@ -24,6 +24,15 @@ public final class WorkDirector {
    }
    public Optional<Task> current(UUID a){return Optional.ofNullable(tasks.get(a));}
    public boolean free(String key){return key==null||!claims.containsKey(key);}
-   public boolean finish(Task t){if(!t.equals(tasks.get(t.actor)))return false;tasks.remove(t.actor);if(t.exclusive!=null)claims.remove(t.exclusive,t.actor);return true;}
+   /** Reserve an additional observed resource for the same admitted local task. */
+   public boolean extend(Task t,String key){
+     if(key==null||!t.equals(tasks.get(t.actor))||claims.containsKey(key))return false;
+     if(claims.values().stream().filter(t.actor::equals).count()>=8)return false;
+     claims.put(key,t.actor);return true;
+   }
+   public boolean releaseExtra(Task t,String key){
+     return key!=null&&!Objects.equals(t.exclusive,key)&&t.equals(tasks.get(t.actor))&&claims.remove(key,t.actor);
+   }
+   public boolean finish(Task t){if(!t.equals(tasks.get(t.actor)))return false;tasks.remove(t.actor);claims.entrySet().removeIf(e->e.getValue().equals(t.actor));return true;}
  }
 }

@@ -19,6 +19,12 @@ final class TemporarySupportSession {
  private record Placed(BlockPos pos,BlockState state){}
  private static final Map<ServerLevel,Map<BlockPos,UUID>> reserved=new IdentityHashMap<>();
  static boolean reserved(ServerLevel l,BlockPos p){return reserved.getOrDefault(l,Map.of()).containsKey(p);}
+ static boolean protects(ServerLevel l,BlockPos p){return reserved(l,p)||reserved(l,p.above());}
+ static boolean foreignColumn(ServerLevel l,BlockPos p,UUID actor){
+   var map=reserved.getOrDefault(l,Map.of());
+   for(var q:List.of(p,p.below(),p.above())){var owner=map.get(q);if(owner!=null&&!owner.equals(actor))return true;}
+   return false;
+ }
  static void clearReservations(){reserved.clear();}
  static boolean material(BlockState s){
    return s.is(Blocks.DIRT)||s.is(Blocks.COBBLESTONE)||s.is(BlockTags.PLANKS)||s.is(BlockTags.LOGS);
@@ -35,19 +41,21 @@ final class TemporarySupportSession {
  private final BlockState originalFloor;
  private State state=State.CENTER;private long entered;private int next;
  private String failure="";
+ // M72e recovery: at most one safe descent retry after an unambiguous ascent failure.
+ private boolean recoveryAttempted;
  private final Set<UUID> debris=new HashSet<>();
  Set<UUID> debris(){return Set.copyOf(debris);}
  String materialKey(){return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(materialItem).toString();}
  private TemporarySupportSession(SkyLynMod.Actor a,ServerLevel l,MiningSession mine,Predicate<BlockPos> land,BooleanSupplier authority,Supplier<ToolAdvisor.Policy> policy,VerticalAccessAdvisor.Plan plan,BlockState material,Item materialItem){
    actor=a;level=l;this.mine=mine;this.land=land;this.authority=authority;this.policy=policy;
-   base=pos(plan.base());target=pos(plan.target());planned=plan.supports();this.material=material;this.materialItem=materialItem;
+   base=pos(plan.base());target=pos(plan.target());planned=new ArrayList<>(plan.supports());this.material=material;this.materialItem=materialItem;
    originalFloor=l.getBlockState(base.below());entered=l.getGameTime();
  }
  private static Cell cell(BlockPos p){return new Cell(p.getX(),p.getY(),p.getZ());}
  private static BlockPos pos(Cell c){return new BlockPos(c.x(),c.y(),c.z());}
  private static boolean known(ServerLevel l,BlockPos p){return !l.isOutsideBuildHeight(p)&&l.hasChunkAt(p)&&l.getWorldBorder().isWithinBounds(p);}
  static Optional<TemporarySupportSession> start(SkyLynMod.Actor a,ServerLevel l,MiningSession mine,BlockPos target,String output,Predicate<BlockPos> land,Predicate<BlockPos> clear,BooleanSupplier authority,Supplier<ToolAdvisor.Policy> policy){
-   if(!authority.getAsBoolean()||!known(l,a.blockPosition().below())||!a.onGround()||a.isInWater()||a.isOnFire()||!a.getActiveEffects().isEmpty()||!MoveSession.stand(l,a.blockPosition())||!a.getMainHandItem().isEmpty())return Optional.empty();
+   if(!authority.getAsBoolean()||!known(l,a.blockPosition().below())||reserved(l,a.blockPosition().below())||!a.onGround()||a.isInWater()||a.isOnFire()||!a.getActiveEffects().isEmpty()||!MoveSession.stand(l,a.blockPosition())||!a.getMainHandItem().isEmpty())return Optional.empty();
    var inv=a.inventory().stage();var choices=new LinkedHashMap<Item,Integer>();
    for(int i=0;i<inv.getContainerSize();i++){
      var st=inv.getItem(i);
@@ -126,13 +134,38 @@ final class TemporarySupportSession {
  }
  private boolean landingSafe(Placed p){
    var below=p.pos().below();
-   if(!known(level,below)||!level.getBlockState(below).isFaceSturdy(level,below,Direction.UP)||!level.getEntities(actor,new AABB(p.pos())).isEmpty())return false;
+   if(!known(level,below)||!level.getBlockState(below).isFaceSturdy(level,below,Direction.UP)||!level.getEntities(actor,new AABB(p.pos()).expandTowards(0,2,0)).isEmpty())return false;
    if(placed.size()==1)return level.getBlockState(below).equals(originalFloor);
    var it=placed.descendingIterator();it.next();return it.hasNext()&&own(it.next());
+ }
+ /** Extend from the verified current top, respecting the total material and column budget. */
+ boolean extendTo(BlockPos target,Predicate<BlockPos> observedClear){
+   if(!readySafe()||placed.size()>=5)return false;
+   int available=0;var inv=actor.inventory().stage();
+   for(int i=0;i<inv.getContainerSize();i++){
+     var st=inv.getItem(i);if(st.is(materialItem)&&st.getComponentsPatch().isEmpty())available+=st.getCount();
+   }
+   if(!material.is(Blocks.DIRT))available--;
+   var top=actor.blockPosition();
+   var advice=VerticalAccessAdvisor.plan(cell(top),cell(target),actor.getEyePosition().y-actor.getY(),3,available,5-placed.size(),
+       c->observedClear.test(pos(c)),c->land.test(pos(c))&&!reserved(level,pos(c)));
+   if(advice.isEmpty())return false;
+   // A failed prior ascent may leave unused planned cells; discard only the unused suffix.
+   while(planned.size()>next)planned.remove(planned.size()-1);
+   planned.addAll(advice.get().supports());halt();change(State.ASCEND);return true;
  }
  boolean beginDescent(){
    if(!readySafe())return false;
    halt();change(State.DESCEND);return true;
+ }
+ /** Recover only from an unambiguous ascent failure and only on our verified top.
+  * A failed removal, lost authority or unknown world mutation is never replayed. */
+ boolean recoverDescent(){
+   if(recoveryAttempted||state!=State.FAILED||placed.isEmpty()||!authority.getAsBoolean()
+     ||!Set.of("SUPPORT_COLUMN_BLOCKED","SUPPORT_TIMEOUT_ASCEND","SUPPORT_TIMEOUT_LANDING","SUPPORT_TIMEOUT_JUMPING","SUPPORT_DRIFT").contains(failure))return false;
+   if(!ground(placed.peekLast().pos().above())||!known(level,base.below())||!level.getBlockState(base.below()).equals(originalFloor))return false;
+   for(var p:placed)if(!own(p))return false;
+   recoveryAttempted=true;halt();change(State.DESCEND);return true;
  }
  void tick(){
    if(!active()||state==State.READY)return;
@@ -147,7 +180,10 @@ final class TemporarySupportSession {
      case ASCEND -> {
        if(next>=planned.size()){change(State.READY);return;}
        var p=pos(planned.get(next));
-       if(!ground(p)||!column(p)){fail("SUPPORT_COLUMN_BLOCKED");return;}
+       if(!ground(p)||!column(p)){
+         if(!placed.isEmpty()&&ground(placed.peekLast().pos().above())){change(State.READY);return;}
+         fail("SUPPORT_COLUMN_BLOCKED");return;
+       }
        halt();actor.getJumpControl().jump();change(State.JUMPING);
      }
      case JUMPING -> {
@@ -161,7 +197,10 @@ final class TemporarySupportSession {
      case LANDING -> {
        var p=pos(planned.get(next));
        if(!own(placed.peekLast())){fail("SUPPORT_CHANGED");return;}
-       if(ground(p.above())){next++;change(next==planned.size()?State.READY:State.ASCEND);}
+       if(ground(p.above())){halt();next++;change(next==planned.size()?State.READY:State.ASCEND);}
+       else if(actor.onGround()&&actor.blockPosition().equals(p.above())){
+         actor.getMoveControl().setWantedPosition(p.getX()+.5,p.getY()+1,p.getZ()+.5,.55);
+       }
      }
      case DESCEND -> {
        if(placed.isEmpty()){
@@ -185,7 +224,9 @@ final class TemporarySupportSession {
        MiningAuthority.revoke(actor.getUUID());release(level,p.pos(),actor.getUUID());change(State.FALLING);
      }
      case FALLING -> {
-       if(ground(placed.peekLast().pos())){placed.removeLast();change(State.DESCEND);}
+       var p=placed.peekLast().pos();
+       if(ground(p)){halt();placed.removeLast();change(State.DESCEND);}
+       else if(actor.onGround()&&actor.blockPosition().equals(p))actor.getMoveControl().setWantedPosition(p.getX()+.5,p.getY(),p.getZ()+.5,.55);
      }
      default -> {}
    }

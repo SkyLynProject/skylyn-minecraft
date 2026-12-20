@@ -116,7 +116,7 @@ def main():
                 row["run_dir"]=str(folders[0]);analysis=analyze_folder(folders[0])
                 m=analysis["manifest"]
                 if m["actors"]!=case["actors"] or m["version"]!=VERSION or m["planned_ticks"]!=plan["ticks"] or m["origin"]!=plan["origin"] or m["mods"]!=fp["mods"] or m["server_properties_sha256"]!=fp["properties_sha256"] or m["native_args_sha256"]!=fp["native_args_sha256"]:raise ValueError("Run manifest mismatch")
-                row["evidence"]=analysis["evidence"];row["cost"]=analysis["longitudinal"]["cost"];row["sample_metrics"]=analysis["longitudinal"]["sample_metrics"]
+                row["evidence"]=analysis["evidence"];row["settlement_evidence"]=analysis["settlement_evidence"];row["cost"]=analysis["longitudinal"]["cost"];row["sample_metrics"]=analysis["longitudinal"]["sample_metrics"]
                 row["evidence_file"]=str(folders[0]/"playability.json")
                 (folders[0]/"playability.json").write_text(json.dumps(analysis,indent=2),encoding="utf-8")
             except (OSError,ValueError,KeyError,TypeError,subprocess.CalledProcessError) as ex:row["error"]=str(ex)
