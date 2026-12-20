@@ -1,0 +1,8 @@
+Parsed 315 Java sources; syntax errors=0
+Core passed: 130/130
+
+Python unittest: 81/81 passed
+Full build gate exit: 2
+BUILD GATE NOT PASSED: Gradle not available; host compilation NOT TESTED
+Runtime JAR: NOT BUILT
+Real server: NOT RUN

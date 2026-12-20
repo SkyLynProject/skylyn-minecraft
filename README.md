@@ -1,3 +1,23 @@
+# M76e / alpha.76.4 — 任务阻塞释放与闲置诊断候选
+
+参见 `M76E-STATUS.md`、`M76E-VALIDATION.txt`。未完成宿主类型编译及实机验证；任务占用率不代表生产效率。
+
+# M76d / alpha.76.3 — 集体空间规划与外围生产返仓候选
+
+参见 `M76D-STATUS.md`、`M76D-VALIDATION.txt`。使用 `/skylyn spawn_survival 16 full 64` 可测试已授权的扩展范围。外围区为观察及组织记录，未完成外围建筑与完整宿主编译、实机验证。
+
+# M76c / alpha.76.2 — 探索驱动发展与短矿道试点
+
+参见 `M76C-STATUS.md`、`M76C-VALIDATION.txt`。可选作业半径：`/skylyn spawn_survival 16 full 64`。默认24格不变。未完成宿主编译及实机验证。
+
+# M76b / alpha.76.1 — 无水农业、短树与稳定设施规划候选
+
+参见 `M76B-STATUS.md`、`M76B-VALIDATION.txt`。自主矿道仍待开发，未完成宿主编译与实机验证。
+
+# M76a / alpha.76.0 — 实机反馈集中修复候选
+
+参见 `M76A-FIELD-REPAIR.md` 和 `M76A-VALIDATION.txt`。本轮使用M75f实际debug.log定位启动缺陷；未完成宿主编译与M76a实机验证。
+
 # M75f / alpha.75.5 — 基础玩法整合复验候选
 
 参见 `M75F-STATUS.md`、`M75F-VALIDATION.txt`、`M75F-ACCEPTANCE.md`。完整构建门禁因Gradle不可用退出2，宿主类型编译和实机复验尚未完成。

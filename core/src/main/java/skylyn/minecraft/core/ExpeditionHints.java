@@ -1,0 +1,24 @@
+package skylyn.minecraft.core;
+import java.util.*;
+import java.util.function.Predicate;
+import skylyn.minecraft.core.VoxelTerrain.Cell;
+/** L0 shared historical resource leads. A hint authorizes no mutation. */
+public final class ExpeditionHints {
+ public record Hint(Cell target,Cell observer,String kind,long tick){}
+ private final Map<Cell,Hint> hints=new LinkedHashMap<>();
+ public void observe(Cell target,Cell observer,String kind,long tick){
+   if(!Set.of("materials","minerals","food","seed").contains(kind)||tick<0)return;
+   hints.remove(target);hints.put(target,new Hint(target,observer,kind,tick));
+   while(hints.values().stream().filter(h->h.kind().equals(kind)).count()>128){var it=hints.entrySet().iterator();while(it.hasNext())if(it.next().getValue().kind().equals(kind)){it.remove();break;}}
+ }
+ public void invalidate(Cell target){hints.remove(target);}
+ public Optional<Hint> at(Cell target,long now){var h=hints.get(target);return h!=null&&now>=h.tick()&&now-h.tick()<=2400?Optional.of(h):Optional.empty();}
+ public List<Hint> remote(Cell from,String kind,long now,Predicate<Cell> scope){
+   var ranked=hints.values().stream().filter(h->at(h.target(),now).isPresent()&&h.kind().equals(kind)&&scope.test(h.target())&&scope.test(h.observer())&&distance2(from,h.target())>36)
+      .sorted(Comparator.comparingDouble((Hint h)->distance2(from,h.observer())).thenComparing(Comparator.comparingLong(Hint::tick).reversed())).toList();
+   var result=new ArrayList<Hint>();var sectors=new HashSet<Cell>();
+   for(var h:ranked){var t=h.target();if(sectors.add(new Cell(Math.floorDiv(t.x(),4),Math.floorDiv(t.y(),4),Math.floorDiv(t.z(),4)))){result.add(h);if(result.size()==8)break;}}
+   return List.copyOf(result);
+ }
+ public static double distance2(Cell a,Cell b){double x=(double)a.x()-b.x(),y=(double)a.y()-b.y(),z=(double)a.z()-b.z();return x*x+y*y+z*z;}
+}

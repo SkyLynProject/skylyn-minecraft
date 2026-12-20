@@ -117,7 +117,7 @@ public final class SkyLynMod {
  private void commands(RegisterCommandsEvent e){
    e.getDispatcher().register(Commands.literal("skylyn").requires(s->s.hasPermission(2))
      .then(Commands.literal("version").executes(c->{
-       c.getSource().sendSuccess(()->Component.literal("SkyLyn M76a / 0.1.0-alpha.76.0; field regression repair candidate"),false);
+       c.getSource().sendSuccess(()->Component.literal("SkyLyn M76e / 0.1.0-alpha.76.4; field regression repair candidate"),false);
        return 1;
      }))
      .then(Commands.literal("mine_grant").then(Commands.argument("actor",EntityArgument.entity())
@@ -163,7 +163,11 @@ public final class SkyLynMod {
            var profile=skylyn.minecraft.core.DelegationProfile.parse(com.mojang.brigadier.arguments.StringArgumentType.getString(c,"profile"));
            if(profile.isEmpty()){c.getSource().sendFailure(Component.literal("Profile: full, production, food, logistics, exploration, guard"));return 0;}
            return spawnSurvival(c.getSource(),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"count"),profile.get());
-         }))))
+         }).then(Commands.argument("radius",com.mojang.brigadier.arguments.IntegerArgumentType.integer(24,96)).executes(c->{
+           var profile=skylyn.minecraft.core.DelegationProfile.parse(com.mojang.brigadier.arguments.StringArgumentType.getString(c,"profile"));
+           if(profile.isEmpty()){c.getSource().sendFailure(Component.literal("Invalid delegation profile"));return 0;}
+           return spawnSurvival(c.getSource(),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"count"),profile.get(),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"radius"));
+         })))))
      .then(Commands.literal("auto_survival").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
        if(session==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
        stopTasks(a);a.autonomous=settlement.grant(a,new SettlementSession.Group((net.minecraft.server.level.ServerLevel)a.level()));return a.autonomous?1:0;
@@ -528,10 +532,13 @@ public final class SkyLynMod {
  /** Bounded group spawn; no stacking, forcing chunks, or fabricated successes. */
  private int spawnSurvival(net.minecraft.commands.CommandSourceStack source,int requested){return spawnSurvival(source,requested,skylyn.minecraft.core.DelegationProfile.FULL);}
  private int spawnSurvival(net.minecraft.commands.CommandSourceStack source,int requested,skylyn.minecraft.core.DelegationProfile profile){
+   return spawnSurvival(source,requested,profile,24);
+ }
+ private int spawnSurvival(net.minecraft.commands.CommandSourceStack source,int requested,skylyn.minecraft.core.DelegationProfile profile,int radius){
    if(settlement==null)return 0;
    var l=source.getLevel();var origin=net.minecraft.core.BlockPos.containing(source.getPosition());
    int allowed=Math.min(requested,settlement.availableSlots()),spawned=0;
-   var group=new SettlementSession.Group(l,profile,source.getEntity() instanceof net.minecraft.server.level.ServerPlayer player?player.getUUID():null);group.memoryAnchor=origin.immutable();
+   var group=new SettlementSession.Group(l,profile,source.getEntity() instanceof net.minecraft.server.level.ServerPlayer player?player.getUUID():null);group.memoryAnchor=origin.immutable();group.workRadius=radius;
    for(var offset:skylyn.minecraft.core.SpawnBatchPlanner.offsets(requested)){
      if(spawned>=allowed)break;
      for(int dy:new int[]{0,1,-1,2,-2,3,-3}){
@@ -549,7 +556,7 @@ public final class SkyLynMod {
      }
    }
    final int actual=spawned;
-   source.sendSuccess(()->Component.literal("SkyLyn M76a spawned "+actual+"/"+requested+" working actors; profile="+profile+"; local bounded work-zone grants; use designated fresh land"),false);
+   source.sendSuccess(()->Component.literal("SkyLyn M76e spawned "+actual+"/"+requested+" working actors; profile="+profile+"; work radius="+radius+"; use designated fresh land"),false);
    return actual;
  }
  private void attributes(EntityAttributeCreationEvent e){e.put(ACTOR.get(),Mob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,0.32).add(Attributes.ATTACK_DAMAGE,2.0).build());}

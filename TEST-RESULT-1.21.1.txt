@@ -1,6 +1,29 @@
 NeoForge 1.21.1 build & install record
 =====================================
-Latest: M76a / 0.1.0-alpha.76.0 field regression repair candidate — 2026-12-20
+Latest: M76e / 0.1.0-alpha.76.4 task-unblock & decision-fairness candidate — 2026-12-20
+
+M76e SOURCE MERGE (commit see git log)
+  Merged m76e.zip (alpha.76.4, M76b-e cumulative): 13 new files (5 core classes
+  FacilitySitePlan/ExpeditionHints/MineSitePlan/ProductionDistricts/IdleWorkAdvisor
+  + 5 smoke tests + 3 python tests), 7 changed files (build.gradle version,
+  SettlementSession, SkyLynMod, mods.toml, build_gate/server_research/settlement_evidence).
+  Version alpha.76.4 consistent in build.gradle / mods.toml / SkyLynMod.java.
+  Re-applied the recurring 3 SettlementSession host fixes (upstream reverts every round):
+    1) combatPermitted param WorkDirector.Task -> WorkDirector.Ledger.Task
+    2) inner var demand -> depositDemand (shadowing outer int demand)
+    3) lambda n -> k (collision with outer int n)
+  Core tests: 130/130 passed (javac --release 17, java -ea).
+  Python unittest: 81/81 passed.
+  Host build: BUILD SUCCESSFUL with JAVA_HOME=jdk-21.0.2 via proxy bridge 17890.
+  JAR skylyn-minecraft-neoforge-0.1.0-alpha.76.4.jar (1,172,017 bytes / 547 classes).
+  build_gate --verify-only: JAR IDENTITY PASSED SHA256=d035344fddfb9d6f5f6e031cad779e99ad91cf15a99167d5f7000df509778b3d
+  Deployed: removed old alpha.76.0, installed alpha.76.4 into PCL2 version-isolated
+    mods dir; MD5 matches build artifact 714458681ea365ee804321557b8bf06a.
+  Upstream did NOT run host compile / JAR build / real server (Gradle unavailable).
+  Upstream validation: core 130/130, python 81/81, 315 java syntax parse 0 errors.
+  Suggested manual test: /skylyn version (alpha.76.4), new world,
+    /skylyn spawn_survival 16 full 64; compare WORK_TIME / ADMISSION_RETRY /
+    L2_RECONCILE / real task results; add JVM -Dskylyn.research.snapshot=true.
 
 M76a SOURCE MERGE (commit see git log)
   Merged m76a.zip over the repo (8 changed files, no new/removed source files).
