@@ -20,6 +20,19 @@ public final class CultivationSupplyAdvisor {
    if(target(desired,planted)==0||held>0||localWithdrawal)return false;
    return cultivating||shared==0&&groupHeld<target(desired,planted);
  }
+ /** A hoe is an enabling dependency only when a real seed is held for planting.
+  * Do not manufacture hoes for every member merely because a group has a plot deficit. */
+ public static boolean hoeNeeded(int heldSeeds,boolean hasHoe){return heldSeeds>0&&!hasHoe;}
+ /** Hydration geometry only. The host must verify land, actual water, sight and access. */
+ public static List<VoxelTerrain.Cell> shorelineOffsets(){
+   var cells=new ArrayList<VoxelTerrain.Cell>();
+   for(int dy=0;dy<=1;dy++)for(int dx=-4;dx<=4;dx++)for(int dz=-4;dz<=4;dz++){
+     if(dx==0&&dz==0)continue;
+     cells.add(new VoxelTerrain.Cell(dx,dy,dz));
+   }
+   cells.sort(Comparator.comparingInt((VoxelTerrain.Cell c)->Math.abs(c.x())+Math.abs(c.z())).thenComparingInt(VoxelTerrain.Cell::y).thenComparingInt(VoxelTerrain.Cell::x).thenComparingInt(VoxelTerrain.Cell::z));
+   return List.copyOf(cells);
+ }
  public static int readiness(boolean plotAction,boolean seed,boolean hoe,boolean water){
    if(plotAction)return 3;
    if(seed&&hoe&&water)return 2;

@@ -2,6 +2,13 @@ package skylyn.minecraft.core;
 import static skylyn.minecraft.core.CultivationSupplyAdvisor.*;
 public final class CultivationSupplyAdvisorSmoke {
  public static void main(String[] args){
+  assert !CultivationSupplyAdvisor.hoeNeeded(0,false);
+  assert CultivationSupplyAdvisor.hoeNeeded(1,false);
+  assert !CultivationSupplyAdvisor.hoeNeeded(1,true);
+  var shore=CultivationSupplyAdvisor.shorelineOffsets();
+  assert shore.size()==160&&new java.util.HashSet<>(shore).size()==160;
+  assert shore.stream().allMatch(c->Math.abs(c.x())<=4&&Math.abs(c.z())<=4&&c.y()>=0&&c.y()<=1&&(c.x()!=0||c.z()!=0));
+
   assert target(16,0)==16&&target(16,16)==4&&target(0,0)==0;
   assert retention(16,0,true,false,true)==4;
   assert retention(16,0,false,true,true)==1;

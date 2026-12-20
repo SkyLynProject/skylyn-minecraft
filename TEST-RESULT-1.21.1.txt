@@ -1,8 +1,106 @@
 NeoForge 1.21.1 build & install record
 =====================================
-Latest: M75f / 0.1.0-alpha.75.5 integrated evidence & acceptance candidate — 2026-12-20
+Latest: M76a / 0.1.0-alpha.76.0 field regression repair candidate — 2026-12-20
 
-M75f SOURCE MERGE (commit see git log)
+M76a SOURCE MERGE (commit see git log)
+  Merged m76a.zip over the repo (8 changed files, no new/removed source files).
+  Up from M75f. This is a FIELD-FEEDBACK-DRIVEN fix based on the user's real
+  debug.log of alpha.75.5 (16 actors, 2595 ticks). Upstream baseline findings:
+  408 decisions (SCOUT 173, PRODUCE 98, HAUL 51, ACQUIRE 45, SEED_GATHER 34),
+  4 seeds from 32 gather results, 196 FARM_BLOCKED with ZERO TILL/PLANT/HARVEST,
+  hoe/plow production receipts present but no farmland candidates, 15 basic
+  picks / 4 required, 0/0 iron tools, 373/407 moves ARRIVED.
+  Upstream fixes (no new gameplay, all experiment budgets):
+    - CultivationSupplyAdvisor.hoeNeeded: wooden hoe root only if member holds
+      real wheat seed; no new root if a usable hoe is already owned.
+    - SettlementSession.farmOffers: keep 32 local rotation probes, add up to 24
+      shore candidates around the nearest 4 known water sources (10-block
+      observation range, real water/soil/light/sight/access checks; geometry is
+      a suggestion only, no chunk load, no authority expansion).
+    - soilRejection: distinguish LAND/COVER/SOIL/WATER/LIGHT/SIGHT/OCCUPIED/
+      FACILITY/NO_STAND; no permanent farm exclusion from one past traffic tick;
+      allow existing SEED_GATHER as limited short-grass clearing only when the
+      member has seed+hoe and no direct farmland, re-checking CULTIVATE mission
+      and live site before execution.
+    - Resource candidates: count quota AFTER block/sight/claim/cooldown checks
+      (was before); <=64 near candidates/scan, <=30 resource actions, <=6/output;
+      apply existing 300-tick collective position cooldown to INVALIDATED.
+    - Stale M69c summon hint -> M76a (cosmetic; old hint in logs does not mean
+      an old version was loaded).
+  Version 0.1.0-alpha.76.0: build.gradle / mods.toml / SkyLynMod.java marker all
+  agree. Marker: "SkyLyn M76a / 0.1.0-alpha.76.0; field regression repair candidate"
+
+  BUILD FIXES THIS ROUND: re-applied the SAME 3 upstream compile defects as M75f.
+  M76a is based on upstream's own (unfixed) M75f source, so all 3 regressed:
+    1. SettlementSession.java:839 combatPermitted(...) param `WorkDirector.Task`
+       -> `WorkDirector.Ledger.Task`.
+    2. line ~3531 inner `var demand` shadowed outer `int demand` ->
+       renamed `depositDemand` (incl. uses).
+    3. line ~3534 lambda param `n` collided with outer `int n` -> renamed `k`.
+  NOTE: recoveryAttempted field (M72e fix) stays absorbed upstream; no re-fix.
+
+CORE REGRESSION (javac --release 17 + java -ea): 125/125 PASS, exit 0
+PYTHON TOOLS (unittest discover tools/test_*.py): 77/77 PASS
+JAR JAVA SYNTAX: upstream parsed 305 sources, errors=0
+
+HOST BUILD: PASS (16s, cached deps)
+  ./gradlew clean build -> BUILD SUCCESSFUL (JAVA_HOME pinned to JDK21).
+  Reminder: system default JAVA_HOME is JDK 25 -> gradlew fails with
+  "Unsupported class file major version 69"; set JAVA_HOME=.../jdk-21.0.2.
+  Output: build/libs/skylyn-minecraft-neoforge-0.1.0-alpha.76.0.jar (1.13 MB, 536 classes)
+  Build gate: version consistent; 24 REQUIRED_CLASSES all present;
+  tools/build_gate.py --verify-only -> JAR IDENTITY PASSED,
+  SHA256=484146128932ec05d27ef85c817dbc53a6afed501ba4e6221825bea33489fb07
+  Only 2 deprecation warnings (EventBusSubscriber.bus / Bus) — non-fatal.
+
+INSTALLED TO GAME INSTANCE
+  Target: E:/LocalGames/Minecraft/Minecraft-1.21.1/.minecraft/
+          versions/1.21.1-NeoForge_21.1.252/mods/skylyn-minecraft-neoforge-0.1.0-alpha.76.0.jar
+  Old M75f jar (alpha.75.5) REMOVED first (only one version installed).
+  PCL2 version-isolated instance; mods dir lives inside the version folder.
+  Game: MC 1.21.1 / NeoForge 21.1.252 — compatible with mods.toml range [21.1,21.2).
+  MD5 verified identical to build output: 91a735f422730a94448b1ab8f4a8a87f
+  No other mods present (clean test environment).
+
+STATUS: awaiting real-host testing by user. Upstream did NOT type-compile host,
+  build JAR, or run any server — source edits cannot claim improvement already
+  happened; autonomy_pass stays null. Re-verification priority (M76A-FIELD-REPAIR.md):
+  same environment / 16 actors, empty-hand start, similar tick window (~2600 tick
+  is only a startup baseline, NOT long-term self-sufficiency proof). First look for
+  TILL/PLANT actually appearing and FARM_BLOCKED reject distribution; then wooden
+  hoe/pick counts, resource INVALIDATED & NO_RESOURCE_APPROACH, effective survey
+  evidence, actual assigned worker count. If still no farming, diagnose by rejects
+  rather than stacking more gameplay. JVM flag -Dskylyn.research.snapshot=true
+  helps collect effect evidence. No runtime result claimed this round.
+
+Toolchain: JDK 21.0.2 C:/Users/haojun0823/.jdks/jdk-21.0.2
+           Gradle 8.10.2 (wrapper -> local zip)
+           Net: tools/proxy_bridge.py (rewrites blocked maven.neoforged.net CONNECT to CDN IP)
+
+-----------------------------------------------------------------------------
+HISTORY — M75f / 0.1.0-alpha.75.5 integrated evidence & acceptance candidate — 2026-12-20
+-----------------------------------------------------------------------------
+  Core 125/125, Python 77/77, host build PASS, JAR 1.13 MB/536 classes,
+  SHA256=05d475404a1c6296a1e042b4065ca18bbf8d963d1fbe33a8f9b35af6dcddcc04.
+  Fixed 3 upstream compile defects in SettlementSession.java (WorkDirector.Ledger.Task
+  type path, demand shadowing, lambda n collision).
+
+-----------------------------------------------------------------------------
+HISTORY — M72e / 0.1.0-alpha.72.4 integrated settlement validation candidate — 2026-12-20
+-----------------------------------------------------------------------------
+  Core 106/106, Python 58/58, host build PASS, JAR 984K/476 classes,
+  SHA256=585e13f823af6e61a374633a3e195ce61d46bfe2888e3a94f2d240240ef16fad.
+  Fixed upstream compile defect: TemporarySupportSession.recoveryAttempted field.
+
+-----------------------------------------------------------------------------
+HISTORY — M71e / 0.1.0-alpha.71.4 playability-acceptance candidate — 2026-12-20
+-----------------------------------------------------------------------------
+  Core 98/98, Python 55/55, host build PASS, JAR 927K/463 classes,
+  SHA256=de72bc8181d0dd23332873b7ccab4a95f5a29876eff88c99ea7ebdd866c79bb4.
+  Playability/acceptance-evidence release (SKYLYN_EFFECT research mode,
+  playability_evidence.py, playability_suite.py). No build fixes needed upstream.
+  spawn_survival 0-actor diagnostic instrumentation cleaned up.
+
   Merged m75f.zip over the repo (core 265 src files incl. tests, 40 host src files).
   Up from M72e. Bundles M73a-e / M74a-f / M75a-f milestones — a large
   integration/evidence candidate (no new gameplay this round, per upstream):

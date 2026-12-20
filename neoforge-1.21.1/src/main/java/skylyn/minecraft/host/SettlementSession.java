@@ -72,7 +72,7 @@ final class SettlementSession {
    final SkyLynMod.Actor actor;final ServerLevel level;final BlockPos home;long expires;final Group group;
    final Map<String,Long> cooldown=new HashMap<>();final Map<BlockPos,Integer> traffic=new LinkedHashMap<>();
    final Map<BlockPos,Seen> resources=new LinkedHashMap<>();final Map<String,Warehouse> warehouses=new HashMap<>();
-   BlockPos last,station,furnace,scanOrigin,routeFrom,routeTo;int scan,siteCursor,scoutCursor,memoryCursor,soilCursor,mapProbeCursor;long sample,lastStarve,lastHeartbeat,lastHeal,lastThreatCheck=-100,nextDecision,lastBlocked=-100;Mob cachedThreat;String buildRole;WorkDirector.Ledger.Task task;Candidate selected;
+   BlockPos last,station,furnace,scanOrigin,routeFrom,routeTo;int scan,siteCursor,scoutCursor,memoryCursor,soilCursor,shoreCursor,mapProbeCursor;long sample,lastStarve,lastHeartbeat,lastHeal,lastThreatCheck=-100,nextDecision,lastBlocked=-100;Mob cachedThreat;String buildRole;WorkDirector.Ledger.Task task;Candidate selected;
    Map<String,Object> researchBefore;boolean revoked;int surveyMapGain,surveyMisses,surveySectorsBefore,surveyActorSectors;
    int beforeItem,transferred,blocked,withdrawAllowance;WarehouseLedger.Claim stockClaim;Relay relay;PlayerAid aid;long missionBlockedAt,lastSupportAt=-100,lastFarmDiagnostic=-200;
    AdviceKey adviceKey;Future<List<RecipeNeedAdvisor.Advice>> adviceFuture;List<RecipeNeedAdvisor.Advice> advice=List.of();long adviceStarted,adviceAt;
@@ -110,6 +110,7 @@ final class SettlementSession {
    return List.copyOf(out);
  }
  private static final List<BlockPos> SENSE_OFFSETS=offsets();
+ private static final List<VoxelTerrain.Cell> SHORE_OFFSETS=CultivationSupplyAdvisor.shorelineOffsets();
  private static final List<BlockPos> SOIL_OFFSETS=SENSE_OFFSETS.stream().filter(o->Math.abs(o.getY())<=1&&Math.abs(o.getX())<=5&&Math.abs(o.getZ())<=5&&o.distSqr(BlockPos.ZERO)<=36).toList();
  private static List<BlockPos> offsets(){var out=new ArrayList<BlockPos>();for(int y=-4;y<=8;y++)for(int x=-6;x<=6;x++)for(int z=-6;z<=6;z++)out.add(new BlockPos(x,y,z));out.sort(Comparator.comparingDouble(p->p.distSqr(BlockPos.ZERO)));return List.copyOf(out);}
  SettlementSession(MoveSession m,MiningSession n,PickupSession p,ProductionSession c,CombatSession b,SmeltSession s,java.nio.file.Path memoryPath){move=m;mine=n;pickup=p;production=c;combat=b;smelt=s;memory=new MemoryCheckpoint(memoryPath);}
@@ -1178,7 +1179,7 @@ final class SettlementSession {
          g.subject().equals("shield")&&!equipmentReady(w,"shield")?"minecraft:shield":
          g.subject().equals("chest_armor")&&!equipmentReady(w,"chest_armor")?"minecraft:iron_chestplate":null;
        case INFRASTRUCTURE -> null;
-       case CULTIVATE -> hoeSlot(w)<0?"minecraft:wooden_hoe":null;
+       case CULTIVATE -> CultivationSupplyAdvisor.hoeNeeded(count(stock,"minecraft:wheat_seeds"),hoeSlot(w)>=0)?"minecraft:wooden_hoe":null;
        case SUPPLY -> null;
        default -> null;
      };
@@ -1501,10 +1502,16 @@ final class SettlementSession {
    boolean cultivating=w.group.commitments.current(a.getUUID()).filter(m->m.goal().purpose()==Purpose.CULTIVATE).isPresent();
    // Fair semantic sample: abundant stone or grass must not crowd every tree and food observation out.
    var countsByOutput=new HashMap<String,Integer>();
-   for(var s:w.group.resources.values().stream().filter(x->x.pos().distSqr(a.blockPosition())<=100&&known(w,x.pos())&&capability.computeIfAbsent(x.state(),state->canMine(w,state))).sorted(Comparator.comparing((Seen x)->!relatedResource(w,x)).thenComparingDouble(x->x.pos().distSqr(a.blockPosition()))).filter(x->countsByOutput.merge(x.output(),1,Integer::sum)<=6).limit(30).toList()){
-     var p=s.pos();if(!known(w,p)||!w.level.getBlockState(p).equals(s.state())||!sight(w,p,false)||!land(w,p))continue;
+   int admittedResources=0;
+   for(var s:w.group.resources.values().stream().filter(x->x.pos().distSqr(a.blockPosition())<=100&&known(w,x.pos())&&capability.computeIfAbsent(x.state(),state->canMine(w,state))).sorted(Comparator.comparing((Seen x)->!relatedResource(w,x)).thenComparingDouble(x->x.pos().distSqr(a.blockPosition()))).limit(64).toList()){
+     if(admittedResources>=30)break;
+     var p=s.pos();if(countsByOutput.getOrDefault(s.output(),0)>=6||!ledger.free(claim(w,p)))continue;
+     if(w.cooldown.containsKey("ACQUIRE:"+p.toShortString())||!known(w,p)||!w.level.getBlockState(p).equals(s.state())||!sight(w,p,false)||!land(w,p))continue;
      if(s.state().is(Blocks.SWEET_BERRY_BUSH)){
-       if(heldNutrition(w,inv)<nutritionNeed(a.hunger,8))offer(out,w,WorkDirector.Kind.ACQUIRE_FOOD,p.toShortString(),p,s.output(),1,a.hunger<16?150:58,Math.sqrt(a.blockPosition().distSqr(p))/8,null,null,true);
+       if(heldNutrition(w,inv)<nutritionNeed(a.hunger,8)&&!w.cooldown.containsKey("ACQUIRE_FOOD:"+p.toShortString())){
+         countsByOutput.merge(s.output(),1,Integer::sum);admittedResources++;
+         offer(out,w,WorkDirector.Kind.ACQUIRE_FOOD,p.toShortString(),p,s.output(),1,a.hunger<16?150:58,Math.sqrt(a.blockPosition().distSqr(p))/8,null,null,true);
+       }
        continue;
      }
      // Preserve the surface and existing traveled support; mine only exposed side/top resources.
@@ -1514,6 +1521,7 @@ final class SettlementSession {
      if(!fit.computeIfAbsent(s.output(),key->{var id=net.minecraft.resources.ResourceLocation.tryParse(key);return id!=null&&BuiltInRegistries.ITEM.containsKey(id)&&a.inventory().stage().addItem(new ItemStack(BuiltInRegistries.ITEM.get(id))).isEmpty();}))continue;
      int deficit=log?w.group.materialNeed:w.group.mineralNeed;
      double val=log?50:s.output().equals("minecraft:diamond")?66:s.output().equals("minecraft:raw_iron")?49:s.output().equals("minecraft:cobblestone")||s.output().equals("minecraft:cobbled_deepslate")?39:42;
+     countsByOutput.merge(s.output(),1,Integer::sum);admittedResources++;
      offer(out,w,WorkDirector.Kind.ACQUIRE,p.toShortString(),p,s.output(),1,val+Math.min(15,deficit)+(relatedResource(w,s)?20:0),Math.sqrt(a.blockPosition().distSqr(p))/7,null,null,true);
    }
    if(w.station!=null&&(!known(w,w.station)||!w.level.getBlockState(w.station).is(Blocks.CRAFTING_TABLE)||!land(w,w.station)))w.station=null;
@@ -2362,7 +2370,7 @@ final class SettlementSession {
    w.activePlanStep=null;w.planBefore=Map.of();
    reportProcess(w,w.movementProcess);reportProcess(w,w.pickupProcess);reportProcess(w,w.miningProcess);
    if(!ok&&w.selected.offer().kind()==WorkDirector.Kind.ACQUIRE&&w.selected.pos()!=null&&
-      (outcome.contains("APPROACH")||outcome.contains("UNREACHABLE")))targets(w).failed(resourceCell(w.activeResourcePos==null?w.selected.pos():w.activeResourcePos),w.level.getGameTime());
+      (outcome.contains("APPROACH")||outcome.contains("UNREACHABLE")||outcome.contains("INVALIDATED")))targets(w).failed(resourceCell(w.activeResourcePos==null?w.selected.pos():w.activeResourcePos),w.level.getGameTime());
 
    if(w.activeAidDependency!=null)report(w,"AID_DEPENDENCY_RESULT","request="+w.activeAidDependency.request()+" mode="+w.activeAidDependency.step().mode()+" item="+w.activeAidDependency.step().item()+" outcome="+outcome+" confirmed="+ok);
    if(w.selected.offer().kind()==WorkDirector.Kind.SCOUT&&!outcome.startsWith("PREEMPTED_BY_")){
@@ -2703,6 +2711,13 @@ final class SettlementSession {
      }
      case SEED_GATHER -> {
        if(!reach(w,c.pos(),false)){if(approach(w,c.pos()))w.phase="APPROACH";else finish(w,false,"SEED_APPROACH_FAILED");return;}
+       if(c.offer().target().startsWith("farm-clear:")){
+         var mission=w.group.commitments.current(a.getUUID()).orElse(null);
+         if(mission==null||mission.goal().purpose()!=Purpose.CULTIVATE||!mission.id().equals(w.taskMission)||hoeSlot(w)<0
+            ||count(CraftBackend.plainStock(a.inventory().stage()),"minecraft:wheat_seeds")==0||!soilRejection(w,c.pos(),true,true).equals("CLEAR_GRASS")){
+           finish(w,false,"FARM_CLEAR_STALE");return;
+         }
+       }
        String result=collectSeed(w,c.pos());finish(w,result.startsWith("SEED_OBSERVED")||result.startsWith("SEED_SOURCE_EXHAUSTED"),result);
      }
      case FEED_ANIMAL -> {
@@ -2837,16 +2852,25 @@ final class SettlementSession {
      if(Math.abs(q.getX()-soil.getX())<=4&&Math.abs(q.getZ()-soil.getZ())<=4&&q.getY()>=soil.getY()&&q.getY()<=soil.getY()+1&&known(w,q)&&w.level.getBlockState(q).is(Blocks.WATER))return true;
    }return false;
  }
- private static boolean soilSuitable(Worker w,BlockPos crop){return soilSuitable(w,crop,true);}
- private static boolean soilSuitable(Worker w,BlockPos crop,boolean requireReach){
+ private static boolean soilSuitable(Worker w,BlockPos crop){return soilRejection(w,crop,true,false).equals("READY");}
+ private static String soilRejection(Worker w,BlockPos crop,boolean requireReach,boolean clearGrass){
    var soil=crop.below();var l=w.level;
-   if(!land(w,crop)||!land(w,soil)||!known(w,crop.above())||!l.getBlockState(crop).isAir()||!l.getBlockState(crop.above()).isAir()||(requireReach?!reach(w,soil,false):!sight(w,soil,false)))return false;
+   if(!land(w,crop)||!land(w,soil)||!known(w,crop.above()))return "LAND";
+   var cover=l.getBlockState(crop);
+   boolean grass=clearGrass&&cover.is(Blocks.SHORT_GRASS);
+   if(!cover.isAir()&&!grass||!l.getBlockState(crop.above()).isAir())return "COVER";
    var state=l.getBlockState(soil);
-   if(!(state.is(Blocks.GRASS_BLOCK)||state.is(Blocks.DIRT))||!waterNear(w,crop)||Math.max(l.getBrightness(LightLayer.SKY,crop),l.getBrightness(LightLayer.BLOCK,crop))<9)return false;
-   if(baseAccess(w,crop)||w.group.traffic.getOrDefault(crop,0)>0||w.group.farm.owns(crop)||!l.getEntities(w.actor,new AABB(crop)).isEmpty()||w.actor.getBoundingBox().intersects(new AABB(crop)))return false;
-   if(w.group.board.snapshot().values().stream().anyMatch(p->p.distSqr(crop)<=4))return false;
+   if(!(state.is(Blocks.GRASS_BLOCK)||state.is(Blocks.DIRT)))return "SOIL";
+   if(!waterNear(w,crop))return "WATER";
+   if(Math.max(l.getBrightness(LightLayer.SKY,crop),l.getBrightness(LightLayer.BLOCK,crop))<9)return "LIGHT";
+   var target=grass?crop:soil;
+   if(requireReach?!reach(w,target,false):!sight(w,target,false))return "SIGHT";
+   // A single historical footstep is not a road. Keep all existing central,
+   // repeated traffic, registered service-path and facility protections.
+   if(baseAccess(w,crop)||w.group.farm.owns(crop)||!l.getEntities(w.actor,new AABB(crop)).isEmpty()||w.actor.getBoundingBox().intersects(new AABB(crop)))return "OCCUPIED_OR_ACCESS";
+   if(w.group.board.snapshot().values().stream().anyMatch(p->p.distSqr(crop)<=4))return "FACILITY";
    int faces=0;for(var d:Direction.Plane.HORIZONTAL)if(walkStand(w,crop.relative(d))&&!farmNear(w,crop.relative(d),0))faces++;
-   return faces>0;
+   return faces>0?(grass?"CLEAR_GRASS":"READY"):"NO_STAND";
  }
  private FarmLedger.Stage refreshPlot(Worker w,FarmLedger.Plot<BlockPos> plot){
    var l=w.level;var a=w.actor;long now=l.getGameTime();
@@ -2886,16 +2910,37 @@ final class SettlementSession {
      return;
    }
    var soils=new ArrayList<FoodSecurityAdvisor.Soil>();var cells=new HashMap<String,BlockPos>();
-   var origin=a.blockPosition();int examined=0;
-   // Nearby verified soil; bounded scan, no remote construction.
-   var offsets=SOIL_OFFSETS;
-   for(int i=0;i<Math.min(32,offsets.size());i++){
-     var offset=offsets.get(Math.floorMod(w.soilCursor++,offsets.size()));var p=origin.offset(offset);if(!soilSuitable(w,p,false))continue;
+   var origin=a.blockPosition();var probes=new LinkedHashSet<BlockPos>();
+   var rejects=new TreeMap<String,Integer>();var grassSites=new ArrayList<BlockPos>();
+   // Probe both the old local neighborhood and actual observed water edges.
+   // No chunk loading or unrestricted scanning; 32+24 candidates maximum.
+   for(int i=0;i<Math.min(32,SOIL_OFFSETS.size());i++)
+     probes.add(origin.offset(SOIL_OFFSETS.get(Math.floorMod(w.soilCursor++,SOIL_OFFSETS.size()))));
+   var waters=w.group.water.keySet().stream().filter(q->known(w,q)&&q.distSqr(origin)<=196&&l.getBlockState(q).is(Blocks.WATER))
+     .sorted(Comparator.comparingDouble(q->q.distSqr(origin))).limit(4).toList();
+   for(int i=0;i<24&&!waters.isEmpty();i++){
+     int cursor=Math.floorMod(w.shoreCursor++,waters.size()*SHORE_OFFSETS.size());
+     var q=waters.get(cursor%waters.size());var off=SHORE_OFFSETS.get(cursor/waters.size());
+     var candidate=q.offset(off.x(),off.y(),off.z());
+     if(candidate.distSqr(origin)<=100)probes.add(candidate);
+   }
+   for(var p:probes){
+     String rejection=soilRejection(w,p,false,true);
+     if(rejection.equals("CLEAR_GRASS")){
+       if(ledger.free(claim(w,p))&&!w.cooldown.containsKey("SEED_GATHER:farm-clear:"+p.toShortString()))grassSites.add(p);
+       continue;
+     }
+     if(!rejection.equals("READY")){rejects.merge(rejection,1,Integer::sum);continue;}
+     if(!ledger.free(claim(w,p))||w.cooldown.containsKey("TILL:"+p.toShortString())){rejects.merge("RESERVED_OR_COOLDOWN",1,Integer::sum);continue;}
      int near=0;for(var d:Direction.Plane.HORIZONTAL)if(w.group.farm.owns(p.relative(d)))near++;
      var key=p.toShortString();cells.put(key,p);soils.add(new FoodSecurityAdvisor.Soil(key,true,true,true,true,false,false,false,near,Math.sqrt(p.distSqr(origin))));
    }
-   if(soils.isEmpty()&&now-w.lastFarmDiagnostic>=200){
-     w.lastFarmDiagnostic=now;report(w,"FARM_BLOCKED","seed=true hoe=true water_evidence="+w.group.water.size()+" soil_candidates=0");
+   if(soils.isEmpty()){
+     for(var p:grassSites.stream().sorted(Comparator.comparingDouble(q->q.distSqr(origin))).limit(2).toList())
+       offer(out,w,WorkDirector.Kind.SEED_GATHER,"farm-clear:"+p.toShortString(),p,"minecraft:wheat_seeds",1,101,Math.sqrt(p.distSqr(origin))/6,null,null,true);
+     if(now-w.lastFarmDiagnostic>=200){
+       w.lastFarmDiagnostic=now;report(w,"FARM_BLOCKED","seed=true hoe=true water_evidence="+w.group.water.size()+" soil_candidates=0 grass_candidates="+grassSites.size()+" rejects="+rejects);
+     }
    }
    var ranked=FoodSecurityAdvisor.rank(soils);
    if(w.group.baseSite!=null){
