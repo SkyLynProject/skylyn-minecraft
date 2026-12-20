@@ -1,0 +1,67 @@
+package skylyn.minecraft.core;
+import java.util.*;
+import skylyn.minecraft.core.VoxelTerrain.Cell;
+/** L0 shared map. Only explicit L4 observations enter; unknown is not air or a route. */
+public final class ObservedWorldMap {
+ public record Fact(String block,UUID observer,long tick){}
+ public record Frontier(Cell cell,int unknown,double score){}
+ private final int cap;private final LinkedHashMap<Cell,Fact> facts=new LinkedHashMap<>();
+ private final Map<Cell,Integer> sectorCounts=new HashMap<>();
+ private final LinkedHashMap<Cell,Long> stands=new LinkedHashMap<>();
+ private final LinkedHashMap<Cell,Long> surveyed=new LinkedHashMap<>();
+ public ObservedWorldMap(int cap){if(cap<64||cap>65536)throw new IllegalArgumentException();this.cap=cap;}
+ private static <K,V> void bounded(LinkedHashMap<K,V> m,K key,V v,int cap){m.remove(key);m.put(key,v);while(m.size()>cap)m.remove(m.keySet().iterator().next());}
+ public record Observation(boolean newCell,boolean newResidentSector){}
+ public boolean observe(Cell p,String block,UUID actor,long tick){return observeDetailed(p,block,actor,tick).newCell();}
+ public Observation observeDetailed(Cell p,String block,UUID actor,long tick){
+   Objects.requireNonNull(p);Objects.requireNonNull(block);Objects.requireNonNull(actor);
+   var old=facts.get(p);if(old!=null&&old.tick()>tick)return new Observation(false,false);
+   var sector=sector(p);boolean newSector=old==null&&!sectorCounts.containsKey(sector);
+   facts.remove(p);facts.put(p,new Fact(block,actor,tick));
+   if(old==null)sectorCounts.merge(sector,1,Integer::sum);
+   while(facts.size()>cap){
+     var evicted=facts.keySet().iterator().next();facts.remove(evicted);
+     sectorCounts.computeIfPresent(sector(evicted),(k,n)->n==1?null:n-1);
+   }
+   return new Observation(old==null,newSector);
+ }
+ public Optional<Fact> fact(Cell p){return Optional.ofNullable(facts.get(p));}
+ public int size(){return facts.size();}
+ /** Recent stand hints, detached from live host and filtered by the caller's region. */
+ public Set<Cell> stands(long now,java.util.function.Predicate<Cell> within){
+   var out=new HashSet<Cell>();stands.forEach((p,t)->{if(now>=t&&now-t<=1200&&within.test(p))out.add(p);});return Set.copyOf(out);
+ }
+ /** Coarse observed coverage, not loaded chunks or total world size. */
+ public int observedSectors(){return sectorCounts.size();}
+
+ /** Stand evidence is separate from block identity; host must recheck actual traversal. */
+ public void stand(Cell p,long now,boolean verified){if(verified)bounded(stands,p,now,2048);else stands.remove(p);}
+ public void surveyed(Cell p,long now){bounded(surveyed,sector(p),now,2048);}
+ private static Cell sector(Cell p){return new Cell(Math.floorDiv(p.x(),4),Math.floorDiv(p.y(),3),Math.floorDiv(p.z(),4));}
+ public boolean retry(Cell p,long now){var t=surveyed.get(sector(p));return t==null||now-t>=600;}
+ public int unknown(Cell p){return unknown(p,c->true);}
+ public int unknown(Cell p,java.util.function.Predicate<Cell> within){
+   int n=0;
+   for(int dx:new int[]{-3,0,3})for(int dz:new int[]{-3,0,3})for(int dy:new int[]{0,2}){
+     var q=p.offset(dx,dy,dz);if(within.test(q)&&!facts.containsKey(q))n++;
+   }
+   return n;
+ }
+ public List<Frontier> frontiers(Cell origin,long now,int limit){return frontiers(origin,now,limit,c->true);}
+ public List<Frontier> frontiers(Cell origin,long now,int limit,java.util.function.Predicate<Cell> within){
+   if(limit<=0)return List.of();
+   var ranked=stands.entrySet().stream().filter(e->now>=e.getValue()&&now-e.getValue()<=1200&&retry(e.getKey(),now))
+    .map(e->e.getKey()).filter(within).filter(p->Math.abs((long)p.y()-origin.y())<=4)
+    .filter(p->distance2(p,origin)>=9&&distance2(p,origin)<=144)
+    .map(p->new Frontier(p,unknown(p,within),0)).filter(f->f.unknown()>=4)
+    .map(f->new Frontier(f.cell(),f.unknown(),f.unknown()*1.8-Math.sqrt(distance2(f.cell(),origin))*.45))
+    .sorted(Comparator.comparingDouble(Frontier::score).reversed().thenComparingInt(f->f.cell().x()).thenComparingInt(f->f.cell().z()).thenComparingInt(f->f.cell().y()))
+    .toList();
+   // Offer distinct frontier sectors first, rather than filling the budget with adjacent stands.
+   int cap=Math.min(32,limit);var out=new ArrayList<Frontier>();var sectors=new HashSet<Cell>();var chosen=new HashSet<Cell>();
+   for(var f:ranked){if(sectors.add(sector(f.cell()))){out.add(f);chosen.add(f.cell());if(out.size()>=cap)return List.copyOf(out);}}
+   for(var f:ranked)if(chosen.add(f.cell())){out.add(f);if(out.size()>=cap)break;}
+   return List.copyOf(out);
+ }
+ private static double distance2(Cell a,Cell b){double x=(double)a.x()-b.x(),y=(double)a.y()-b.y(),z=(double)a.z()-b.z();return x*x+y*y+z*z;}
+}

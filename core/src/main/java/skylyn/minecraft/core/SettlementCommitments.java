@@ -30,6 +30,7 @@ public final class SettlementCommitments {
   out.forEach(r->requests.remove(r.parent()));return out;
  }
  public Optional<Mission> current(UUID actor){return Optional.ofNullable(active.get(actor));}
+ public List<Mission> active(){return List.copyOf(active.values());}
  public List<Mission> history(){return List.copyOf(history);}
  public List<Event> events(){return List.copyOf(events);}
  public int assigned(Goal g){return (int)active.values().stream().filter(m->m.goal().key().equals(g.key())).count();}

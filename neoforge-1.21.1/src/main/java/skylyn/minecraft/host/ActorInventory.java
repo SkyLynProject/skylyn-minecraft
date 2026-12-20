@@ -47,6 +47,44 @@ final class ActorInventory {
  void commit(SimpleContainer staged){
    for(int i=0;i<items.getContainerSize();i++)items.setItem(i,staged.getItem(i).copy());
  }
+ static boolean plainBow(ItemStack s){
+   if(!s.is(net.minecraft.world.item.Items.BOW)||!s.isDamageableItem()||s.getDamageValue()>=s.getMaxDamage())return false;
+   var plain=new ItemStack(net.minecraft.world.item.Items.BOW);plain.setDamageValue(s.getDamageValue());
+   return ItemStack.matches(plain,s);
+ }
+ boolean hasPlainBow(SkyLynMod.Actor actor){
+   if(plainBow(actor.getMainHandItem()))return true;
+   for(int i=0;i<items.getContainerSize();i++)if(plainBow(items.getItem(i)))return true;
+   return false;
+ }
+ boolean bowReady(SkyLynMod.Actor actor){
+   boolean bow=plainBow(actor.getMainHandItem()),ammo=false;
+   for(int i=0;i<items.getContainerSize();i++){
+     var s=items.getItem(i);bow|=plainBow(s);
+     ammo|=s.is(net.minecraft.world.item.Items.ARROW)&&s.getComponentsPatch().isEmpty();
+   }
+   return bow&&ammo;
+ }
+ boolean stowBow(SkyLynMod.Actor actor){
+   var bow=actor.getMainHandItem();
+   if(!plainBow(bow))return false;
+   var staged=stage();if(!staged.addItem(bow.copy()).isEmpty())return false;
+   commit(staged);if(!StorageExecution.same(staged,stage()))return false;
+   actor.setItemSlot(EquipmentSlot.MAINHAND,ItemStack.EMPTY);
+   return actor.getMainHandItem().isEmpty();
+ }
+ boolean equipBow(SkyLynMod.Actor actor){
+   if(plainBow(actor.getMainHandItem()))return true;
+   var staged=stage();
+   int slot=-1;
+   for(int i=0;i<staged.getContainerSize();i++)if(plainBow(staged.getItem(i))){slot=i;break;}
+   if(slot<0)return false;
+   var bow=staged.removeItem(slot,1);var old=actor.getMainHandItem().copy();
+   if(!old.isEmpty()&&!staged.addItem(old).isEmpty())return false;
+   commit(staged);if(!StorageExecution.same(staged,stage()))return false;
+   actor.setItemSlot(EquipmentSlot.MAINHAND,bow);actor.setGuaranteedDrop(EquipmentSlot.MAINHAND);
+   return ItemStack.matches(actor.getMainHandItem(),bow);
+ }
  boolean equipWeapon(SkyLynMod.Actor actor,int slot){
    if(slot<0||slot>=items.getContainerSize())return false;
    var staged=stage();var candidate=staged.getItem(slot);
@@ -55,7 +93,25 @@ final class ActorInventory {
    if(weapon.isEmpty())return false;
    var current=actor.getItemBySlot(EquipmentSlot.MAINHAND).copy();
    if(!current.isEmpty()&&!staged.addItem(current).isEmpty())return false;
-   commit(staged);actor.setItemSlot(EquipmentSlot.MAINHAND,weapon);actor.setGuaranteedDrop(EquipmentSlot.MAINHAND);return true;
+   commit(staged);if(!StorageExecution.same(staged,stage()))return false;
+   actor.setItemSlot(EquipmentSlot.MAINHAND,weapon);actor.setGuaranteedDrop(EquipmentSlot.MAINHAND);
+   return ItemStack.matches(actor.getItemBySlot(EquipmentSlot.MAINHAND),weapon);
+ }
+ /** Choose a real known sword, including the currently equipped one.
+  * Tier preference is a vanilla heuristic, not exact effective damage or enchantment valuation. */
+ boolean selectMeleeWeapon(SkyLynMod.Actor actor){
+   var hand=actor.getMainHandItem();
+   if(!hand.isEmpty()&&hand.is(net.minecraft.tags.ItemTags.SWORDS)&&skylyn.minecraft.core.EquipmentAdvisor.tier(BuiltInRegistries.ITEM.getKey(hand.getItem()).toString())==0)return false;
+   var options=new ArrayList<skylyn.minecraft.core.EquipmentAdvisor.Weapon>();
+   for(int i=-1;i<items.getContainerSize();i++){
+     var stack=i<0?actor.getMainHandItem():items.getItem(i);
+     if(stack.isEmpty()||!stack.is(ItemTags.SWORDS)||!stack.isDamageableItem())continue;
+     String key=BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+     int maximum=stack.getMaxDamage(),remaining=Math.max(0,maximum-stack.getDamageValue());
+     if(maximum>0)options.add(new skylyn.minecraft.core.EquipmentAdvisor.Weapon(i,key,remaining,maximum));
+   }
+   var best=skylyn.minecraft.core.EquipmentAdvisor.choose(options);
+   return best.isPresent()&&best.get().slot()>=0&&equipWeapon(actor,best.get().slot());
  }
  boolean equipReplacementWeapon(SkyLynMod.Actor actor){
    if(!actor.getItemBySlot(EquipmentSlot.MAINHAND).isEmpty())return false;
@@ -65,7 +121,7 @@ final class ActorInventory {
      if(stack.isEmpty()||!stack.is(ItemTags.SWORDS)&&!stack.is(ItemTags.AXES))continue;
      long remaining=stack.isDamageableItem()?Math.max(0,stack.getMaxDamage()-stack.getDamageValue()):Long.MAX_VALUE;
      boolean sword=stack.is(ItemTags.SWORDS);
-     if(remaining>bestRemaining||remaining==bestRemaining&&sword&&!bestSword){
+     if(remaining>0&&(remaining>bestRemaining||remaining==bestRemaining&&sword&&!bestSword)){
        best=slot;bestRemaining=remaining;bestSword=sword;
      }
    }
@@ -81,7 +137,9 @@ final class ActorInventory {
    if(armor.isEmpty())return false;
    var current=actor.getItemBySlot(equipmentSlot).copy();
    if(!current.isEmpty()&&!staged.addItem(current).isEmpty())return false;
-   commit(staged);actor.setItemSlot(equipmentSlot,armor);actor.setGuaranteedDrop(equipmentSlot);return true;
+   commit(staged);if(!StorageExecution.same(staged,stage()))return false;
+   actor.setItemSlot(equipmentSlot,armor);actor.setGuaranteedDrop(equipmentSlot);
+   return ItemStack.matches(actor.getItemBySlot(equipmentSlot),armor);
  }
  boolean equipShield(SkyLynMod.Actor actor,int inventorySlot){
    if(inventorySlot<0||inventorySlot>=items.getContainerSize())return false;
@@ -92,7 +150,9 @@ final class ActorInventory {
    if(shield.isEmpty())return false;
    var current=actor.getItemBySlot(EquipmentSlot.OFFHAND).copy();
    if(!current.isEmpty()&&!staged.addItem(current).isEmpty())return false;
-   commit(staged);actor.setItemSlot(EquipmentSlot.OFFHAND,shield);actor.setGuaranteedDrop(EquipmentSlot.OFFHAND);return true;
+   commit(staged);if(!StorageExecution.same(staged,stage()))return false;
+   actor.setItemSlot(EquipmentSlot.OFFHAND,shield);actor.setGuaranteedDrop(EquipmentSlot.OFFHAND);
+   return ItemStack.matches(actor.getItemBySlot(EquipmentSlot.OFFHAND),shield);
  }
  boolean equipReplacementShield(SkyLynMod.Actor actor){
    if(!actor.getItemBySlot(EquipmentSlot.OFFHAND).isEmpty())return false;
@@ -118,6 +178,27 @@ final class ActorInventory {
        if(remaining>bestRemaining){best=inventorySlot;bestRemaining=remaining;}
      }
      if(best>=0&&equipArmor(actor,best))equipped++;
+   }
+   return equipped;
+ }
+ private static long remaining(ItemStack stack){
+   return stack.isEmpty()?0:stack.isDamageableItem()?Math.max(0,stack.getMaxDamage()-stack.getDamageValue()):Long.MAX_VALUE;
+ }
+ int maintainProtection(SkyLynMod.Actor actor){
+   if(actor.isUsingItem())return 0;
+   int equipped=fillMissingArmor(actor);
+   if(equipReplacementShield(actor))equipped++;
+   for(var slot:List.of(EquipmentSlot.OFFHAND,EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET)){
+     var current=actor.getItemBySlot(slot);
+     if(current.isEmpty()||remaining(current)>=8)continue;
+     if(slot==EquipmentSlot.OFFHAND&&!(current.getItem() instanceof ShieldItem)||slot!=EquipmentSlot.OFFHAND&&!(current.getItem() instanceof net.minecraft.world.item.ArmorItem))continue;
+     int best=-1;long bestRemaining=7;
+     for(int i=0;i<items.getContainerSize();i++){
+       var stack=items.getItem(i);
+       if(stack.getItem()!=current.getItem()||actor.getEquipmentSlotForItem(stack)!=slot||!stack.canEquip(slot,actor))continue;
+       long left=remaining(stack);if(left>bestRemaining){best=i;bestRemaining=left;}
+     }
+     if(best>=0&&(slot==EquipmentSlot.OFFHAND?equipShield(actor,best):equipArmor(actor,best)))equipped++;
    }
    return equipped;
  }

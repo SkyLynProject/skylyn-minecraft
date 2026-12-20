@@ -82,6 +82,43 @@ public final class RecipeNeedAdvisor {
    }return best;
   }
  }
+ /** A concrete plan step's inventory effect, from the captured recipe rather than a scripted goal. */
+ public static Optional<CapabilitySequence.Action> action(Index index,Step step){
+  if(step.mode()==Mode.ACQUIRE)return Optional.of(new CapabilitySequence.Action(step.reference(),Map.of(),Map.of(step.item(),step.quantity()),Set.of(),Set.of(),Set.of()));
+  for(var recipe:index.byOutput.getOrDefault(step.item(),List.of())){
+   boolean heat=recipe.station().equals("furnace");
+   if(!recipe.id().equals(step.reference())||recipe.count()!=step.quantity()||heat!=(step.mode()==Mode.SMELT)
+      ||step.table()!=(!heat&&!index.personal.contains(recipe.id()))||recipe.inputs().size()!=step.consumed().size())continue;
+   var inputs=new HashMap<String,Integer>();boolean valid=true;
+   for(int n=0;n<recipe.inputs().size();n++){
+    var ingredient=recipe.inputs().get(n);String item=step.consumed().get(n);
+    if(!ingredient.alternatives().contains(item)){valid=false;break;}inputs.merge(item,ingredient.count(),Integer::sum);
+   }
+   if(valid)return Optional.of(new CapabilitySequence.Action(step.reference(),inputs,Map.of(step.item(),step.quantity()),
+      heat?Set.of("station:furnace"):step.table()?Set.of("station:table"):Set.of(),Set.of(),Set.of()));
+  }
+  return Optional.empty();
+ }
+ /** Freshly validate a suffix against actual stock, bounded source quantities and known stations.
+  * PARTIAL does not mean the root is achievable. No source may be counted twice. */
+ public static Optional<Advice> revalidate(Index index,Advice previous,Map<String,Integer> stock,List<Source> sources,boolean table,boolean furnace){
+  if(!index.revision().equals(previous.revision())||
+     (previous.status()!=Status.FOUND&&previous.status()!=Status.PARTIAL)||previous.steps().isEmpty()||previous.steps().size()>64)return Optional.empty();
+  var left=new HashMap<String,Source>();for(var source:sources)if(left.putIfAbsent(source.id(),source)!=null)return Optional.empty();
+  var actions=new ArrayList<CapabilitySequence.Action>();
+  for(var step:previous.steps()){
+   if(step.mode()==Mode.ACQUIRE){
+    var src=left.remove(step.reference());
+    if(src==null||!src.item().equals(step.item())||src.count()<step.quantity())return Optional.empty();
+    if(src.count()>step.quantity())left.put(src.id(),new Source(src.id(),src.item(),src.count()-step.quantity()));
+   }
+   var effect=action(index,step);if(effect.isEmpty())return Optional.empty();actions.add(effect.get());
+  }
+  var facts=new HashSet<String>();if(table)facts.add("station:table");if(furnace)facts.add("station:furnace");
+  var trace=CapabilitySequence.verify(actions,stock,facts);
+  if(!trace.feasible()||previous.status()==Status.FOUND&&trace.stock().getOrDefault(previous.root().item(),0)<previous.root().count())return Optional.empty();
+  return Optional.of(new Advice(previous.revision(),previous.root(),previous.status(),previous.steps(),previous.missing(),previous.explored(),trace.heldRequired()));
+ }
  /** Expand the selected homogeneous alternatives back to the native captured layout order. */
  public static Optional<List<String>> bindCraft(RuleCatalog.Recipe recipe,Step step){
   if(step.mode()!=Mode.CRAFT||recipe.station().equals("furnace")||!recipe.id().equals(step.reference())||!recipe.output().equals(step.item())||recipe.count()!=step.quantity())return Optional.empty();

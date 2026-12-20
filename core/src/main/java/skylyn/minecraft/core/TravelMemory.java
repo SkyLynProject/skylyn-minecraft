@@ -33,7 +33,7 @@ public final class TravelMemory<P> {
    var edges=graph.get(at);if(edges==null)continue;
    for(var e:edges.entrySet()){
     P next=e.getKey();var l=e.getValue();
-    if(now<l.retry||now-l.seen>24000||prev.containsKey(next)||!graph.containsKey(next)||!withinScope.test(next))continue;
+    if(now<l.seen||now<l.retry||now-l.seen>24000||prev.containsKey(next)||!graph.containsKey(next)||!withinScope.test(next))continue;
     prev.put(next,at);queue.add(next);
    }
   }

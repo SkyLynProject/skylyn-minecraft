@@ -11,6 +11,31 @@ def aggregate(rows):
     result=collections.Counter()
     for row in rows:result.update(row)
     return dict(result)
+def organization_metrics(window):
+    """Sampled occupancy, never continuous work time or productivity."""
+    if not window or any(any("mission_lane" not in a or "task_kind" not in a for a in s["actors"]) for s in window):
+        return {"status":"NOT_OBSERVED"}
+    lanes=collections.Counter();tasks=collections.Counter();peaks=collections.Counter()
+    members=0;reconciled=0;unreconciled=0;missing=0;unassigned=0
+    for s in window:
+        by_group=collections.defaultdict(collections.Counter)
+        sample=collections.Counter()
+        for a in s["actors"]:
+            members+=1;lane=a["mission_lane"];kind=a["task_kind"]
+            lanes[lane]+=1;tasks[kind]+=1;sample[lane]+=1
+            if lane=="none":unassigned+=1
+            else:by_group[a["group"]][lane]+=1
+        for k,n in sample.items():peaks[k]=max(peaks[k],n)
+        for g in s["groups"]:
+            if "workload" in g:
+                if dict(by_group[g["id"]])==g["workload"]:reconciled+=1
+                else:unreconciled+=1
+            else:missing+=1
+    return {"status":"OBSERVED","actor_samples":members,"mission_lane_samples":dict(lanes),"task_kind_samples":dict(tasks),
+      "peak_sampled_members_by_lane":dict(peaks),"unassigned_fraction":unassigned/members if members else None,
+      "group_workload_matching_samples":reconciled,"group_workload_mismatching_samples":unreconciled,"group_workload_missing_samples":missing,
+      "note":"Equal-cadence occupancy samples; assignment does not imply action or useful output. No continuous-duration claim."}
+
 def sample_metrics(window):
     if not window:return {}
     members=collections.defaultdict(list)
@@ -42,7 +67,7 @@ def sample_metrics(window):
     for s in window:
         current=stores(s)
         stable={k for k in stable if k in current and current[k]["observed"] and current[k]["pos"]==initial[k]["pos"]}
-    return {"members":details,"personal_plain_stock_first":first,"personal_plain_stock_last":last,
+    return {"organization":organization_metrics(window),"members":details,"personal_plain_stock_first":first,"personal_plain_stock_last":last,
       "personal_plain_stock_delta":delta(first,last),
       "stable_warehouse_count":len(stable),"stable_warehouse_plain_stock_delta":delta(aggregate(initial[k]["plain_stock"] for k in stable),aggregate(final[k]["plain_stock"] for k in stable)),
       "first_observed_warehouse_stock":aggregate(w["plain_stock"] for w in initial.values() if w["observed"]),

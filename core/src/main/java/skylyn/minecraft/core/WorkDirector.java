@@ -3,7 +3,7 @@ import java.util.*;
 /** Local ranking of L0 supplied feasible offers. M61 uses this within L3 task scope.
  * Domain priorities express needs, not a game progression script. */
 public final class WorkDirector {
- public enum Kind { DEFEND, EVADE, EAT, ACQUIRE_FOOD, ACQUIRE, PICKUP, PRODUCE, FACILITY, HAUL, INSPECT, SEED_GATHER, TILL, PLANT, HARVEST, ROAD, LIGHT, SCOUT }
+ public enum Kind { DEFEND, EVADE, EAT, ACQUIRE_FOOD, ACQUIRE, PICKUP, PRODUCE, FACILITY, HAUL, INSPECT, SEED_GATHER, TILL, PLANT, HARVEST, ROAD, LIGHT, SCOUT, REPLANT, FEED_ANIMAL }
  public record Offer(Kind kind,String target,double benefit,double effort,boolean observed,boolean authorized){
    public Offer {Objects.requireNonNull(kind); Objects.requireNonNull(target);if(!Double.isFinite(benefit)||!Double.isFinite(effort)||effort<0)throw new IllegalArgumentException();}
    public String identity(){return kind+":"+target;}
@@ -17,22 +17,29 @@ public final class WorkDirector {
  /** L2 short-lived execution claims; persistent responsibilities are held by SettlementCommitments. */
  public static final class Ledger {
    public record Task(UUID id,UUID actor,Offer offer,String exclusive,long issued){}
-   private final Map<UUID,Task> tasks=new HashMap<>();private final Map<String,UUID> claims=new HashMap<>();
+   private final Map<UUID,Task> tasks=new HashMap<>();private final Map<String,UUID> claims=new HashMap<>();private final Map<String,Task> dropClaims=new HashMap<>();
    public Optional<Task> start(UUID actor,Offer offer,String exclusive,long now){
-     if(tasks.containsKey(actor)||!offer.observed()||!offer.authorized()||(exclusive!=null&&claims.containsKey(exclusive)))return Optional.empty();
+     if(tasks.containsKey(actor)||!offer.observed()||!offer.authorized()||!free(exclusive))return Optional.empty();
      var t=new Task(UUID.randomUUID(),actor,offer,exclusive,now);tasks.put(actor,t);if(exclusive!=null)claims.put(exclusive,actor);return Optional.of(t);
    }
    public Optional<Task> current(UUID a){return Optional.ofNullable(tasks.get(a));}
-   public boolean free(String key){return key==null||!claims.containsKey(key);}
+   public boolean free(String key){return key==null||!claims.containsKey(key)&&!dropClaims.containsKey(key);}
    /** Reserve an additional observed resource for the same admitted local task. */
    public boolean extend(Task t,String key){
-     if(key==null||!t.equals(tasks.get(t.actor))||claims.containsKey(key))return false;
+     if(key==null||!t.equals(tasks.get(t.actor))||!free(key))return false;
      if(claims.values().stream().filter(t.actor::equals).count()>=8)return false;
      claims.put(key,t.actor);return true;
    }
    public boolean releaseExtra(Task t,String key){
      return key!=null&&!Objects.equals(t.exclusive,key)&&t.equals(tasks.get(t.actor))&&claims.remove(key,t.actor);
    }
-   public boolean finish(Task t){if(!t.equals(tasks.get(t.actor)))return false;tasks.remove(t.actor);claims.entrySet().removeIf(e->e.getValue().equals(t.actor));return true;}
+   /** Separate bounded drop claims do not consume the eight block-position claims. */
+   public boolean reserveDrop(Task t,String key){
+     if(key==null||!t.equals(tasks.get(t.actor))||!free(key)||dropClaims.values().stream().filter(t::equals).count()>=32)return false;
+     dropClaims.put(key,t);return true;
+   }
+   public boolean ownsDrop(Task t,String key){return t!=null&&t.equals(tasks.get(t.actor))&&t.equals(dropClaims.get(key));}
+   public void releaseDrops(Task t){dropClaims.entrySet().removeIf(e->e.getValue().equals(t));}
+   public boolean finish(Task t){if(!t.equals(tasks.get(t.actor)))return false;releaseDrops(t);tasks.remove(t.actor);claims.entrySet().removeIf(e->e.getValue().equals(t.actor));return true;}
  }
 }

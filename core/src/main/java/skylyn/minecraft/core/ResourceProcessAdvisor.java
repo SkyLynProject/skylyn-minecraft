@@ -12,6 +12,10 @@ public final class ResourceProcessAdvisor {
  }
  public String item(){return item;}
  public int removedCount(){return removed.size();}
+ public static int batchLimit(String item,int demand){
+   if(item.equals("minecraft:cobblestone")||item.equals("minecraft:cobbled_deepslate"))return Math.max(1,Math.min(3,demand));
+   return 6;
+ }
  public boolean attempt(Cell p){
    if(attempted.size()>=12||removed.size()>=limit||!within(p))return false;
    if(removed.isEmpty()? !p.equals(origin):removed.stream().noneMatch(q->

@@ -1,0 +1,8 @@
+Core passed: 115/115
+CORE GATE PASSED; HOST NOT TESTED
+
+Python unittest: 61/61 passed
+Parsed 286 Java sources; syntax errors=0
+Host type compilation: NOT RUN (Gradle and NeoForge dependency cache unavailable)
+Runtime JAR: NOT BUILT
+Real server: NOT RUN

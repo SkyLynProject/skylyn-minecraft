@@ -8,7 +8,7 @@ from longitudinal import analyze_run
 from movement_evidence import analyze as movement
 from settlement_evidence import analyze as settlement_evidence
 PREFIX="SKYLYN_EFFECT "
-KINDS=("movement","gathering","mining","tilling","planting","renewal","crafting","smelting","combat_damage","combat_defeat","storage_deposit","resume")
+KINDS=("movement","gathering","mining","tilling","planting","renewal","crafting","smelting","combat_damage","combat_defeat","storage_deposit","resume","replanting","animal_feed","road_placement","facility_placement","ranged_launch","ranged_damage")
 def parse_effect(line):
     row=json.loads(line.split(PREFIX,1)[1])
     if not isinstance(row,dict) or row.get("schema")!=1:raise ValueError("effect schema")
@@ -22,6 +22,8 @@ def parse_effect(line):
             if not position(b["site"]) or any(type(x) is not int for x in b["site"]):raise ValueError("site")
             if not isinstance(b.get("block"),str) or any(type(b.get(k)) is not bool for k in ("log","mineral")):raise ValueError("block")
         if "mature" in b and type(b["mature"]) is not bool:raise ValueError("mature")
+        for flag in ("animal_in_love","animal_juvenile"):
+            if flag in b and type(b[flag]) is not bool:raise ValueError(flag)
         if "enemy" in b and (not isinstance(b["enemy"],str) or type(b.get("enemy_alive")) is not bool or not number(b.get("enemy_health")) or b["enemy_health"]<0):raise ValueError("enemy")
     if row["after"]["server_tick"]<row["before"]["server_tick"] or row["after"]["world_tick"]<row["before"]["world_tick"]:raise ValueError("time order")
     return row
@@ -43,6 +45,10 @@ def classify(row):
     if kind=="HARVEST" and same_site and out=="RENEWAL_OBSERVED" and b.get("block")==a.get("block")=="minecraft:wheat" and b.get("mature") is True and a.get("mature") is False and a.get("soil")=="minecraft:farmland" and diff.get("minecraft:wheat",0)>0:hits.append("renewal")
     if kind=="PRODUCE" and out=="NATIVE_CRAFT_OBSERVED" and gain>0 and any(v<0 for v in diff.values()):hits.append("crafting")
     if kind=="PRODUCE" and out=="HEAT_COLLECTED" and gain>0:hits.append("smelting")
+    if kind=="REPLANT" and out=="SAPLING_PLANTED" and same_site and b.get("block")=="minecraft:air" and item and item.endswith("_sapling") and a.get("block")==item and gain==-1:hits.append("replanting")
+    if kind=="ROAD" and out=="PLACED" and same_site and b.get("block") in ("minecraft:dirt","minecraft:grass_block") and item=="minecraft:cobblestone" and a.get("block")==item and gain==-1:hits.append("road_placement")
+    if kind=="FACILITY" and out=="PLACED" and same_site and b.get("block")=="minecraft:air" and item in ("minecraft:chest","minecraft:crafting_table","minecraft:furnace") and a.get("block")==item and gain==-1:hits.append("facility_placement")
+    if kind=="FEED_ANIMAL" and out=="ANIMAL_FEED_OBSERVED" and b.get("enemy") and b["enemy"]==a.get("enemy") and b.get("enemy_alive") is True and a.get("enemy_alive") is True and b.get("animal_juvenile") is False and a.get("animal_juvenile") is False and b.get("animal_in_love") is False and a.get("animal_in_love") is True and gain==-1:hits.append("animal_feed")
     # Inventory decrease alone is insufficient for storage: correlate with actual warehouse receipt below.
     return hits
 def window_lines(lines,start,end):
@@ -63,7 +69,7 @@ def screen(lines,gate,profile,qualified=False):
             g=re.search(r"\bgroup=(\S+)",m.group(6))
             if g:groups[m.group(2)]=g.group(1)
     selected=list(window_lines(lines,start,end)) if start is not None and end is not None else []
-    events={};decisions=set();interruptions=set();replans={};resumed=set();deposits=set();heat_loaded=set();heat_collected=set();combat_reports={};matched=set()
+    events={};decisions=set();interruptions=set();replans={};resumed=set();deposits=set();heat_loaded=set();heat_collected=set();combat_reports={};ranged_reports={};projectiles=set();matched=set();extra_receipts=collections.defaultdict(set)
     for line in selected:
         sp=re.search(r"SKYLYN_SUPPORT actor=(\S+) event=(PLACED|REMOVED) ",line)
         if sp and sp.group(1) in registered:support[sp.group(2)]+=1
@@ -75,6 +81,20 @@ def screen(lines,gate,profile,qualified=False):
         if event=="DECISION":decisions.add((actor,task))
         if event in ("EFFECT_OBSERVED","TASK_BLOCKED","HEAT_LOAD_EFFECT"):
             events.setdefault((actor,task),[]).append((event,detail))
+        if event in ("FOREST_REPLANTED","ANIMAL_FEED","ENGINEERING_PLACED","FACILITY_SHARED"):extra_receipts[(actor,task)].add(event)
+        if event=="RANGED_REPORT":
+            fields=dict(re.findall(r"\b(combat|target|projectile|launched|state|damage|status)=(\S+)",detail))
+            try:
+                key=(actor,task);amount=float(fields["damage"])
+                if key in ranged_reports or fields["launched"] not in ("true","false") or not math.isfinite(amount) or amount<0:
+                    raise ValueError("ranged receipt")
+                if fields["launched"]=="true":
+                    if fields["projectile"]=="none" or fields["projectile"] in projectiles:raise ValueError("projectile identity")
+                    projectiles.add(fields["projectile"])
+                if (fields["state"]=="DAMAGE_OBSERVED")!=(amount>0) or amount>0 and fields["launched"]!="true":
+                    raise ValueError("damage receipt")
+                ranged_reports[key]=fields
+            except (ValueError,KeyError):invalid+=1
         if event=="COMBAT_REPORT":
             target=re.search(r"\btarget=([0-9a-f-]+)",detail)
             damage=re.search(r"\bdamageDealt=([0-9.]+)",detail)
@@ -122,7 +142,22 @@ def screen(lines,gate,profile,qualified=False):
             hits=classify(row)
             if combat_reports.get(key)!=b.get("enemy") or key not in combat_reports:
                 hits=[hit for hit in hits if hit not in ("combat_damage","combat_defeat")]
+            if row["kind"]=="DEFEND" and out.startswith("COMBAT_RANGED_") and key not in ranged_reports:
+                hits=[h for h in hits if h not in ("combat_damage","combat_defeat")]
+                invalid+=1
+            if row["kind"]=="DEFEND" and key in ranged_reports:
+                receipt=ranged_reports[key]
+                debit=b["stock"].get("minecraft:arrow",0)-a["stock"].get("minecraft:arrow",0)
+                # The launch receipt may survive cancellation. Only matching physical
+                # task observations can contribute to the qualified ability screen.
+                launch=receipt["launched"]=="true" and debit==1 and b.get("enemy")==a.get("enemy")==receipt["target"]
+                if launch:hits.append("ranged_launch")
+                if launch and receipt["state"]=="DAMAGE_OBSERVED" and b.get("enemy_alive") is True and a["enemy_health"]<b["enemy_health"]:
+                    hits.append("ranged_damage")
+                else:hits=[h for h in hits if h not in ("combat_damage","combat_defeat")]
             if "smelting" in hits and key not in heat_collected:hits.remove("smelting")
+            required={"replanting":"FOREST_REPLANTED","animal_feed":"ANIMAL_FEED","road_placement":"ENGINEERING_PLACED","facility_placement":"FACILITY_SHARED"}
+            hits=[h for h in hits if h not in required or required[h] in extra_receipts[key]]
             if row["kind"]=="HAUL" and row["reported_ok"] and key in deposits and b["stock"].get(row.get("item"),0)>a["stock"].get(row.get("item"),0):hits.append("storage_deposit")
             if hits and row["reported_ok"] and replans.get(key)==(row["actor"],row.get("mission")):resumed.add(replans[key])
             for hit in hits:

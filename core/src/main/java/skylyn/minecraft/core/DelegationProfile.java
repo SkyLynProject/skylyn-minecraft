@@ -8,9 +8,9 @@ public enum DelegationProfile {
  public boolean permits(Goal goal){
   return switch(this){
    case FULL -> true;
-   case PRODUCTION -> switch(goal.purpose()){case FACILITY,EQUIP,SUPPLY,DELIVER,RECOVER,CULTIVATE,INSPECT,INFRASTRUCTURE,REBALANCE,PLAYER_AID -> true;default -> false;};
+   case PRODUCTION -> switch(goal.purpose()){case FACILITY,EQUIP,SUPPLY,DELIVER,RECOVER,CULTIVATE,INSPECT,INFRASTRUCTURE,REBALANCE,PLAYER_AID,REFOREST,HUSBANDRY -> true;default -> false;};
    case FOOD -> switch(goal.purpose()){
-    case CULTIVATE -> true;
+    case CULTIVATE,HUSBANDRY -> true;
     case PLAYER_AID -> PlayerAidAdvisor.category(goal.subject()).equals("food");
     case SUPPLY,DELIVER,INSPECT -> goal.subject().equals("food");
     case FACILITY -> goal.subject().equals("table")||WarehouseNetwork.category(goal.subject()).equals("food");

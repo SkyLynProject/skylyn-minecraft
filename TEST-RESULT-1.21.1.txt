@@ -1,8 +1,99 @@
 NeoForge 1.21.1 build & install record
 =====================================
-Latest: M72e / 0.1.0-alpha.72.4 integrated settlement validation candidate — 2026-12-20
+Latest: M75f / 0.1.0-alpha.75.5 integrated evidence & acceptance candidate — 2026-12-20
 
-M72e SOURCE MERGE (commit see git log)
+M75f SOURCE MERGE (commit see git log)
+  Merged m75f.zip over the repo (core 265 src files incl. tests, 40 host src files).
+  Up from M72e. Bundles M73a-e / M74a-f / M75a-f milestones — a large
+  integration/evidence candidate (no new gameplay this round, per upstream):
+    - M73/M74: capability registry/process/sequence, collective work advisor,
+      local production plan, material demand board, forest/husbandry/breeding
+      planning, engineering projects, equipment advisor, settlement space,
+      observed world map, return journey, resource recovery, ranged evidence.
+    - M75: host NutritionCapability, expanded combat/ranged evidence receipts,
+      build_gate REQUIRED_CLASSES integrity check, stricter longitudinal/
+      playability gating (missing workload samples can no longer be masked).
+  45 new files + 29 changed files (see merge commit diff). Upstream did NOT do
+  host compilation (no Gradle/deps), did NOT build a runtime JAR, did NOT run
+  any 1/4/16-actor server — autonomy_pass stays null. This round supplies the
+  missing host build.
+
+  Version 0.1.0-alpha.75.5: build.gradle / mods.toml / SkyLynMod.java marker all
+  agree. Marker: "SkyLyn M75f / 0.1.0-alpha.75.5; integrated evidence and acceptance candidate"
+
+  LOCAL-INFRA: m75f.zip gradle.properties / wrapper byte-identical to local pins
+  (JDK21 + proxy bridge 17890). Upstream "Gradle unavailable" note does NOT apply
+  here — local Gradle zip + dependency cache are present.
+
+  BUILD FIXES THIS ROUND: 3 upstream compile defects (all in SettlementSession.java,
+  upstream never type-compiled the host — syntax-only parse missed these):
+    1. line 838 combatPermitted(...) param type `WorkDirector.Task` -> `WorkDirector.Ledger.Task`
+       (Task is nested inside WorkDirector.Ledger; w.task field is Ledger.Task).
+    2. line 3486 inner `var demand` shadowed outer `int demand` (for-loop body,
+       line 3473) -> renamed `depositDemand` (incl. uses on 3487/3490).
+    3. line 3489 lambda param `n` collided with outer `int n` -> renamed `k`.
+  NOTE: previous M72e fix (TemporarySupportSession.recoveryAttempted field) is
+  absorbed upstream in M75f — verified present, no re-fix needed.
+
+CORE REGRESSION (javac --release 17 + java -ea): 125/125 PASS, exit 0
+PYTHON TOOLS (unittest discover tools/test_*.py): 77/77 PASS
+JAR JAVA SYNTAX: upstream parsed 305 sources, errors=0
+
+HOST BUILD: PASS (18s, cached deps)
+  ./gradlew clean build -> BUILD SUCCESSFUL (JAVA_HOME pinned to JDK21).
+  Reminder: system default JAVA_HOME is JDK 25 -> gradlew fails with
+  "Unsupported class file major version 69"; must set JAVA_HOME=.../jdk-21.0.2.
+  Output: build/libs/skylyn-minecraft-neoforge-0.1.0-alpha.75.5.jar (1.13 MB, 536 classes)
+  Build gate: version consistent; 24 REQUIRED_CLASSES all present;
+  tools/build_gate.py --verify-only -> JAR IDENTITY PASSED,
+  SHA256=05d475404a1c6296a1e042b4065ca18bbf8d963d1fbe33a8f9b35af6dcddcc04
+  Only 2 deprecation warnings (EventBusSubscriber.bus / Bus) — non-fatal.
+
+INSTALLED TO GAME INSTANCE
+  Target: E:/LocalGames/Minecraft/Minecraft-1.21.1/.minecraft/
+          versions/1.21.1-NeoForge_21.1.252/mods/skylyn-minecraft-neoforge-0.1.0-alpha.75.5.jar
+  Old M72e jar (alpha.72.4) REMOVED first (only one version installed).
+  PCL2 version-isolated instance; mods dir lives inside the version folder.
+  Game: MC 1.21.1 / NeoForge 21.1.252 — compatible with mods.toml range [21.1,21.2).
+  MD5 verified identical to build output: 291e5cadd386907fd32605f8b99986d7
+  No other mods present (clean test environment).
+
+STATUS: awaiting real-host testing by user (manual). Upstream status BLOCKED
+  (build env) — claims NO host build, NO server run, NO gameplay acceptance;
+  autonomy_pass stays null. Suggested path (M75F-ACCEPTANCE.md):
+  - Game JVM flag -Dskylyn.research.snapshot=true if collecting evidence.
+  - /skylyn version -> alpha.75.5 in a fresh world.
+  - Focus per upstream: combat execution chain (melee re-check at arrival,
+    ranged bow holders, ranged_launch vs ranged_damage receipts), 16-actor
+    blocking causes, duplicate targets, sampling stalls, exploration yield,
+    resource recovery, planting/harvest cycle, shared-material requests/deposits,
+    road building, return journey, actual combat & recovery.
+  - Automated (needs installed NeoForge dedicated-server template):
+    python tools/playability_suite.py --template "<server>" --output "M75f-results"
+      --ticks 24000 --execute-disposable-worlds  (1/4/16 actors, seed 7142026)
+  - Offline log summary: python tools/settlement_evidence.py <debug.log>
+  No runtime result claimed this round.
+
+Toolchain: JDK 21.0.2 C:/Users/haojun0823/.jdks/jdk-21.0.2
+           Gradle 8.10.2 (wrapper -> local zip)
+           Net: tools/proxy_bridge.py (rewrites blocked maven.neoforged.net CONNECT to CDN IP)
+
+-----------------------------------------------------------------------------
+HISTORY — M72e / 0.1.0-alpha.72.4 integrated settlement validation candidate — 2026-12-20
+-----------------------------------------------------------------------------
+  Core 106/106, Python 58/58, host build PASS, JAR 984K/476 classes,
+  SHA256=585e13f823af6e61a374633a3e195ce61d46bfe2888e3a94f2d240240ef16fad.
+  Fixed upstream compile defect: TemporarySupportSession.recoveryAttempted field.
+
+-----------------------------------------------------------------------------
+HISTORY — M71e / 0.1.0-alpha.71.4 playability-acceptance candidate — 2026-12-20
+-----------------------------------------------------------------------------
+  Core 98/98, Python 55/55, host build PASS, JAR 927K/463 classes,
+  SHA256=de72bc8181d0dd23332873b7ccab4a95f5a29876eff88c99ea7ebdd866c79bb4.
+  Playability/acceptance-evidence release (SKYLYN_EFFECT research mode,
+  playability_evidence.py, playability_suite.py). No build fixes needed upstream.
+  spawn_survival 0-actor diagnostic instrumentation cleaned up.
+
   Merged m72e.zip over the repo (core 228 src files incl. tests, 44 host src files).
   Up from M71e. Bundles M72a-e milestones — a large integration candidate:
     - M72a: purposeful exploration re-tasking, ResourceBatchAdvisor vertical

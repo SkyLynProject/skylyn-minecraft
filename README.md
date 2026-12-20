@@ -1,3 +1,75 @@
+# M75f / alpha.75.5 — 基础玩法整合复验候选
+
+参见 `M75F-STATUS.md`、`M75F-VALIDATION.txt`、`M75F-ACCEPTANCE.md`。完整构建门禁因Gradle不可用退出2，宿主类型编译和实机复验尚未完成。
+
+# M75e / alpha.75.4 — 原版弓箭与受约束远程防御候选
+
+参见 `M75E-STATUS.md`、`M75E-VALIDATION.txt`。未完成宿主类型编译及实机测试，不代表完整战斗能力。
+
+# M75d / alpha.75.3 — 精确材料需求与工程复查候选
+
+参见 `M75D-STATUS.md`、`M75D-VALIDATION.txt`。未完成宿主类型编译及实机测试，不代表完整工业或功能建筑。
+
+# M75c / alpha.75.2 — 农田维护与配对喂养候选
+
+参见 `M75C-STATUS.md`、`M75C-VALIDATION.txt`。未完成宿主类型编译及实机测试，不代表完整畜牧或食物自给。
+
+# M75b / alpha.75.1 — 高处可达性与地下返回候选
+
+参见 `M75B-STATUS.md`、`M75B-VALIDATION.txt`。未完成宿主类型编译及实机测试。
+
+# M75a / alpha.75.0 — 采集过程分段回收候选
+
+参见 `M75A-STATUS.md`、`M75A-VALIDATION.txt`。保持M74f验收门禁；未完成宿主类型编译与实机测试。
+
+# M74f / alpha.74.5 — 基础玩法综合验收候选
+
+参见 `M74F-STATUS.md`、`M74F-VALIDATION.txt`、`M74F-ACCEPTANCE.md`。完整构建门禁因Gradle缺失退出2，宿主类型编译与真实游戏验收未完成。
+
+# M74e / alpha.74.4 — 装备供给与受约束的近战防御候选
+
+参见 `M74E-STATUS.md`、`M74E-VALIDATION.txt`。尚未完成宿主类型编译及实机验收；远程战斗未实现。
+
+# M74d / alpha.74.3 — 多格工程与共享通道试点
+
+参见 `M74D-STATUS.md`、`M74D-VALIDATION.txt`。宿主编译及实机验收尚未完成。
+
+# M74c / alpha.74.2 — 农业供给与原生动物喂养候选
+
+参见 `M74C-STATUS.md`、`M74C-VALIDATION.txt`。未完成宿主类型编译及实机验收，不代表完整畜牧。
+
+# M74b / alpha.74.1 — 林业再生与裸露资源采集候选
+
+参见 `M74B-STATUS.md`、`M74B-VALIDATION.txt`。宿主编译及实机验收尚未完成。
+
+# M74a / alpha.74.0 — 基础玩法整合审查候选
+
+参见 `M74A-STATUS.md`、`M74A-VALIDATION.txt`、`M74A-ACCEPTANCE.md`。宿主编译与实机验收尚未完成。
+
+# M73e / alpha.73.5 — 观察地图与功能空间候选
+
+参见 `M73E-STATUS.md`、`M73E-ACCEPTANCE.md`。未完成宿主类型编译及实机验收。
+
+# M73d / alpha.73.4 — 集体工作量与能力覆盖协调
+
+参见 `M73D-STATUS.md`。以原版基础玩法为首要目标，未完成宿主类型编译及实机验收。
+
+# M73c / alpha.73.3 — 可核验的多步局部生产规划
+
+参见 `M73C-STATUS.md`。以原版基础玩法为首要验收目标；未完成宿主类型编译与实机验收。
+
+# M73b / alpha.73.2 — 基础操作过程候选
+
+参见 `M73B-STATUS.md`。以原版基础玩法为首要验收目标；未完成宿主类型编译和实机验收。
+
+# M73a-R1 / alpha.73.1 — 独立能力契约候选
+
+参见 `M73A-R1-STATUS.md`。以M73a地图及独立目标协调为基线，未完成宿主类型编译及实机验收。
+
+# M73a / alpha.73.0 — L3独立目标与L0观察地图候选
+
+参见 `M73A-STATUS.md`。尚未完成宿主类型编译及实机验收。
+
 # M72e / alpha.72.4 — 综合实机验收候选
 
 参见 `M72E-TEST.md`、`M72E-STATUS.md`。尚未完成NeoForge宿主类型编译和实机验收。

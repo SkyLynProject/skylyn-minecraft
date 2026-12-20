@@ -3,7 +3,7 @@ import java.util.*;
 /** Experimental settlement-specific L0 demand advice, L1 goal portfolio and L3 scope check.
  * No host APIs. Thresholds are configurable research policy, not game mechanics. */
 public final class SettlementPolicy {
- public enum Purpose { FACILITY, EQUIP, SUPPLY, DELIVER, RECOVER, SURVEY, INFRASTRUCTURE, INSPECT, CULTIVATE, REBALANCE, PLAYER_AID }
+ public enum Purpose { FACILITY, EQUIP, SUPPLY, DELIVER, RECOVER, SURVEY, INFRASTRUCTURE, INSPECT, CULTIVATE, REBALANCE, PLAYER_AID, REFOREST, HUSBANDRY }
  public record Goal(Purpose purpose,String subject,int quantity,int priority,boolean delivery,int concurrency,int ceiling) {
   public Goal { Objects.requireNonNull(purpose); Objects.requireNonNull(subject); if(quantity<1||concurrency<1||ceiling<quantity)throw new IllegalArgumentException(); }
   public Goal(Purpose purpose,String subject,int quantity,int priority,boolean delivery,int concurrency){this(purpose,subject,quantity,priority,delivery,concurrency,Integer.MAX_VALUE);}
@@ -89,6 +89,8 @@ public final class SettlementPolicy {
    case RECOVER -> (o.kind()==WorkDirector.Kind.PICKUP||o.kind()==WorkDirector.Kind.HAUL&&!o.taking())&&same;
    case INFRASTRUCTURE -> o.kind()==WorkDirector.Kind.ROAD||o.kind()==WorkDirector.Kind.LIGHT||o.kind()==WorkDirector.Kind.PRODUCE&&"torch".equals(o.product());
    case SURVEY -> o.kind()==WorkDirector.Kind.SCOUT;
+   case HUSBANDRY -> o.kind()==WorkDirector.Kind.FEED_ANIMAL;
+   case REFOREST -> o.kind()==WorkDirector.Kind.REPLANT||o.kind()==WorkDirector.Kind.PICKUP&&"sapling".equals(o.product())||o.kind()==WorkDirector.Kind.HAUL&&o.taking()&&"sapling".equals(o.product());
    case INSPECT -> o.kind()==WorkDirector.Kind.INSPECT&&same;
    case CULTIVATE -> switch(o.kind()){
     case SEED_GATHER,TILL,PLANT,HARVEST -> true;

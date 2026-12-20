@@ -124,11 +124,18 @@ def main():
             if row.get("exit_code") in (130,-2):break
             if row.get("run_dir") and json.loads((pathlib.Path(row["run_dir"])/"summary.json").read_text(encoding="utf-8")).get("reason")=="interrupted":break
         result["all_runtime_windows_qualified"]=len(result["cases"])==len(plan["cases"]) and all(row.get("exit_code")==0 and row.get("evidence",{}).get("runtime_qualified") and not row["evidence"]["invalid_records"] and not row["evidence"]["duplicate_records"] and not row["evidence"]["missing_task_boundaries"] and not row["evidence"]["repeated_terminal_records"] for row in result["cases"])
+        result["all_organization_samples_reconciled"]=len(result["cases"])==len(plan["cases"]) and all(
+            row.get("sample_metrics",{}).get("organization",{}).get("status")=="OBSERVED"
+            and row["sample_metrics"]["organization"]["group_workload_matching_samples"]>0
+            and row["sample_metrics"]["organization"]["group_workload_mismatching_samples"]==0
+            and row["sample_metrics"]["organization"]["group_workload_missing_samples"]==0 for row in result["cases"])
+        result["all_integration_receipts_consistent"]=len(result["cases"])==len(plan["cases"]) and all(
+            row.get("settlement_evidence",{}).get("diagnostic_error_count")==0 for row in result["cases"])
         result["note"]="Runtime/evidence coverage only. Missing ability evidence stays NOT_OBSERVED, never an autonomy pass. Different sizes are not controlled route benchmarks."
         save()
         evidence_bundle(out)
         print("Results:",out/"suite-results.json")
         print("Evidence bundle:",out/"evidence.zip")
-        return 0 if result["all_runtime_windows_qualified"] else 2
+        return 0 if result["all_runtime_windows_qualified"] and result["all_organization_samples_reconciled"] and result["all_integration_receipts_consistent"] else 2
     except (OSError,ValueError,KeyError,TypeError,subprocess.CalledProcessError) as ex:print("SUITE BLOCKED:",ex,file=sys.stderr);return 2
 if __name__=="__main__":sys.exit(main())

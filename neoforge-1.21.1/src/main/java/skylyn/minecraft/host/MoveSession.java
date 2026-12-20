@@ -33,7 +33,7 @@ final class MoveSession implements AutoCloseable {
  private enum EdgeCheck { CLEAR, BLOCKED, THREAT_DENSITY_LIMIT }
  private static final class Job {
  final SkyLynMod.Actor actor;final ServerLevel level;final BlockPos target;final UUID ignoredThreat;final long deadline;
- final NavigationEvidence memory;
+ final NavigationEvidence memory;final CapabilityProcess process;
  Scan scan;int fullScanWaits;Future<VoxelSearch.Answer> future;RouteContinuation.Ticket ticket;boolean fullScanPlan,lookaheadPlan;
  BlockPos stepOrigin,step;long stepDeadline,waitSince=-1,lastProgressTick,nextLookaheadTick,lastMotionTick;double bestStepDistance;
  String reservedCell;int uninterruptedTransitions,peerWaits,driveTicks,waitTicks,scanTicks,searchTicks,peerWaitTicks,otherWaitTicks,cachePlans,lookaheadPlans,lookaheadAccepted,scannedCells;
@@ -41,7 +41,7 @@ final class MoveSession implements AutoCloseable {
  final ArrayDeque<Cell> route=new ArrayDeque<>();final Set<Cell> visitedWaypoints=new HashSet<>();
  Cell pendingWaypoint,lookaheadAttempted;int failures;
  Job(SkyLynMod.Actor a,ServerLevel l,BlockPos p,UUID ignored,long t,NavigationEvidence memory){
-   actor=a;level=l;target=p.immutable();ignoredThreat=ignored;deadline=t+2400;lastMotionTick=t;lastMotionPosition=a.position();this.memory=memory;
+   actor=a;level=l;target=p.immutable();ignoredThreat=ignored;deadline=t+2400;lastMotionTick=t;lastMotionPosition=a.position();this.memory=memory;this.process=new CapabilityProcess(a.getUUID(),"skylyn:move",l.dimension().location()+":"+p.toShortString(),t);
  }
  }
  private static final List<Cell> SCAN_OFFSETS=scanOffsets();
@@ -67,6 +67,9 @@ final class MoveSession implements AutoCloseable {
  MoveSession(ThreadPoolExecutor pool){worker=pool;}
  static boolean supported(BlockPos a,BlockPos b){return a.distSqr(b)<=1024&&Math.abs(a.getY()-b.getY())<=8;}
  boolean active(SkyLynMod.Actor a){return jobs.containsKey(a.getUUID());}
+ CapabilityProcess process(SkyLynMod.Actor a){var j=jobs.get(a.getUUID());return j==null?null:j.process;}
+ boolean ownsProcess(SkyLynMod.Actor a,CapabilityProcess p){return p!=null&&process(a)==p;}
+
  String status(SkyLynMod.Actor a){return active(a)?"ACTIVE":statuses.getOrDefault(a.getUUID(),"IDLE");}
  String diagnostic(SkyLynMod.Actor a){var j=jobs.get(a.getUUID());return j==null?status(a):
     "target="+j.target.toShortString()+" phase="+(j.step!=null?"DRIVE":j.waitSince>=0?"PEER_WAIT":j.future!=null?"SEARCH":j.route.isEmpty()?"OBSERVE":"ROUTE")+" edges="+j.route.size()+" continuous="+j.uninterruptedTransitions+" retries="+j.failures+" peer_waits="+j.peerWaits;}
@@ -409,10 +412,12 @@ final class MoveSession implements AutoCloseable {
  private void cancelPlan(Job j){
    if(j.future!=null)j.future.cancel(true);j.future=null;j.ticket=null;j.lookaheadPlan=false;
  }
- void stop(SkyLynMod.Actor a){var j=jobs.remove(a.getUUID());if(j!=null){releaseStep(j);cancelPlan(j);
+ void stop(SkyLynMod.Actor a){var j=jobs.remove(a.getUUID());if(j!=null){j.process.cancel(tick,"STOPPED");releaseStep(j);cancelPlan(j);
    var cached=caches.get(a.getUUID());if(cached!=null&&cached.evidence()==j.memory)caches.put(a.getUUID(),new Cache(j.level,j.memory,tick));
    }halt(a);statuses.put(a.getUUID(),"STOPPED");}
  private void finish(Job j,String s){
+   if(jobs.get(j.actor.getUUID())!=j)return;
+   j.process.finish(tick,s.equals("ARRIVED")?CapabilityProcess.State.OBSERVED:CapabilityProcess.State.BLOCKED,s.equals("ARRIVED")?1:0,s);
    SkyLynMod.LOG.info("SKYLYN_MOVE actor="+j.actor.getUUID()+" target="+j.target.toShortString()+" result="+s+" continuous="+j.uninterruptedTransitions+" retries="+j.failures+" peer_waits="+j.peerWaits+" drive_ticks="+j.driveTicks+" wait_ticks="+j.waitTicks+" distance="+Math.round(j.traveled*100)/100.0
      +" scan_ticks="+j.scanTicks+" search_ticks="+j.searchTicks+" peer_wait_ticks="+j.peerWaitTicks+" other_wait_ticks="+j.otherWaitTicks+" scanned_cells="+j.scannedCells+" cache_plans="+j.cachePlans+" lookahead_plans="+j.lookaheadPlans+" lookahead_accepted="+j.lookaheadAccepted);
    stop(j.actor);statuses.put(j.actor.getUUID(),s);

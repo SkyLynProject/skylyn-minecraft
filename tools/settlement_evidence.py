@@ -2,7 +2,7 @@
 Reports host receipts, not independent proof of a complete tree, crash safety or autonomy.
 A missing opportunity is NOT_OBSERVED, not success or failure.
 """
-import argparse, collections, json, pathlib, re
+import argparse, collections, json, pathlib, re, math
 from server_research import EVENT
 from movement_evidence import analyze as movement
 
@@ -14,6 +14,7 @@ def analyze(lines):
     capacity=collections.Counter();stock=collections.Counter();base={}
     placed={};support=collections.Counter();batch={};respawns=[];invalid=[]
     task_results={};idle=collections.Counter()
+    workload={};assignments=collections.Counter();processes={};process_counts=collections.Counter();plans=collections.Counter();layout={};survey_sectors=collections.Counter();forest=collections.Counter();husbandry=collections.Counter();engineering=collections.Counter();engineering_cells=set();defense=collections.Counter();equipment=collections.Counter();recovery=collections.Counter();recovery_totals={};returns=collections.Counter();material=collections.Counter();ranged=collections.Counter();ranged_ids=set()
     for line in lines:
         if (m:=SUPPORT.search(line)):
             actor,event,pos,item=m.groups()
@@ -59,11 +60,123 @@ def analyze(lines):
             if (gain:=re.search(r"\brelevant=(\d+)",detail)):
                 surveys["gain" if int(gain.group(1))>0 else "no_gain"]+=1
                 surveys["relevant_facts"]+=int(gain.group(1))
+        if event=="L2_WORKLOAD":
+            group=groups.get(actor,actor)
+            if (match:=re.search(r"\bgroup=(\S+)",detail)):group=match.group(1)
+            if (match:=re.search(r"\blanes=\{([^}]*)\}",detail)):
+                try:
+                    counts={}
+                    for part in match.group(1).split(","):
+                        if not part.strip():continue
+                        key,val=part.strip().rsplit("=",1);n=int(val)
+                        if not key or n<0 or key in counts:raise ValueError("lane")
+                        counts[key]=n
+                    workload[group]={"tick":int(tick),"lanes":counts}
+                except ValueError:invalid.append("malformed workload")
+        if event=="L2_WORK_ASSIGNED":
+            if (match:=re.search(r"\blane=(\S+)",detail)):assignments[match.group(1)]+=1
+        if event=="L4_PROCESS_RESULT":
+            match=re.search(r"\bid=(\S+) capability=(\S+) state=(\S+) confirmed=(\d+) reason=(.*)",detail)
+            if match:
+                ident,cap,state,qty,reason=match.groups()
+                receipt=(actor,task,cap,state,int(qty),reason)
+                if state not in ("OBSERVED","BLOCKED","CANCELLED","UNCONFIRMED"):
+                    invalid.append("nonterminal process receipt: "+ident)
+                elif ident in processes:
+                    if processes[ident]!=receipt:invalid.append("conflicting process receipt: "+ident)
+                else:
+                    processes[ident]=receipt;process_counts[cap+":"+state]+=1
+            else:invalid.append("malformed process receipt")
+        if event in ("L3_PLAN_SELECTED","L3_PLAN_ADVANCED","L3_PLAN_RECHECK"):plans[event]+=1
+        if event=="BASE_LAYOUT":
+            fields=dict(re.findall(r"\b(connected|access|warehouse|workshop)=(\d+)",detail))
+            if len(fields)==4:layout[groups.get(actor,actor)]={"tick":int(tick),**{k:int(n) for k,n in fields.items()}}
+        if event=="SURVEY_RESULT":
+            for key in ("map_gain","actor_sector_entries","shared_sector_delta"):
+                if (match:=re.search(r"\b"+key+r"=(-?\d+)",detail)):survey_sectors[key]+=int(match.group(1))
         if event=="SEED_YIELD":
             if (qty:=re.search(r"\bquantity=(\d+)",detail)):
                 seeds["sources"]+=1;seeds["units"]+=int(qty.group(1));seeds["zero_yield"]+=int(qty.group(1)=="0")
+        if event=="ENGINEERING_RECHECK":engineering["recheck_reports"]+=1
+        if event in ("ENGINEERING_PLANNED","ENGINEERING_TERMINAL"):
+            engineering[event]+=1
+            if event=="ENGINEERING_TERMINAL" and "accepted=true" in detail:engineering["accepted_reported"]+=1
+        if event in ("ENGINEERING_PLACED","ENGINEERING_INVALIDATED","ENGINEERING_UNCONFIRMED"):
+            ident=re.search(r"\bproject=(\S+)",detail)
+            cell=re.search(r"\bsite=(.*?)(?: material=|$)",detail)
+            if ident and cell:
+                key=(ident.group(1),cell.group(1))
+                if key not in engineering_cells:
+                    engineering_cells.add(key);engineering[event]+=1
+            else:invalid.append("malformed engineering cell receipt")
+        if event=="RANGED_REPORT":
+            fields=dict(re.findall(r"\b(combat|target|projectile|launched|state|damage|status)=(\S+)",detail))
+            try:
+                key=(actor,task,fields["combat"])
+                amount=float(fields["damage"])
+                if fields["launched"] not in ("true","false") or not math.isfinite(amount) or amount<0 or key in ranged_ids:
+                    raise ValueError("invalid or duplicate ranged report")
+                if fields["state"]=="DAMAGE_OBSERVED" and (fields["launched"]!="true" or fields["projectile"]=="none" or amount<=0):
+                    raise ValueError("missing ranged evidence")
+                ranged_ids.add(key);ranged["reports"]+=1
+                if fields["launched"]=="true":ranged["launches"]+=1
+                if fields["state"]=="DAMAGE_OBSERVED":ranged["confirmed_damage_events"]+=1
+                else:ranged["no_confirmed_damage"]+=1
+            except (ValueError,KeyError):invalid.append("invalid ranged report")
+        if event=="DEFENSE_ADVICE":
+            fields=dict(re.findall(r"\b(engage|slot|strong)=(true|false)",detail))
+            if "engage" in fields:
+                defense["advice_engage" if fields["engage"]=="true" else "advice_evade"]+=1
+                if fields.get("slot")=="false":defense["capacity_limited"]+=1
+        if event=="COMBAT_REPORT":
+            if (result:=re.search(r"\bstatus=(\S+)\s*$",detail)):defense["reported_"+result.group(1)]+=1
+        if event=="EQUIPMENT_READY":
+            if (qty:=re.search(r"\bcount=(\d+)",detail)):equipment["reported_changes"]+=int(qty.group(1))
+            equipment["maintenance_events"]+=1
+        if event=="ANIMAL_FEED":husbandry["feed_observed"]+=1
+        if event=="ANIMAL_PAIR_STARTED":husbandry["pair_started"]+=1
+        if event=="ANIMAL_PAIR_READY":
+            husbandry["pair_ready"]+=1
+            if "same_mission_first_feed=true" in detail:husbandry["pair_both_fed_same_mission"]+=1
+        if event=="ANIMAL_PAIR_ABANDONED":husbandry["pair_abandoned"]+=1
+        if event=="ANIMAL_SIGHTING":
+            husbandry["sighting_events"]+=1
+            if "juvenile=true" in detail:husbandry["juvenile_sighting_events"]+=1
+        if event in ("FOREST_STUMP","FOREST_REPLANTED"):forest[event]+=1
         if event.startswith("PLOT_") or event=="FARM_BLOCKED":farm[event]+=1
         if event.startswith("SUPPORT_"):support[event]+=1
+        if event=="MATERIAL_DEMAND":material["requests"]+=1
+        if event=="MATERIAL_WAIT":material["wait_reports"]+=1
+        if event=="MATERIAL_DEPOSIT_OBSERVED":
+            match=re.search(r"\bquantity=(\d+)\b",detail)
+            if match and 0<int(match.group(1))<=16 and "receipt_only=true" in detail:
+                material["deposit_receipts"]+=1;material["deposited_units"]+=int(match.group(1))
+            else:invalid.append("malformed material deposit receipt")
+        if event=="RESOURCE_RETURN_BEGIN":returns["begins"]+=1
+        if event=="RESOURCE_RETURN_LEG":returns["attempted_legs"]+=1
+        if event=="RESOURCE_RETURN_RESULT":
+            match=re.search(r"\bstatus=(ARRIVED|BLOCKED|INTERRUPTED)\b",detail)
+            if match:returns[match.group(1).lower()]+=1
+            else:invalid.append("malformed resource return result")
+        if event=="RESOURCE_RECOVERY_BEGIN":
+            match=re.search(r"\brequested=(\d+) observed_entities=(\d+) previously_recovered=(\d+) resume=(true|false)",detail)
+            if match:
+                requested,entities,previous=map(int,match.groups()[:3])
+                if 0<requested<=16-previous and 0<entities<=32:
+                    recovery["slice_begins"]+=1
+                    recovery["intermediate_begins"]+=int(match.group(4)=="true")
+                else:invalid.append("invalid recovery begin budget")
+            else:invalid.append("malformed recovery begin")
+        if event=="RESOURCE_RECOVERY_RESULT":
+            match=re.search(r"\bconfirmed=(\d+) cumulative=(\d+) reason=",detail)
+            if match:
+                qty,total=map(int,match.groups());key=(actor,task)
+                previous=recovery_totals.get(key,0)
+                if 0<=qty<=total<=16 and total==previous+qty:
+                    recovery_totals[key]=total;recovery["slice_results"]+=1
+                    recovery["confirmed_units"]+=qty;recovery["zero_yield_slices"]+=int(qty==0)
+                else:invalid.append("inconsistent recovery cumulative receipt")
+            else:invalid.append("malformed recovery result")
         if event=="RESOURCE_PROCESS_CONTINUE":
             if (method:=re.search(r"\bmethod=(\w+)",detail)):support["continue_"+method.group(1)]+=1
         if event=="IDLE_REASON":idle[detail.split(" ",3)[-1]]+=1
@@ -79,13 +192,15 @@ def analyze(lines):
     return {"actors":len(actors),"decisions":dict(decisions),"reported_results":dict(results),
       "scout_decision_fraction":decisions["SCOUT"]/total if total else None,
       "survey":dict(surveys),"seed":dict(seeds),"farm":dict(farm),"base_reports":base,
+      "latest_workload_by_group":workload,"assignment_events":dict(assignments),"unique_process_receipts":dict(process_counts),
+      "forest_receipts":dict(forest),"husbandry_receipts":dict(husbandry),"engineering_receipts":dict(engineering),"defense_receipts":dict(defense),"equipment_receipts":dict(equipment),"plan_events":dict(plans),"latest_layout_by_group":layout,"survey_cache_events":dict(survey_sectors),
       "support":dict(support),"unmatched_placed_receipts":[{"actor":a,"pos":pos,"item":item} for (a,pos),item in sorted(placed.items())],
-      "resource_steps":sum(map(len,batch.values())),"multi_step_tasks_reported_success":finished_multi,
+      "ranged_receipts":dict(ranged),"material_demand_receipts":dict(material),"resource_return_receipts":dict(returns),"resource_recovery_receipts":dict(recovery),"resource_steps":sum(map(len,batch.values())),"multi_step_tasks_reported_success":finished_multi,
       "capacity_reports_by_store":dict(capacity),"positive_stock_delta_by_store":dict(stock),
       "respawn_receipts":respawns,"respawn_consistent_receipts":sum(r["receipt_consistent"] for r in respawns),
       "idle_reasons":dict(idle.most_common(20)),"diagnostic_errors":invalid[:50],"diagnostic_error_count":len(invalid),
       "movement":movement(lines,actors),"autonomy_pass":None,
-      "note":"Counts are host receipts in supplied log, not a controlled comparison. Unmatched support placements may be in progress or missing log segments. No respawn receipt means NOT_OBSERVED. No automatic release verdict."}
+      "note":"Counts are host receipts in supplied log, not a controlled comparison. Unmatched support placements may be in progress or missing log segments. No respawn receipt means NOT_OBSERVED. Workloads are latest reported samples, not duration; assignment events are not concurrent membership. Map sector entries can include re-entry after eviction. No automatic release verdict."}
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("log",type=pathlib.Path);a=p.parse_args()
     print(json.dumps(analyze(a.log.read_text(encoding="utf-8",errors="replace").splitlines()),indent=2))

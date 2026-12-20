@@ -1,0 +1,7 @@
+Core passed: 110/110
+CORE GATE PASSED; HOST NOT TESTED
+
+Python unittest: 58/58 passed
+Parsed 276 Java sources; syntax errors=0
+Host type compilation: NOT RUN (Gradle unavailable)
+Real server: NOT RUN

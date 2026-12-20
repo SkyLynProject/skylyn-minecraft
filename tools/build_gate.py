@@ -9,12 +9,19 @@ def check_versions(root=ROOT):
     files={
         host/"build.gradle":r"(?m)^version\s*=\s*'([^']+)'",
         host/"src/main/resources/META-INF/neoforge.mods.toml":r'(?m)^version="([^"]+)"',
-        host/"src/main/java/skylyn/minecraft/host/SkyLynMod.java":r"SkyLyn M72e / ([^;]+);",
+        host/"src/main/java/skylyn/minecraft/host/SkyLynMod.java":r"SkyLyn M75f / ([^;]+);",
     }
     for path,pattern in files.items():
         match=re.search(pattern,path.read_text(encoding="utf-8"))
         if not match or match.group(1)!=VERSION:
             raise ValueError(f"Version mismatch: {path}")
+REQUIRED_CLASSES=(
+    "core/RecipeNeedAdvisor","core/CapabilityRegistry","core/CapabilityProcess",
+    "core/CapabilitySequence","core/LocalProductionPlan","core/CollectiveWorkAdvisor",
+    "core/SettlementSpaceAdvisor","core/MissionProgressBudget","core/ForestMemory","core/HusbandryAdvisor","core/EngineeringProject","core/EquipmentAdvisor","core/ResourceRecovery","core/ReturnJourney","core/BreedingPlan","core/MaterialDemandBoard","core/RangedEvidence",
+    "host/SettlementSession","host/NutritionCapability","host/MoveSession",
+    "host/PickupSession","host/MiningSession","host/CombatSession",
+)
 def verify_jar(directory, version=VERSION):
     valid=[]
     for jar in sorted(directory.glob("*.jar")):
@@ -25,8 +32,8 @@ def verify_jar(directory, version=VERSION):
             meta=z.read("META-INF/neoforge.mods.toml").decode()
             if 'modId="skylyn_minecraft"' not in meta or f'version="{version}"' not in meta:
                 raise ValueError(f"Stale or wrong runtime JAR: {jar.name}")
-            if "skylyn/minecraft/core/RecipeNeedAdvisor.class" not in names:
-                raise ValueError(f"Missing integrated core: {jar.name}")
+            missing=[c for c in REQUIRED_CLASSES if "skylyn/minecraft/"+c+".class" not in names]
+            if missing:raise ValueError(f"Missing integrated classes: {jar.name}: {missing}")
             valid.append(jar)
     if len(valid)!=1: raise ValueError(f"Expected exactly one runtime JAR, got {len(valid)}")
     return valid[0]

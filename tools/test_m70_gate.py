@@ -1,5 +1,5 @@
 import pathlib, tempfile, unittest, zipfile
-from build_gate import check_versions, verify_jar, VERSION
+from build_gate import check_versions, verify_jar, VERSION, REQUIRED_CLASSES
 from server_research import experiment_gate, evaluate
 def register(a,t=1,profile="FULL"):
     return f"SKYLYN_WORK tick={t} actor={a} task=none event=REGISTER pos=0,0,0 group=g profile={profile}"
@@ -39,7 +39,8 @@ class GateTest(unittest.TestCase):
                 with zipfile.ZipFile(d/name,"w") as z:
                     z.writestr("META-INF/neoforge.mods.toml",f'modId="skylyn_minecraft"\nversion="{v}"')
                     z.writestr("skylyn/minecraft/host/SkyLynMod.class",b"fixture")
-                    if core:z.writestr("skylyn/minecraft/core/RecipeNeedAdvisor.class",b"fixture")
+                    if core:
+                        for cls in REQUIRED_CLASSES:z.writestr("skylyn/minecraft/"+cls+".class",b"fixture")
             jar("test.jar",VERSION)
             self.assertEqual(verify_jar(d).name,"test.jar")
             jar("stale.jar","0.1.0-alpha.67.0")

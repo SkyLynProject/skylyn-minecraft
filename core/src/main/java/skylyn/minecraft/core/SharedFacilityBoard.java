@@ -14,7 +14,7 @@ public final class SharedFacilityBoard<T> {
    if(until<now||!mayBuild(role,actor,now))return false;leases.put(role,new Lease(actor,until));return true;
  }
  public boolean confirm(String role,UUID actor,T site,long now){
-   var p=leases.get(role);if(p==null||p.until<now||!p.owner.equals(actor)||facilities.containsKey(role))return false;
+   var p=leases.get(role);if(p==null||p.until<now||!p.owner.equals(actor)||facilities.containsKey(role)||site==null||facilities.containsValue(site))return false;
    facilities.put(role,Objects.requireNonNull(site));leases.remove(role);return true;
  }
  /** New-session recovery, after current host identity, scope and physical evidence checks. */

@@ -12,15 +12,21 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.BlockHitResult;
 import skylyn.minecraft.core.MiningAdvisor;
 import skylyn.minecraft.core.MiningProgress;
+import skylyn.minecraft.core.CapabilityProcess;
 /** Operator-only vanilla log experiment. No player proxy or automatic loot insertion. */
 final class MiningSession implements AutoCloseable {
- private record Job(SkyLynMod.Actor actor,ServerLevel level,BlockPos pos,BlockState original,Future<MiningAdvisor.Estimate> estimate,skylyn.minecraft.core.ResourceClaims.Claim claim,int slot,net.minecraft.world.item.ItemStack tool,skylyn.minecraft.core.ActionGate.Ticket ticket,boolean support,java.util.function.BooleanSupplier permitted){}
+ private record Job(SkyLynMod.Actor actor,ServerLevel level,BlockPos pos,BlockState original,Future<MiningAdvisor.Estimate> estimate,skylyn.minecraft.core.ResourceClaims.Claim claim,int slot,net.minecraft.world.item.ItemStack tool,skylyn.minecraft.core.ActionGate.Ticket ticket,boolean support,java.util.function.BooleanSupplier permitted,CapabilityProcess process){}
  private final Map<UUID,Job> jobs=new LinkedHashMap<>();
  private final Map<UUID,MiningProgress> progress=new HashMap<>();
  private final Map<UUID,Integer> crackStages=new HashMap<>();
  private final Map<UUID,String> statuses=new HashMap<>();
- private final Map<UUID,Set<UUID>> dropReceipts=new HashMap<>();
+ private final Map<UUID,Set<UUID>> dropReceipts=new HashMap<>();private final Map<UUID,Map<UUID,Integer>> dropQuantities=new HashMap<>();
+ private final Map<UUID,CapabilityProcess> dropReceiptProcesses=new HashMap<>();
  Set<UUID> observedDrops(SkyLynMod.Actor a){return dropReceipts.getOrDefault(a.getUUID(),Set.of());}
+ Set<UUID> observedDrops(SkyLynMod.Actor a,CapabilityProcess process){return process!=null&&dropReceiptProcesses.get(a.getUUID())==process?observedDrops(a):Set.of();}
+ Map<UUID,Integer> observedDropQuantities(SkyLynMod.Actor a,CapabilityProcess process){
+   return process!=null&&dropReceiptProcesses.get(a.getUUID())==process?dropQuantities.getOrDefault(a.getUUID(),Map.of()):Map.of();
+ }
  private Optional<Set<UUID>> nearbyDrops(ServerLevel level,BlockPos p){
    var ids=new HashSet<UUID>();
    for(var e:level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,new net.minecraft.world.phys.AABB(p).inflate(2),x->x.isAlive())){
@@ -75,32 +81,40 @@ final class MiningSession implements AutoCloseable {
    if(claim.isEmpty())return false;
    try{
      var future=CompletableFuture.completedFuture(MiningAdvisor.estimate(evidence));
-     jobs.put(a.getUUID(),new Job(a,l,p.immutable(),state,future,claim.get(),slot,tool,gate.issue(a.getUUID(),claim.get().task(),claim.get().epoch(),tick+1200),support,permitted));statuses.put(a.getUUID(),"PLANNING");return true;
+     jobs.put(a.getUUID(),new Job(a,l,p.immutable(),state,future,claim.get(),slot,tool,gate.issue(a.getUUID(),claim.get().task(),claim.get().epoch(),tick+1200),support,permitted,new CapabilityProcess(a.getUUID(),"skylyn:break_block",l.dimension().location()+":"+p.toShortString(),tick)));statuses.put(a.getUUID(),"PLANNING");return true;
    }catch(RejectedExecutionException ex){claims.release(claim.get());return false;}
  }
  void stop(SkyLynMod.Actor a){
-   var id=a.getUUID();dropReceipts.remove(id);gate.revoke(id);var j=jobs.remove(id);if(j!=null){j.estimate.cancel(true);claims.release(j.claim);clearCracks(j);a.clearPresentation(skylyn.minecraft.core.ActionPresentation.MINE);}
+   var id=a.getUUID();dropReceipts.remove(id);dropQuantities.remove(id);dropReceiptProcesses.remove(id);gate.revoke(id);var j=jobs.remove(id);if(j!=null){j.process.cancel(tick,"STOPPED");j.estimate.cancel(true);claims.release(j.claim);clearCracks(j);a.clearPresentation(skylyn.minecraft.core.ActionPresentation.MINE);}
    var p=progress.remove(id);if(p!=null)p.cancel();statuses.put(id,"STOPPED");
  }
  private void clearCracks(Job j){
    if(crackStages.remove(j.actor.getUUID())!=null)j.level.destroyBlockProgress(j.actor.getId(),j.pos,-1);
  }
  boolean active(SkyLynMod.Actor a){return jobs.containsKey(a.getUUID());}
+ CapabilityProcess process(SkyLynMod.Actor a){var j=jobs.get(a.getUUID());return j==null?null:j.process;}
+ boolean ownsProcess(SkyLynMod.Actor a,CapabilityProcess p){return p!=null&&process(a)==p;}
+ private void terminal(Job j,CapabilityProcess.State state,String reason){
+   if(jobs.get(j.actor.getUUID())!=j)return;
+   j.process.finish(tick,state,state==CapabilityProcess.State.OBSERVED?1:0,reason);
+   stop(j.actor);statuses.put(j.actor.getUUID(),reason);
+ }
+
  String status(SkyLynMod.Actor a){return statuses.getOrDefault(a.getUUID(),"IDLE");}
  void tick(){
    tick++;claims.expire(tick);
    for(var j:List.copyOf(jobs.values())){
      var id=j.actor.getUUID();
-     if((j.slot>=0&&!j.actor.inventory().sameTool(j.slot,j.tool))||!claims.valid(j.claim,tick)||!valid(j.actor,j.level,j.pos,j.original,j.support,j.permitted)){stop(j.actor);statuses.put(id,"INVALIDATED");continue;}
+     if((j.slot>=0&&!j.actor.inventory().sameTool(j.slot,j.tool))||!claims.valid(j.claim,tick)||!valid(j.actor,j.level,j.pos,j.original,j.support,j.permitted)){terminal(j,CapabilityProcess.State.BLOCKED,"INVALIDATED");continue;}
      var p=progress.get(id);
      if(p==null){
        if(!j.estimate.isDone())continue;
        try{
          var e=j.estimate.get();
-         if(e.status()!=MiningAdvisor.Status.SUPPORTED){stop(j.actor);statuses.put(id,e.status().name());continue;}
+         if(e.status()!=MiningAdvisor.Status.SUPPORTED){terminal(j,CapabilityProcess.State.BLOCKED,e.status().name());continue;}
          p=new MiningProgress(e.ticks());progress.put(id,p);
        }catch(InterruptedException ex){Thread.currentThread().interrupt();return;}
-        catch(ExecutionException|CancellationException ex){stop(j.actor);statuses.put(id,"PLANNER_ERROR");continue;}
+        catch(ExecutionException|CancellationException ex){terminal(j,CapabilityProcess.State.BLOCKED,"PLANNER_ERROR");continue;}
      }
      var state=p.advance(true);
      // The arm, displayed inventory tool and crack overlay reflect real admitted progress.
@@ -110,7 +124,7 @@ final class MiningSession implements AutoCloseable {
      if(old==null||old!=stage)j.level.destroyBlockProgress(j.actor.getId(),j.pos,stage);
      if(state==MiningProgress.State.READY&&p.submit()){
        // Native block destruction and loot context, not player break-event parity.
-       if(!gate.admit(j.ticket,j.claim.epoch(),tick)){stop(j.actor);statuses.put(id,"ADMISSION_REJECTED");continue;}
+       if(!gate.admit(j.ticket,j.claim.epoch(),tick)){terminal(j,CapabilityProcess.State.BLOCKED,"ADMISSION_REJECTED");continue;}
        // Explicit tool loot context for the restricted vanilla stone backend.
        // Capture drops before mutation; emit only after confirmed removal.
        try {
@@ -126,17 +140,23 @@ final class MiningSession implements AutoCloseable {
            }
            return accepted;
          });
-       clearCracks(j);jobs.remove(id);progress.remove(id);claims.release(j.claim);
+       clearCracks(j);
        if(result.equals("BLOCK_REMOVED_LOOT_UNVERIFIED")){
          var afterDrops=nearbyDrops(j.level,j.pos);
          if(beforeDrops.isPresent()&&afterDrops.isPresent()){
-           var fresh=new HashSet<>(afterDrops.get());fresh.removeAll(beforeDrops.get());dropReceipts.put(id,Set.copyOf(fresh));
+           var fresh=new HashSet<>(afterDrops.get());fresh.removeAll(beforeDrops.get());dropReceipts.put(id,Set.copyOf(fresh));dropReceiptProcesses.put(id,j.process);
+           var amounts=new HashMap<UUID,Integer>();
+           for(var drop:fresh)if(j.level.getEntity(drop) instanceof net.minecraft.world.entity.item.ItemEntity e&&e.isAlive())amounts.put(drop,e.getItem().getCount());
+           dropQuantities.put(id,Map.copyOf(amounts));
          }
        }
-       statuses.put(id,result);
-       }catch(RuntimeException ex){stop(j.actor);statuses.put(id,"EXECUTION_ERROR_EFFECT_UNKNOWN");}
+       var outcome=result.equals("BLOCK_REMOVED_LOOT_UNVERIFIED")?CapabilityProcess.State.OBSERVED:
+         result.contains("UNKNOWN")||result.contains("UNCONFIRMED")||result.contains("UNVERIFIED")?CapabilityProcess.State.UNCONFIRMED:CapabilityProcess.State.BLOCKED;
+       j.process.finish(tick,outcome,outcome==CapabilityProcess.State.OBSERVED?1:0,result);
+       jobs.remove(id);progress.remove(id);claims.release(j.claim);statuses.put(id,result);
+       }catch(RuntimeException ex){terminal(j,CapabilityProcess.State.UNCONFIRMED,"EXECUTION_ERROR_EFFECT_UNKNOWN");}
      }else statuses.put(id,"MINING ticks="+p.elapsed());
    }
  }
- @Override public void close(){for(var j:List.copyOf(jobs.values()))stop(j.actor);statuses.clear();dropReceipts.clear();}
+ @Override public void close(){for(var j:List.copyOf(jobs.values()))stop(j.actor);statuses.clear();dropReceipts.clear();dropQuantities.clear();dropReceiptProcesses.clear();}
 }

@@ -1,0 +1,11 @@
+Core passed: 113/113
+CORE GATE PASSED; HOST NOT TESTED
+
+Python unittest: 58/58 passed
+Parsed 282 Java sources; syntax errors=0
+
+simulated 4 members: {equipment=1, facilities=1, exploration=1, logistics=1}
+simulated 16 members: {facilities=1, cultivation=3, exploration=3, supply:materials=2, equipment=3, logistics=4}
+PASS: marginal workload ranking, dynamic coverage, projected vs shared stock, reassignment and scope
+Host type compilation: NOT RUN (Gradle unavailable)
+Real server: NOT RUN

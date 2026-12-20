@@ -23,9 +23,21 @@ def parse(line):
         if not integer(a["world_tick"]) or not integer(a["hunger"]) or a["hunger"]>20 or not integer(a["nutrition"]):raise ValueError("actor nutrition")
         if not number(a["health"]) or not number(a["max_health"]) or not 0<=a["health"]<=a["max_health"] or a["max_health"]<=0:raise ValueError("health")
         if not stock(a["plain_stock"]) or not position(a["pos"]) or not isinstance(a["equipment"],dict) or not all(isinstance(k,str) and isinstance(v,str) for k,v in a["equipment"].items()):raise ValueError("actor contents")
+        for key in ("mission_goal","mission_lane","task_kind"):
+            if key in a and (not isinstance(a[key],str) or not a[key]):raise ValueError(key)
+        for key in ("melee_ready","shield_ready","chest_armor_ready","ranged_ready"):
+            if key in a and type(a[key]) is not bool:raise ValueError(key)
+        if "mission_lane" in a and (a["mission"]=="none")!=(a["mission_lane"]=="none"):raise ValueError("mission lane identity")
+        if "task_kind" in a and (a["task"]=="none")!=(a["task_kind"]=="none"):raise ValueError("task kind identity")
     if not unique(actors,"id") or not unique(groups,"id") or {a["group"] for a in actors}!={g["id"] for g in groups}:raise ValueError("group membership")
     for g in groups:
         if not isinstance(g["id"],str) or not g["id"]:raise ValueError("group id")
+        if "workload" in g and not stock(g["workload"]):raise ValueError("workload")
+        if "engineering" in g:
+            e=g["engineering"]
+            if not isinstance(e,dict) or not isinstance(e.get("id"),str) or not e["id"] or not stock(e.get("materials")) or type(e.get("accepted")) is not bool:raise ValueError("engineering")
+            keys=("total","placed","pending","invalidated","unconfirmed")
+            if not all(integer(e.get(k)) for k in keys) or not 1<=e["total"]<=32 or sum(e[k] for k in keys[1:])!=e["total"] or e["accepted"]!=(e["placed"]==e["total"]) or sum(e["materials"].values())!=e["pending"]:raise ValueError("engineering totals")
         for key,flag,fields in (("facilities","loaded",("block",)),("plots","loaded",("soil","crop")),("warehouses","observed",())):
             entries=g[key]
             if not isinstance(entries,list) or len(entries)>256:raise ValueError("site bounds")

@@ -46,6 +46,8 @@ public final class SkyLynMod {
    NeoForge.EVENT_BUS.addListener(this::humanPlace);
    NeoForge.EVENT_BUS.addListener(this::humanInteract);
    NeoForge.EVENT_BUS.addListener(this::actorDeath);
+   NeoForge.EVENT_BUS.addListener(this::scopedArrowImpact);
+   NeoForge.EVENT_BUS.addListener(this::scopedArrowDamage);
  }
  private void actorDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent e){
    if(settlement!=null&&e.getEntity() instanceof Actor a&&a.level() instanceof net.minecraft.server.level.ServerLevel
@@ -68,6 +70,13 @@ public final class SkyLynMod {
      HumanProtection.touch(l,e.getPos());
    }
  }
+ private void scopedArrowImpact(net.neoforged.neoforge.event.entity.ProjectileImpactEvent e){
+   if(combat!=null)combat.impact(e);
+   else if(e.getProjectile().level() instanceof net.minecraft.server.level.ServerLevel&&e.getProjectile().getTags().contains(CombatSession.RANGED_TAG)){
+     e.setCanceled(true);e.getProjectile().discard();
+   }
+ }
+ private void scopedArrowDamage(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post e){if(combat!=null)combat.rangedDamage(e);}
  private void started(ServerStartedEvent e){perfSamples=0;perfSum=perfMax=perfMove=perfProduction=perfSettlement=perfWindowStart=0;HumanProtection.open(e.getServer());MiningAuthority.clear();cognition=new java.util.concurrent.ThreadPoolExecutor(4,4,0,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<>(64),new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());session=new MoveSession(cognition);maintenance=new MaintenanceSession(this::legacyBusy,this::legacyOtherBusy,session,cognition);pickup=new PickupSession(cognition,session);mining=new MiningSession(cognition);production=new ProductionSession(cognition);production.warm(e.getServer().overworld());gather=new GatherSession(session,mining,pickup,production);smelt=new SmeltSession();toolGoal=new ToolGoalSession(cognition,gather,production,session,smelt);combat=new CombatSession(session);guard=new GuardSession(session,this::busy);team=new TeamSession(session,this::busy);strategy=new StrategySession(team);settlement=new SettlementSession(session,mining,pickup,production,combat,smelt,e.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("skylyn-world-memory.bin"));}
  private void stopping(ServerStoppingEvent e){if(settlement!=null){settlement.close();settlement=null;}if(maintenance!=null){maintenance.close();maintenance=null;}HumanProtection.close();MiningAuthority.clear();if(session!=null){strategy.close();strategy=null;team.close();team=null;guard.close();guard=null;combat.close();combat=null;toolGoal.close();toolGoal=null;smelt.close();smelt=null;gather.close();gather=null;pickup.close();pickup=null;session.close();session=null;mining.close();mining=null;production.close();production=null;cognition.shutdownNow();cognition=null;}}
  private long perfSum,perfMax,perfMove,perfProduction,perfSettlement,perfWindowStart;private int perfSamples;
@@ -108,7 +117,7 @@ public final class SkyLynMod {
  private void commands(RegisterCommandsEvent e){
    e.getDispatcher().register(Commands.literal("skylyn").requires(s->s.hasPermission(2))
      .then(Commands.literal("version").executes(c->{
-       c.getSource().sendSuccess(()->Component.literal("SkyLyn M72e / 0.1.0-alpha.72.4; integrated settlement validation candidate"),false);
+       c.getSource().sendSuccess(()->Component.literal("SkyLyn M75f / 0.1.0-alpha.75.5; integrated evidence and acceptance candidate"),false);
        return 1;
      }))
      .then(Commands.literal("mine_grant").then(Commands.argument("actor",EntityArgument.entity())

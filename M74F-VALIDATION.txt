@@ -1,0 +1,12 @@
+Core passed: 119/119
+CORE GATE PASSED; HOST NOT TESTED
+
+Python unittest: 67/67 passed
+Parsed 294 Java sources; syntax errors=0
+
+Full build gate exit: 2
+Core passed: 119/119
+
+BUILD GATE NOT PASSED: Gradle not available; host compilation NOT TESTED
+Runtime JAR: NOT BUILT
+Real server: NOT RUN

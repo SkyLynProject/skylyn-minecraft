@@ -40,9 +40,7 @@ final class TemporarySupportSession {
  private final List<Cell> planned;private final ArrayDeque<Placed> placed=new ArrayDeque<>();
  private final BlockState originalFloor;
  private State state=State.CENTER;private long entered;private int next;
- private String failure="";
- // M72e recovery: at most one safe descent retry after an unambiguous ascent failure.
- private boolean recoveryAttempted;
+ private CapabilityProcess removalProcess;private String failure="";private boolean recoveryAttempted;
  private final Set<UUID> debris=new HashSet<>();
  Set<UUID> debris(){return Set.copyOf(debris);}
  String materialKey(){return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(materialItem).toString();}
@@ -56,6 +54,14 @@ final class TemporarySupportSession {
  private static boolean known(ServerLevel l,BlockPos p){return !l.isOutsideBuildHeight(p)&&l.hasChunkAt(p)&&l.getWorldBorder().isWithinBounds(p);}
  static Optional<TemporarySupportSession> start(SkyLynMod.Actor a,ServerLevel l,MiningSession mine,BlockPos target,String output,Predicate<BlockPos> land,Predicate<BlockPos> clear,BooleanSupplier authority,Supplier<ToolAdvisor.Policy> policy){
    if(!authority.getAsBoolean()||!known(l,a.blockPosition().below())||reserved(l,a.blockPosition().below())||!a.onGround()||a.isInWater()||a.isOnFire()||!a.getActiveEffects().isEmpty()||!MoveSession.stand(l,a.blockPosition())||!a.getMainHandItem().isEmpty())return Optional.empty();
+   return preview(a,l,a.blockPosition(),target,land,clear).map(p->new TemporarySupportSession(a,l,mine,land,authority,policy,p.plan(),p.material(),p.item()));
+ }
+ private record Preview(VerticalAccessAdvisor.Plan plan,BlockState material,Item item){}
+ static boolean feasibleBase(SkyLynMod.Actor a,ServerLevel l,BlockPos base,BlockPos target,Predicate<BlockPos> land,Predicate<BlockPos> clear){
+   return known(l,base)&&known(l,base.above())&&known(l,base.below())&&!reserved(l,base.below())
+     &&MoveSession.stand(l,base)&&preview(a,l,base,target,land,clear).isPresent();
+ }
+ private static Optional<Preview> preview(SkyLynMod.Actor a,ServerLevel l,BlockPos base,BlockPos target,Predicate<BlockPos> land,Predicate<BlockPos> clear){
    var inv=a.inventory().stage();var choices=new LinkedHashMap<Item,Integer>();
    for(int i=0;i<inv.getContainerSize();i++){
      var st=inv.getItem(i);
@@ -80,9 +86,9 @@ final class TemporarySupportSession {
      var state=((BlockItem)item).getBlock().defaultBlockState();
      // Preserve one building/resource item; dirt is not a production reserve in this experiment.
      int available=choices.get(item)-(state.is(Blocks.DIRT)?0:1);
-     var plan=VerticalAccessAdvisor.plan(cell(a.blockPosition()),cell(target),a.getEyePosition().y-a.getY(),3,available,3,
+     var plan=VerticalAccessAdvisor.plan(cell(base),cell(target),a.getEyePosition().y-a.getY(),3,available,VerticalAccessAdvisor.MAX_COLUMN,
        c->clear.test(pos(c)),c->land.test(pos(c))&&!reserved(l,pos(c)));
-     if(plan.isPresent())return Optional.of(new TemporarySupportSession(a,l,mine,land,authority,policy,plan.get(),state,item));
+     if(plan.isPresent())return Optional.of(new Preview(plan.get(),state,item));
    }
    return Optional.empty();
  }
@@ -140,14 +146,14 @@ final class TemporarySupportSession {
  }
  /** Extend from the verified current top, respecting the total material and column budget. */
  boolean extendTo(BlockPos target,Predicate<BlockPos> observedClear){
-   if(!readySafe()||placed.size()>=5)return false;
+   if(!readySafe()||placed.size()>=VerticalAccessAdvisor.MAX_COLUMN)return false;
    int available=0;var inv=actor.inventory().stage();
    for(int i=0;i<inv.getContainerSize();i++){
      var st=inv.getItem(i);if(st.is(materialItem)&&st.getComponentsPatch().isEmpty())available+=st.getCount();
    }
    if(!material.is(Blocks.DIRT))available--;
    var top=actor.blockPosition();
-   var advice=VerticalAccessAdvisor.plan(cell(top),cell(target),actor.getEyePosition().y-actor.getY(),3,available,5-placed.size(),
+   var advice=VerticalAccessAdvisor.plan(cell(top),cell(target),actor.getEyePosition().y-actor.getY(),3,available,VerticalAccessAdvisor.MAX_COLUMN-placed.size(),
        c->observedClear.test(pos(c)),c->land.test(pos(c))&&!reserved(level,pos(c)));
    if(advice.isEmpty())return false;
    // A failed prior ascent may leave unused planned cells; discard only the unused suffix.
@@ -181,7 +187,7 @@ final class TemporarySupportSession {
        if(next>=planned.size()){change(State.READY);return;}
        var p=pos(planned.get(next));
        if(!ground(p)||!column(p)){
-         if(!placed.isEmpty()&&ground(placed.peekLast().pos().above())){change(State.READY);return;}
+         if(!placed.isEmpty()&&ground(placed.peekLast().pos().above())){fail("SUPPORT_COLUMN_BLOCKED");return;}
          fail("SUPPORT_COLUMN_BLOCKED");return;
        }
        halt();actor.getJumpControl().jump();change(State.JUMPING);
@@ -211,15 +217,15 @@ final class TemporarySupportSession {
        if(!own(p)||!ground(p.pos().above())||!landingSafe(p)){fail("SUPPORT_DESCENT_BLOCKED");return;}
        if(!MiningAuthority.grant(actor,level,p.pos(),p.pos())||!mine.assignSupport(actor,p.pos(),policy.get(),
            ()->authority.getAsBoolean()&&own(p)&&ground(p.pos().above())&&landingSafe(p))){fail("SUPPORT_REMOVAL_DENIED");return;}
-       change(State.REMOVING);
+       removalProcess=mine.process(actor);if(removalProcess==null){fail("SUPPORT_REMOVAL_HANDLE_LOST");return;}change(State.REMOVING);
      }
      case REMOVING -> {
-       if(mine.active(actor))return;
-       var p=placed.peekLast();
-       if(!mine.status(actor).equals("BLOCK_REMOVED_LOOT_UNVERIFIED")||!known(level,p.pos())||!level.getBlockState(p.pos()).isAir()){
-         fail("SUPPORT_REMOVAL_"+mine.status(actor));return;
+       if(removalProcess!=null&&removalProcess.running()&&mine.ownsProcess(actor,removalProcess))return;
+       var p=placed.peekLast();var receipt=removalProcess==null?null:removalProcess.snapshot();
+       if(receipt==null||receipt.state()!=CapabilityProcess.State.OBSERVED||!receipt.detail().equals("BLOCK_REMOVED_LOOT_UNVERIFIED")||!known(level,p.pos())||!level.getBlockState(p.pos()).isAir()){
+         fail("SUPPORT_REMOVAL_"+(receipt==null?"HANDLE_LOST":receipt.detail()));return;
        }
-       debris.addAll(mine.observedDrops(actor));
+       debris.addAll(mine.observedDrops(actor,removalProcess));
        SkyLynMod.LOG.info("SKYLYN_SUPPORT actor="+actor.getUUID()+" event=REMOVED pos="+p.pos().toShortString()+" item="+materialKey());
        MiningAuthority.revoke(actor.getUUID());release(level,p.pos(),actor.getUUID());change(State.FALLING);
      }
