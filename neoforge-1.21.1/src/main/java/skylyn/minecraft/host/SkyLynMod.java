@@ -77,7 +77,7 @@ public final class SkyLynMod {
    }
  }
  private void scopedArrowDamage(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post e){if(combat!=null)combat.rangedDamage(e);}
- private void started(ServerStartedEvent e){perfSamples=0;perfSum=perfMax=perfMove=perfProduction=perfSettlement=perfWindowStart=0;HumanProtection.open(e.getServer());MiningAuthority.clear();cognition=new java.util.concurrent.ThreadPoolExecutor(4,4,0,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<>(64),new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());session=new MoveSession(cognition);maintenance=new MaintenanceSession(this::legacyBusy,this::legacyOtherBusy,session,cognition);pickup=new PickupSession(cognition,session);mining=new MiningSession(cognition);production=new ProductionSession(cognition);production.warm(e.getServer().overworld());gather=new GatherSession(session,mining,pickup,production);smelt=new SmeltSession();toolGoal=new ToolGoalSession(cognition,gather,production,session,smelt);combat=new CombatSession(session);guard=new GuardSession(session,this::busy);team=new TeamSession(session,this::busy);strategy=new StrategySession(team);settlement=new SettlementSession(session,mining,pickup,production,combat,smelt,e.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("skylyn-world-memory.bin"));}
+ private void started(ServerStartedEvent e){perfSamples=0;perfSum=perfMax=perfMove=perfProduction=perfSettlement=perfWindowStart=0;HumanProtection.open(e.getServer());MiningAuthority.clear();cognition=new java.util.concurrent.ThreadPoolExecutor(2,2,0,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<>(64),new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());session=new MoveSession(cognition);maintenance=new MaintenanceSession(this::legacyBusy,this::legacyOtherBusy,session,cognition);pickup=new PickupSession(cognition,session);mining=new MiningSession(cognition);production=new ProductionSession(cognition);production.warm(e.getServer().overworld());gather=new GatherSession(session,mining,pickup,production);smelt=new SmeltSession();toolGoal=new ToolGoalSession(cognition,gather,production,session,smelt);combat=new CombatSession(session);guard=new GuardSession(session,this::busy);team=new TeamSession(session,this::busy);strategy=new StrategySession(team);settlement=new SettlementSession(session,mining,pickup,production,combat,smelt,e.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("skylyn-world-memory.bin"));}
  private void stopping(ServerStoppingEvent e){if(settlement!=null){settlement.close();settlement=null;}if(maintenance!=null){maintenance.close();maintenance=null;}HumanProtection.close();MiningAuthority.clear();if(session!=null){strategy.close();strategy=null;team.close();team=null;guard.close();guard=null;combat.close();combat=null;toolGoal.close();toolGoal=null;smelt.close();smelt=null;gather.close();gather=null;pickup.close();pickup=null;session.close();session=null;mining.close();mining=null;production.close();production=null;cognition.shutdownNow();cognition=null;}}
  private long perfSum,perfMax,perfMove,perfProduction,perfSettlement,perfWindowStart;private int perfSamples;
  private void tick(ServerTickEvent.Post e){
@@ -99,6 +99,7 @@ public final class SkyLynMod {
      settlement.reportResearchCosts(e.getServer().getTickCount(),perfSamples,research?System.nanoTime()-snapshotStart:0,research);
      if(settlement.size()>0)LOG.info("SKYLYN_PERF tick={} actors={} mod_avg_ms={} mod_max_ms={} move_avg_ms={} production_avg_ms={} settlement_avg_ms={} queue={} catalog={} interval_ms={}",
        e.getServer().getTickCount(),settlement.size(),millis(perfSum/perfSamples),millis(perfMax),millis(perfMove/perfSamples),millis(perfProduction/perfSamples),millis(perfSettlement/perfSamples),cognition.getQueue().size(),production.catalogStatus(),millis((start-perfWindowStart)/(perfSamples-1)));
+     if(settlement.size()>0)LOG.info("SKYLYN_ADVICE_METRICS tick={} {}",e.getServer().getTickCount(),new com.google.gson.Gson().toJson(production.adviceMetrics()));
      perfSamples=0;perfSum=perfMax=perfMove=perfProduction=perfSettlement=0;
    }
  }
@@ -117,7 +118,7 @@ public final class SkyLynMod {
  private void commands(RegisterCommandsEvent e){
    e.getDispatcher().register(Commands.literal("skylyn").requires(s->s.hasPermission(2))
      .then(Commands.literal("version").executes(c->{
-       c.getSource().sendSuccess(()->Component.literal("SkyLyn AR2-06 / 0.2.0-alpha.6; lifecycle settlement and historical recovery candidate"),false);
+       c.getSource().sendSuccess(()->Component.literal("SkyLyn AR2-07 / 0.2.0-alpha.7; scoped asynchronous advice and bounded computation candidate"),false);
        return 1;
      }))
      .then(Commands.literal("cx0").requires(c->Boolean.getBoolean("skylyn.research.cx0")&&c.hasPermission(2))
@@ -614,7 +615,7 @@ public final class SkyLynMod {
      }
    }
    final int actual=spawned;
-   source.sendSuccess(()->Component.literal("SkyLyn AR2-06 spawned "+actual+"/"+requested+" working actors; profile="+profile+"; work radius="+radius+"; use designated fresh land"),false);
+   source.sendSuccess(()->Component.literal("SkyLyn AR2-07 spawned "+actual+"/"+requested+" working actors; profile="+profile+"; work radius="+radius+"; use designated fresh land"),false);
    return actual;
  }
  private void attributes(EntityAttributeCreationEvent e){e.put(ACTOR.get(),Mob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,0.32).add(Attributes.ATTACK_DAMAGE,2.0).build());}

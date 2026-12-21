@@ -36,9 +36,9 @@ final class SettlementSession {
  private static final int HORIZONTAL=24,ABOVE=12,BELOW=96,MAX_ACTORS=16;
  private static final long LEASE=24000L*7;
  private record Candidate(WorkDirector.Offer offer,BlockPos pos,String item,int quantity,Mob enemy,UUID drop,String claim){}
- private record AidAdviceKey(UUID request,String revision,Map<String,Integer> stock,Map<String,Integer> floors,List<RecipeNeedAdvisor.Source> sources,boolean table,boolean furnace,List<RecipeNeedAdvisor.Root> roots){}
+ private record AidAdviceKey(UUID request,String revision,Map<String,Integer> stock,Map<String,Integer> floors,List<RecipeNeedAdvisor.Source> sources,boolean table,boolean furnace,List<RecipeNeedAdvisor.Root> roots,AdviceRuntime.Scope scope){}
  private record AidDependency(UUID request,String revision,RecipeNeedAdvisor.Step step){}
- private record AdviceKey(String revision,Map<String,Integer> stock,boolean table,boolean furnace,List<RecipeNeedAdvisor.Root> roots){}
+ private record AdviceKey(String revision,Map<String,Integer> stock,boolean table,boolean furnace,List<RecipeNeedAdvisor.Root> roots,AdviceRuntime.Scope scope){}
  private record Heating(BlockPos pos,FurnaceBlockEntity facility,HeatWork work){}
  private record Warehouse(UUID store,BlockPos pos,ChestBlockEntity identity,String role,String category,Map<String,Integer> observed){}
  private static final long STOCK_AGE=600;
@@ -81,9 +81,9 @@ final class SettlementSession {
    IdleWorkAdvisor.Reason idleReason=IdleWorkAdvisor.Reason.DECISION_QUEUE;
    final EnumMap<IdleWorkAdvisor.Reason,Long> workTicks=new EnumMap<>(IdleWorkAdvisor.Reason.class);
    int beforeItem,transferred,blocked,withdrawAllowance;WarehouseLedger.Claim stockClaim;Relay relay;PlayerAid aid;long missionBlockedAt,lastSupportAt=-100,lastFarmDiagnostic=-200;
-   AdviceKey adviceKey;Future<List<RecipeNeedAdvisor.Advice>> adviceFuture;List<RecipeNeedAdvisor.Advice> advice=List.of();long adviceStarted,adviceAt;
+   AdviceKey adviceKey;Future<AdviceRuntime.Result> adviceFuture;List<RecipeNeedAdvisor.Advice> advice=List.of();long adviceStarted,adviceAt;
    List<RecipeNeedAdvisor.Source> adviceSources=List.of();
-   AidAdviceKey aidAdviceKey;Future<List<RecipeNeedAdvisor.Advice>> aidFuture;List<RecipeNeedAdvisor.Advice> aidAdvice=List.of();long aidAdviceAt=-100,lastAidPlanReport=-100;
+   AidAdviceKey aidAdviceKey;Future<AdviceRuntime.Result> aidFuture;List<RecipeNeedAdvisor.Advice> aidAdvice=List.of();long aidAdviceAt=-100,lastAidPlanReport=-100;
    final Map<String,AidDependency> aidDependencies=new HashMap<>();AidDependency activeAidDependency;
    final Set<String> restricted=new HashSet<>();final Map<String,Map<String,Integer>> scopes=new HashMap<>();
    final Map<String,Map<String,RecipeNeedAdvisor.Advice>> craftAdvice=new HashMap<>();
@@ -1617,9 +1617,27 @@ final class SettlementSession {
    }
    return RecipeNeedAdvisor.balancedRoots(roots,8);
  }
+ private AdviceRuntime.Scope adviceScope(Worker w,String revision,String channel){
+   var m=w.group.commitments.current(w.actor.getUUID()).orElse(null);
+   return new AdviceRuntime.Scope(w.actor.getUUID(),w.interactionGeneration,w.interactionEpoch,
+     m==null?null:m.id(),w.intent==null?null:w.intent.id(),revision,channel);
+ }
+ private List<RecipeNeedAdvisor.Advice> consumeAdvice(Worker w,AdviceRuntime.Result result,AdviceRuntime.Scope scope){
+   if(!live(w)||!AdviceRuntime.matches(result,scope))return List.of();
+   var q=result.query();
+   report(w,"L0_QUERY_RESULT","request="+result.request()+" generation="+scope.generation()+" epoch="+scope.epoch()
+     +" revision="+scope.revision()+" channel="+scope.channel()+" roots="+q.rootsExamined()+"/"+q.rootsRequested()
+     +" nodes="+q.explored()+" candidates="+q.candidates().size()+" complete="+q.complete()
+     +" elapsed_us="+((result.completed()-result.submitted())/1000)+" cutoff="+q.deadlineReached());
+   return q.candidates();
+ }
  /** Poll only completed detached L0 results. Source and station authority are rechecked on the server thread. */
  private boolean ruleOffers(Worker w,List<Candidate> out,Map<String,Integer> stock){
-   var index=production.adviceView(w.level);if(index==null)return false;
+   var index=production.adviceView(w.level);
+   if(index==null){
+     if(w.adviceFuture!=null)w.adviceFuture.cancel(true);
+     w.adviceFuture=null;w.advice=List.of();w.adviceKey=null;w.localPlan=null;return false;
+   }
    refreshFoodCatalog(w,index);
    var local=new LinkedHashMap<String,Candidate>();
    for(var c:out){
@@ -1628,7 +1646,7 @@ final class SettlementSession {
    }
    var sources=local.values().stream().sorted(Comparator.<Candidate>comparingDouble(c->c.offer().effort()).thenComparing(c->c.offer().identity())).limit(64)
      .map(c->new RecipeNeedAdvisor.Source(c.offer().identity(),c.item(),Math.max(1,Math.min(64,c.quantity())))).toList();
-   var roots=roots(w,index,stock,sources);boolean furnace=w.furnace!=null&&w.group.heat==null&&!smelt.reserved(w.actor,w.furnace);var key=new AdviceKey(index.revision(),Map.copyOf(stock),w.station!=null,furnace,roots);
+   var roots=roots(w,index,stock,sources);boolean furnace=w.furnace!=null&&w.group.heat==null&&!smelt.reserved(w.actor,w.furnace);var key=new AdviceKey(index.revision(),Map.copyOf(stock),w.station!=null,furnace,roots,adviceScope(w,index.revision(),"ordinary"));
    long now=w.level.getGameTime();
    if(!key.equals(w.adviceKey)){
      if(w.adviceFuture!=null)w.adviceFuture.cancel(true);w.adviceFuture=null;w.advice=List.of();w.adviceKey=key;w.adviceAt=-100;
@@ -1640,12 +1658,18 @@ final class SettlementSession {
    }
    boolean sourceChanged=!sources.equals(w.adviceSources);
    if(w.adviceFuture!=null&&w.adviceFuture.isDone()){
-     try{w.advice=w.adviceFuture.get();}catch(InterruptedException ex){Thread.currentThread().interrupt();w.advice=List.of();}catch(ExecutionException|CancellationException ex){w.advice=List.of();}
+     try{var result=w.adviceFuture.get();
+       if(AdviceRuntime.matches(result,key.scope())&&live(w))w.advice=consumeAdvice(w,result,key.scope());
+     }catch(InterruptedException ex){Thread.currentThread().interrupt();}catch(ExecutionException|CancellationException ex){/* retain only previously validated positive candidates */}
+
      w.adviceFuture=null;w.adviceAt=now;
    }
-   if(w.adviceFuture==null&&(now-w.adviceAt>=40||sourceChanged&&now-w.adviceAt>=8)){
-     w.adviceFuture=production.advise(index,stock,sources,w.station!=null,furnace,roots);
-     if(w.adviceFuture!=null){w.adviceStarted=now;w.adviceSources=sources;}
+   // Reuse a checked positive plan on unchanged relevant input; bounded periodic
+   // refresh remains for incomplete/no-plan results and unseen environmental changes.
+   boolean positive=w.advice.stream().anyMatch(a->roots.contains(a.root())&&RecipeNeedAdvisor.revalidate(index,a,stock,sources,w.station!=null,furnace).isPresent());
+   if(w.adviceFuture==null&&(now-w.adviceAt>=(positive?200:40)||sourceChanged&&now-w.adviceAt>=8)){
+     w.adviceFuture=production.advise(key.scope(),index,stock,sources,w.station!=null,furnace,roots,Map.of(),true);
+     if(w.adviceFuture!=null){w.adviceStarted=now;w.adviceSources=sources;w.advice=w.advice.stream().filter(a->a.status()==RecipeNeedAdvisor.Status.FOUND||a.status()==RecipeNeedAdvisor.Status.PARTIAL).toList();}
    }
    // L3 may continue a chosen local intent only while L0 can revalidate its entire suffix.
    var best=new LinkedHashMap<String,RecipeNeedAdvisor.Advice>();
@@ -1765,7 +1789,7 @@ final class SettlementSession {
       ||w.group.heat!=null&&req.id().equals(w.group.aidHeatRequest)){
      clearAidAdvice(w);return;
    }
-   var index=production.adviceView(w.level);if(index==null)return;
+   var index=production.adviceView(w.level);if(index==null){clearAidAdvice(w);return;}
    var goal=PlayerAidAdvisor.goal(req);
    var local=new LinkedHashMap<String,Candidate>();var evidence=new ArrayList<RecipeNeedAdvisor.Source>();
    for(var c:out.stream().sorted(Comparator.<Candidate>comparingDouble(x->x.offer().effort()).thenComparing(x->x.offer().identity())).toList()){
@@ -1778,6 +1802,8 @@ final class SettlementSession {
      if(qty<=0||local.putIfAbsent(c.offer().identity(),c)!=null)continue;
      evidence.add(new RecipeNeedAdvisor.Source(c.offer().identity(),c.item(),qty));
    }
+   evidence.sort(Comparator.comparing(RecipeNeedAdvisor.Source::id));
+   if(evidence.size()>64)evidence.subList(64,evidence.size()).clear();
    var present=new HashSet<>(stock.keySet());for(var src:evidence)present.add(src.item());
    var candidates=new TreeSet<String>();
    if(req.exactItem()!=null)candidates.add(req.exactItem());
@@ -1797,15 +1823,15 @@ final class SettlementSession {
    var keys=new HashSet<>(present);for(var root:roots)keys.add(root.item());
    var floors=aidFloors(w,keys,inv);
    boolean furnace=w.furnace!=null&&w.group.heat==null&&!smelt.reserved(w.actor,w.furnace);
-   var key=new AidAdviceKey(req.id(),index.revision(),Map.copyOf(stock),floors,List.copyOf(evidence),w.station!=null,furnace,List.copyOf(roots));
+   var key=new AidAdviceKey(req.id(),index.revision(),Map.copyOf(stock),floors,List.copyOf(evidence),w.station!=null,furnace,List.copyOf(roots),adviceScope(w,index.revision(),"aid:"+req.id()));
    if(!key.equals(w.aidAdviceKey)){clearAidAdvice(w);w.aidAdviceKey=key;}
    if(w.aidFuture!=null&&w.aidFuture.isDone()){
-     try{w.aidAdvice=w.aidFuture.get();}
+     try{w.aidAdvice=consumeAdvice(w,w.aidFuture.get(),key.scope());}
      catch(InterruptedException ex){Thread.currentThread().interrupt();w.aidAdvice=List.of();}
      catch(ExecutionException|CancellationException ex){w.aidAdvice=List.of();}
      w.aidFuture=null;w.aidAdviceAt=now;
    }
-   if(w.aidFuture==null&&now-w.aidAdviceAt>=60)w.aidFuture=production.advise(index,stock,evidence,w.station!=null,furnace,roots,floors);
+   if(w.aidFuture==null&&now-w.aidAdviceAt>=60)w.aidFuture=production.advise(key.scope(),index,stock,evidence,w.station!=null,furnace,roots,floors,false);
    var best=w.aidAdvice.stream().filter(a->a.status()==RecipeNeedAdvisor.Status.FOUND&&a.revision().equals(key.revision())&&roots.contains(a.root()))
      .min(Comparator.comparingInt(a->a.steps().size())).orElse(null);
    if(best==null){
@@ -1867,7 +1893,7 @@ final class SettlementSession {
      w.intent=null;
    }
    if(w.adviceFuture!=null)w.adviceFuture.cancel(true);
-   w.adviceFuture=null;w.advice=List.of();w.adviceKey=null;
+   w.adviceFuture=null;w.advice=List.of();w.adviceKey=null;clearAidAdvice(w);
    if(w.facilityIntent!=null&&w.facilityIntent.mission().equals(m.id())){
      var intent=w.facilityIntent;
      if(w.group.facilityTasks.current("table").filter(t->t.id().equals(intent.task())&&Set.of(FacilityCommitment.State.ACCEPTED,FacilityCommitment.State.REVOKED,FacilityCommitment.State.UNCERTAIN).contains(t.state())).isPresent())
