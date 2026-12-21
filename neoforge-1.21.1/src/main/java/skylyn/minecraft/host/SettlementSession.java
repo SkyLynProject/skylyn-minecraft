@@ -70,6 +70,8 @@ final class SettlementSession {
  private record Seen(BlockPos pos,BlockState state,String output,long at){}
  private static final class Worker {
    final SkyLynMod.Actor actor;final ServerLevel level;final BlockPos home;long expires;final Group group;
+   // Per-registration identities: a new grant must never revive an earlier placement proposal.
+   final UUID interactionGeneration=UUID.randomUUID(),interactionEpoch=UUID.randomUUID();
    final Map<String,Long> cooldown=new HashMap<>();final Map<BlockPos,Integer> traffic=new LinkedHashMap<>();
    final Map<BlockPos,Seen> resources=new LinkedHashMap<>();final Map<String,Warehouse> warehouses=new HashMap<>();
    BlockPos last,station,furnace,scanOrigin,routeFrom,routeTo;int scan,siteCursor,scoutCursor,memoryCursor,soilCursor,shoreCursor,mapProbeCursor;long sample,lastStarve,lastHeartbeat,lastHeal,lastThreatCheck=-100,nextDecision,lastBlocked=-100;Mob cachedThreat;String buildRole;WorkDirector.Ledger.Task task;Candidate selected;
@@ -102,6 +104,8 @@ final class SettlementSession {
  private final Map<UUID,Worker> workers=new LinkedHashMap<>();
  private final MemoryCheckpoint memory;
  private final WorkDirector.Ledger ledger=new WorkDirector.Ledger();
+ private final UUID interactionSession=UUID.randomUUID();
+ private final PlacementInteraction placementInteraction=new PlacementInteraction(4096);
  private final NutritionCapability nutritionCapability=new NutritionCapability();
  private final Map<ServerLevel,LocalTargetClaims> localTargets=new IdentityHashMap<>();
  private final MoveSession move;private final MiningSession mine;private final PickupSession pickup;
@@ -3197,7 +3201,9 @@ final class SettlementSession {
      }
      case FACILITY,LIGHT,ROAD -> {
        if(!reach(w,c.pos(),c.offer().kind()!=WorkDirector.Kind.ROAD)){if(approach(w,c.pos()))w.phase="APPROACH";else finish(w,false,"PLACEMENT_APPROACH_FAILED");return;}
-       String result=build(w,c);finish(w,result.equals("PLACED"),result);
+       var executing=w.task;
+       String result=build(w,c);
+       if(workers.get(w.actor.getUUID())==w&&w.task==executing)finish(w,result.equals("PLACED"),result);
      }
      case INSPECT -> {
        if(!reach(w,c.pos(),false)){if(approach(w,c.pos()))w.phase="APPROACH";else finish(w,false,"INSPECT_APPROACH_FAILED");return;}
@@ -3212,9 +3218,47 @@ final class SettlementSession {
      }
    }
  }
- /** L4 native block state and inventory change; source debit first, no retry on ambiguous effect. */
+ /** AR2-01 narrow bridge: legacy Mission/lease are references, not yet AR2-02 Task/Intent contracts. */
+ private Optional<PlacementInteraction.Scope> tableScope(Worker w,Candidate c,WorkDirector.Ledger.Task expected,UUID missionId){
+   if(expected==null||missionId==null||workers.get(w.actor.getUUID())!=w||w.task!=expected||w.selected!=c
+      ||!Objects.equals(w.taskMission,missionId)||!processLive(w)||c.offer().kind()!=WorkDirector.Kind.FACILITY
+      ||!"table".equals(w.buildRole)||!TablePlacementPort.ITEM.equals(c.item())||!land(w,c.pos())||!inBase(w,c.pos())||baseAccess(w,c.pos())
+      ||!w.group.facilityPlan.site("table").filter(c.pos()::equals).isPresent()
+      ||!w.group.board.mayBuild("table",w.actor.getUUID(),w.level.getGameTime()))return Optional.empty();
+   var mission=w.group.commitments.current(w.actor.getUUID()).orElse(null);
+   if(mission==null||!mission.id().equals(missionId)||mission.goal().purpose()!=Purpose.FACILITY||!"table".equals(mission.goal().subject()))return Optional.empty();
+   return Optional.of(new PlacementInteraction.Scope(interactionSession,w.level.dimension().location().toString(),
+       w.actor.getUUID(),w.interactionGeneration,w.interactionEpoch,Optional.ofNullable(w.group.sponsor),missionId,expected.id()));
+ }
+ private PlacementInteraction.Site interactionSite(Worker w,BlockPos p){
+   return new PlacementInteraction.Site(w.level.dimension().location().toString(),p.getX(),p.getY(),p.getZ());
+ }
+ private PlacementInteraction.Receipt placeTableThroughPort(Worker w,Candidate c){
+   var task=w.task;var mission=w.taskMission;var current=tableScope(w,c,task,mission);
+   if(current.isEmpty())return null;
+   var scope=current.get();
+   var port=new TablePlacementPort(w.actor,w.level,c.pos(),scope,()->tableScope(w,c,task,mission),
+       ()->placeable(w,c.pos())&&!baseAccess(w,c.pos())&&reach(w,c.pos(),true));
+   var before=port.observe();
+   if(before.isEmpty())return null;
+   var proposal=new PlacementInteraction.Proposal(task.id(),PlacementInteraction.VERSION,port.profile().rules(),before.get(),TablePlacementPort.ITEM);
+   report(w,"HOST_PLACE_PROPOSED","operation="+proposal.operation()+" contract="+PlacementInteraction.VERSION+" adapter="+port.profile().adapterVersion()
+       +" session="+scope.session()+" world="+scope.world()+" generation="+scope.generation()+" epoch="+scope.authorityEpoch()+" sponsor="+scope.sponsor().map(UUID::toString).orElse("unknown")
+       +" mission_ref="+scope.mission()+" intent_ref="+scope.intent()+" rules="+proposal.rules()+" site="+c.pos().toShortString()
+       +" before_tick="+before.get().tick()+" before_block="+before.get().block()+" before_item="+before.get().available());
+   var receipt=placementInteraction.execute(proposal,port);
+   SkyLynMod.LOG.info("SKYLYN_WORK tick="+w.level.getGameTime()+" actor="+scope.actor()+" task="+scope.intent()+" mission="+scope.mission()
+       +" event=HOST_PLACE_RECEIPT pos="+w.actor.blockPosition().toShortString()+" operation="+receipt.operation()+" admission="+receipt.admission()+" native="+receipt.nativeStatus()
+       +" effect="+receipt.effect()+" attribution="+receipt.attribution()+" reason="+receipt.reason()
+       +" after_tick="+receipt.after().map(PlacementInteraction.Observation::tick).orElse(-1L)
+       +" after_block="+receipt.after().map(PlacementInteraction.Observation::block).orElse("unknown")
+       +" after_item="+receipt.after().map(PlacementInteraction.Observation::available).orElse(-1));
+   return receipt;
+ }
+ /** L4 placement. Shared table uses AR2-01 port; other mechanisms retain legacy behavior. */
  private String build(Worker w,Candidate c){
    var p=c.pos();var l=w.level;boolean road=c.offer().kind()==WorkDirector.Kind.ROAD;
+   if(placementInteraction.fenced(interactionSite(w,p)))return "PLACEMENT_UNKNOWN_SITE_FENCED";
    if(!live(w)||!land(w,p)||!reach(w,p,!road)||c.offer().kind()==WorkDirector.Kind.FACILITY&&!inBase(w,p))return "PLACEMENT_DENIED";
    EngineeringProject project=road?w.group.accessProject:null;
    EngineeringProject.Work roadWork=project==null?null:project.pending(resourceCell(p)).orElse(null);
@@ -3255,7 +3299,18 @@ final class SettlementSession {
    if(block==Blocks.CHEST&&!chestClear(w,p))return "CHEST_SPACING";
    if(c.offer().kind()==WorkDirector.Kind.FACILITY&&(w.buildRole==null||!w.group.board.reserve(w.buildRole,w.actor.getUUID(),l.getGameTime(),l.getGameTime()+300)))return "FACILITY_ALREADY_AVAILABLE";
    var state=block.defaultBlockState();if(!state.canSurvive(l,p))return "SUPPORT_INVALID";
-   var before=w.actor.inventory().stage();var staged=w.actor.inventory().stage();boolean found=false;ItemStack shown=ItemStack.EMPTY;
+   ItemStack shown;
+   if(c.offer().kind()==WorkDirector.Kind.FACILITY&&block==Blocks.CRAFTING_TABLE){
+     var task=w.task;var mission=w.taskMission;
+     var receipt=placeTableThroughPort(w,c);
+     if(receipt==null)return "PLACEMENT_PORT_PRECONDITION";
+     if(!receipt.confirmed())return receipt.effect()==PlacementInteraction.Effect.UNKNOWN?"PLACEMENT_PORT_EFFECT_UNKNOWN":"PLACEMENT_PORT_DENIED_"+receipt.reason();
+     // The observed Host effect remains real even if a callback revoked the mission.
+     // Only the current organizational owner may accept/register it.
+     if(tableScope(w,c,task,mission).isEmpty())return "PLACEMENT_OBSERVED_AUTHORITY_CHANGED";
+     shown=new ItemStack(Items.CRAFTING_TABLE);
+   }else{
+   var before=w.actor.inventory().stage();var staged=w.actor.inventory().stage();boolean found=false;shown=ItemStack.EMPTY;
    for(int i=0;i<staged.getContainerSize();i++){var s=staged.getItem(i);if(!s.isEmpty()&&s.getComponentsPatch().isEmpty()&&item(s).equals(c.item())){shown=s.copyWithCount(1);s.shrink(1);found=true;break;}}
    if(!found)return "INPUT_MISSING";
    if(!StorageExecution.same(before,w.actor.inventory().stage()))return "PLACEMENT_INPUT_STALE";
@@ -3268,12 +3323,16 @@ final class SettlementSession {
      w.group.planDirty=true;
      report(w,"ENGINEERING_PLACED","project="+project.id()+" site="+p.toShortString()+" material="+c.item()+" remaining="+project.pending().size());
    }
+   }
    w.actor.present(ActionPresentation.PLACE,shown,p,12,true);
    if(c.offer().kind()==WorkDirector.Kind.FACILITY){if(!w.group.board.confirm(w.buildRole,w.actor.getUUID(),p.immutable(),l.getGameTime()))return "FACILITY_REGISTRATION_UNCONFIRMED";remember(w,WorldMemory.Kind.FACILITY,p,w.buildRole);w.group.planDirty=true;report(w,"FACILITY_SHARED","group="+w.group.id+" role="+w.buildRole+" site="+p.toShortString());}
    if(c.offer().kind()==WorkDirector.Kind.FACILITY){
      w.group.observedMap.stand(resourceCell(p),l.getGameTime(),false);updateLayout(w,true);
    }
-   if(block==Blocks.CRAFTING_TABLE)w.station=p.immutable();
+   if(block==Blocks.CRAFTING_TABLE){
+     w.station=p.immutable();
+     if(c.offer().kind()==WorkDirector.Kind.FACILITY)report(w,"HOST_PLACE_REGISTERED","operation="+w.task.id()+" site="+p.toShortString()+" role="+w.buildRole);
+   }
    if(block==Blocks.FURNACE){w.furnace=p.immutable();w.group.furnaceToken=UUID.randomUUID();markFacility(w,p,"furnace",w.group.furnaceToken);}
    if(block==Blocks.CHEST&&!(l.getBlockEntity(p) instanceof ChestBlockEntity))return "FACILITY_REGISTRATION_UNCONFIRMED";
    if(block==Blocks.CHEST&&l.getBlockEntity(p) instanceof ChestBlockEntity chest){
