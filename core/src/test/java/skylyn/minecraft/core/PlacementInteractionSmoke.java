@@ -6,7 +6,7 @@ import static skylyn.minecraft.core.PlacementInteraction.*;
 public final class PlacementInteractionSmoke {
  static final String TABLE="minecraft:crafting_table", AIR="minecraft:air", RULES="test-rules";
  static final UUID ACTOR=UUID.randomUUID(),SESSION=UUID.randomUUID();
- static Scope scope(){return new Scope(SESSION,"test-world",ACTOR,UUID.randomUUID(),UUID.randomUUID(),Optional.of(UUID.randomUUID()),UUID.randomUUID(),UUID.randomUUID());}
+ static Scope scope(){return new Scope(SESSION,"test-world",ACTOR,UUID.randomUUID(),UUID.randomUUID(),Optional.of(UUID.randomUUID()),UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID());}
  static final class Mock implements Port {
    Scope live=scope(),issued=live;
    Site site=new Site("test-world",4,64,0);
@@ -30,7 +30,7 @@ public final class PlacementInteractionSmoke {
      return new NativeResult(next,"mock_"+next);
    }
    public Optional<Observation> observeEffect(){return missingEffect?Optional.empty():Optional.of(read());}
-   Proposal proposal(){return new Proposal(UUID.randomUUID(),VERSION,RULES,read(),TABLE);}
+   Proposal proposal(){return new Proposal(issued.lease(),VERSION,RULES,read(),TABLE);}
  }
  static void noSubmit(PlacementInteraction gate,Mock m,Proposal p,String why){
    var r=gate.execute(p,m);assert r.admission()==Admission.NOT_ADMITTED:r;assert r.reason().equals(why):r;assert m.calls==0;

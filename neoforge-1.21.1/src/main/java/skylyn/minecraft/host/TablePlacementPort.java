@@ -38,7 +38,7 @@ final class TablePlacementPort implements PlacementInteraction.Port {
  TablePlacementPort(SkyLynMod.Actor actor,ServerLevel level,BlockPos pos,Scope issued,Supplier<Optional<Scope>> authority,BooleanSupplier precondition){
    this.actor=actor;this.level=level;this.pos=pos.immutable();this.issued=issued;this.authority=authority;this.precondition=precondition;
    String loader=net.neoforged.fml.ModList.get().getModContainerById("neoforge").map(c->c.getModInfo().getVersion().toString()).orElse("unknown");
-   profile=new Profile(VERSION,"minecraft-actor-table/0.1.0","Minecraft 1.21.1/NeoForge "+loader,RULES+"/neoforge-"+loader,
+   profile=new Profile(VERSION,"minecraft-actor-table/0.2.0","Minecraft 1.21.1/NeoForge "+loader,RULES+"/neoforge-"+loader,
        loader.equals("unknown")?Set.of():Set.of(MECHANISM),Set.of(ITEM),Set.of(ITEM));
  }
  public Profile profile(){return profile;}

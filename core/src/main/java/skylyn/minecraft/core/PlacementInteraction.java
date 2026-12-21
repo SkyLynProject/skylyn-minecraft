@@ -6,13 +6,13 @@ import java.util.*;
  * The calling owner supplies live authority; this gate is single-threaded and
  * does not treat an admission or native return as proof of a world effect. */
 public final class PlacementInteraction {
- public static final String VERSION="0.1.0";
+ public static final String VERSION="0.2.0";
  public static final String MECHANISM="place.single_block";
  public record Profile(String contractVersion,String adapterVersion,String host,String rules,Set<String> mechanisms,Set<String> supportedItems,Set<String> supportedBlocks){
    public Profile {Objects.requireNonNull(contractVersion);Objects.requireNonNull(adapterVersion);Objects.requireNonNull(host);Objects.requireNonNull(rules);mechanisms=Set.copyOf(mechanisms);supportedItems=Set.copyOf(supportedItems);supportedBlocks=Set.copyOf(supportedBlocks);}
  }
- public record Scope(UUID session,String world,UUID actor,UUID generation,UUID authorityEpoch,Optional<UUID> sponsor,UUID mission,UUID intent){
-   public Scope {Objects.requireNonNull(session);Objects.requireNonNull(world);Objects.requireNonNull(actor);Objects.requireNonNull(generation);Objects.requireNonNull(authorityEpoch);Objects.requireNonNull(sponsor);Objects.requireNonNull(mission);Objects.requireNonNull(intent);}
+ public record Scope(UUID session,String world,UUID actor,UUID generation,UUID authorityEpoch,Optional<UUID> sponsor,UUID organizationTask,UUID mission,UUID intent,UUID lease){
+   public Scope {Objects.requireNonNull(session);Objects.requireNonNull(world);Objects.requireNonNull(actor);Objects.requireNonNull(generation);Objects.requireNonNull(authorityEpoch);Objects.requireNonNull(sponsor);Objects.requireNonNull(organizationTask);Objects.requireNonNull(mission);Objects.requireNonNull(intent);Objects.requireNonNull(lease);}
  }
  public record Site(String world,int x,int y,int z){public Site{Objects.requireNonNull(world);}}
  public record Observation(Scope scope,Site site,String block,String item,int available,long tick){
@@ -56,6 +56,9 @@ public final class PlacementInteraction {
  public Receipt execute(Proposal p,Port port){
    checkThread();
    if(inFlight)return denied(p,"REENTRANT_OPERATION");
+   if(!p.operation().equals(p.before().scope().lease()))return denied(p,"OPERATION_LEASE_MISMATCH");
+   var scope=p.before().scope();
+   if(new HashSet<>(List.of(scope.organizationTask(),scope.mission(),scope.intent(),scope.lease())).size()!=4)return denied(p,"CONFLATED_TASK_REFERENCES");
    if(submitted.contains(p.operation()))return denied(p,"DUPLICATE_OPERATION");
    if(uncertainSites.contains(p.before().site()))return denied(p,"UNCERTAIN_SITE_REQUIRES_RECONCILIATION");
    if(submitted.size()>=capacity)return denied(p,"OPERATION_JOURNAL_CAPACITY");

@@ -21,8 +21,19 @@ def analyze(lines):
             if event == "HOST_PLACE_PROPOSED":
                 if op in proposals or op in receipts or not all(d.get(k) for k in ("contract","adapter","session","world","generation","epoch","rules","mission_ref","intent_ref")):
                     raise ValueError("duplicate/incomplete proposal")
-                if d["contract"] != "0.1.0" or d["mission_ref"] != mission or d["intent_ref"] != task:
-                    raise ValueError("contract or references")
+                if d["mission_ref"] != mission:
+                    raise ValueError("mission reference")
+                if d["contract"] == "0.1.0":
+                    if d["intent_ref"] != task:
+                        raise ValueError("legacy lease reference")
+                elif d["contract"] == "0.2.0":
+                    if d["lease_ref"] != task:
+                        raise ValueError("lease reference")
+                    uuid.UUID(d["org_task"])
+                    if len({d["org_task"],d["intent_ref"],task,mission}) != 4:
+                        raise ValueError("conflated organization/intent/lease identity")
+                else:
+                    raise ValueError("unsupported contract")
                 for k in ("session","generation","epoch","mission_ref","intent_ref"):
                     uuid.UUID(d[k])
                 if d["before_block"] != "minecraft:air" or int(d["before_item"]) < 1 or int(d["before_tick"]) < 0:
@@ -34,6 +45,8 @@ def analyze(lines):
                 a,t,mi,b = proposals[op]
                 if (a,t,mi) != (actor,task,mission):
                     raise ValueError("receipt identity mismatch")
+                if b["contract"] == "0.2.0" and (d.get("org_task"),d.get("intent_ref")) != (b["org_task"],b["intent_ref"]):
+                    raise ValueError("receipt organization/intent mismatch")
                 admission,native,effect,attribution = (d[k] for k in ("admission","native","effect","attribution"))
                 if admission not in ("NOT_ADMITTED","ADMITTED") or native not in ("NOT_SUBMITTED","REJECTED","APPLIED","UNKNOWN"):
                     raise ValueError("invalid native admission")
@@ -55,6 +68,8 @@ def analyze(lines):
                 a,t,mi,b = proposals[op]
                 if (a,t,mi) != (actor,task,mission) or d.get("role") != "table":
                     raise ValueError("registration identity/role mismatch")
+                if b["contract"] == "0.2.0" and (d.get("org_task"),d.get("intent_ref")) != (b["org_task"],b["intent_ref"]):
+                    raise ValueError("registration organization/intent mismatch")
                 registrations.add(op)
         except (ValueError,KeyError,TypeError) as ex:
             errors.append(f"{event} operation={op}: {ex}")
