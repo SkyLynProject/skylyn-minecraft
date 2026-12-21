@@ -117,11 +117,14 @@ public final class SkyLynMod {
  private void commands(RegisterCommandsEvent e){
    e.getDispatcher().register(Commands.literal("skylyn").requires(s->s.hasPermission(2))
      .then(Commands.literal("version").executes(c->{
-       c.getSource().sendSuccess(()->Component.literal("SkyLyn AR2-03 / 0.2.0-alpha.3; registered reach and cheap support candidate"),false);
+       c.getSource().sendSuccess(()->Component.literal("SkyLyn AR2-04 / 0.2.0-alpha.4; shared evidence and stable resource dependencies candidate"),false);
        return 1;
      }))
      .then(Commands.literal("cx0").requires(c->Boolean.getBoolean("skylyn.research.cx0")&&c.hasPermission(2))
        .then(Commands.argument("target",BlockPosArgument.blockPos()).executes(c->spawnCx0(c.getSource(),BlockPosArgument.getLoadedBlockPos(c,"target")))))
+     .then(Commands.literal("cx4").requires(c->Boolean.getBoolean("skylyn.research.cx4")&&c.hasPermission(2))
+       .then(Commands.argument("target",BlockPosArgument.blockPos())
+         .then(Commands.argument("store",BlockPosArgument.blockPos()).executes(c->spawnCx4(c.getSource(),BlockPosArgument.getLoadedBlockPos(c,"target"),BlockPosArgument.getLoadedBlockPos(c,"store"))))))
      .then(Commands.literal("mine_grant").then(Commands.argument("actor",EntityArgument.entity())
        .then(Commands.argument("min",BlockPosArgument.blockPos()).then(Commands.argument("max",BlockPosArgument.blockPos()).executes(c->{
          if(!(EntityArgument.getEntity(c,"actor") instanceof Actor a))return 0;
@@ -533,6 +536,23 @@ public final class SkyLynMod {
  }
  /** Bounded group spawn; no stacking, forcing chunks, or fabricated successes. */
  /** Disposable-world research initializer; no world editing or automatic task completion. */
+ private int spawnCx4(net.minecraft.commands.CommandSourceStack source,net.minecraft.core.BlockPos target,net.minecraft.core.BlockPos store){
+   if(!Boolean.getBoolean("skylyn.research.cx4")||settlement==null||settlement.availableSlots()<2)return 0;
+   var l=source.getLevel();var origin=net.minecraft.core.BlockPos.containing(source.getPosition());
+   var a=ACTOR.get().create(l);var b=ACTOR.get().create(l);if(a==null||b==null)return 0;
+   var second=origin.offset(-2,0,0);
+   for(var p:java.util.List.of(origin,second))if(l.isOutsideBuildHeight(p)||!l.hasChunkAt(p)||!l.hasChunkAt(p.above())||!l.getBlockState(p).isAir()||!l.getBlockState(p.above()).isAir()){a.discard();b.discard();return 0;}
+   a.moveTo(origin.getX()+.5,origin.getY(),origin.getZ()+.5,0,0);
+   b.moveTo(second.getX()+.5,second.getY(),second.getZ()+.5,0,0);
+   a.setPersistenceRequired();b.setPersistenceRequired();
+   a.setCustomName(Component.literal("SkyLyn-CX4-A"));b.setCustomName(Component.literal("SkyLyn-CX4-B"));
+   if(!l.noCollision(a)||!l.noCollision(b)||!l.getEntities(a,a.getBoundingBox().inflate(.15)).isEmpty()||!l.getEntities(b,b.getBoundingBox().inflate(.15)).isEmpty()
+      ||!b.inventory().insert(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_PLANKS,5)).isEmpty()){a.discard();b.discard();return 0;}
+   if(!l.addFreshEntity(a)||!l.addFreshEntity(b)){a.discard();b.discard();return 0;}
+   var group=new SettlementSession.Group(l,skylyn.minecraft.core.DelegationProfile.FULL,null);
+   if(!settlement.grantCx4(a,b,group,target,store)){a.discard();b.discard();return 0;}
+   source.sendSuccess(()->Component.literal("CX4 initialized: empty requester, donor=5 oak planks, initial need=4, existing test chest; no scripted execution"),false);return 1;
+ }
  private int spawnCx0(net.minecraft.commands.CommandSourceStack source,net.minecraft.core.BlockPos target){
    if(!Boolean.getBoolean("skylyn.research.cx0")||settlement==null||settlement.availableSlots()<1)return 0;
    var l=source.getLevel();var origin=net.minecraft.core.BlockPos.containing(source.getPosition());
@@ -574,7 +594,7 @@ public final class SkyLynMod {
      }
    }
    final int actual=spawned;
-   source.sendSuccess(()->Component.literal("SkyLyn AR2-03 spawned "+actual+"/"+requested+" working actors; profile="+profile+"; work radius="+radius+"; use designated fresh land"),false);
+   source.sendSuccess(()->Component.literal("SkyLyn AR2-04 spawned "+actual+"/"+requested+" working actors; profile="+profile+"; work radius="+radius+"; use designated fresh land"),false);
    return actual;
  }
  private void attributes(EntityAttributeCreationEvent e){e.put(ACTOR.get(),Mob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,0.32).add(Attributes.ATTACK_DAMAGE,2.0).build());}
