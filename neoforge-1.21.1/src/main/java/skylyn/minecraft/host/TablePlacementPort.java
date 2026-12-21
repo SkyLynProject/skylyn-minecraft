@@ -8,13 +8,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.util.BlockSnapshot;
-import net.neoforged.neoforge.event.EventHooks;
 import skylyn.minecraft.core.PlacementInteraction;
 import static skylyn.minecraft.core.PlacementInteraction.*;
 
@@ -72,59 +69,11 @@ final class TablePlacementPort implements PlacementInteraction.Port {
    }
    return found?Optional.empty():Optional.of("INPUT_MISSING");
  }
- private static NativeResult result(NativeStatus state,String reason){return new NativeResult(state,reason);}
- private boolean originalInput(){return StorageExecution.same(before,actor.inventory().stage());}
- private boolean provisional(BlockState state){return loaded()&&level.getBlockState(pos).equals(state)&&level.getBlockEntity(pos)==null;}
- /** Roll back only the exact provisional block owned by this operation. Never overwrite a changed external target. */
- private boolean rollback(BlockSnapshot snapshot,BlockState placed){
-   if(snapshot==null||!provisional(placed)||level.captureBlockSnapshots||level.restoringBlockSnapshots||!level.capturedBlockSnapshots.isEmpty())return false;
-   level.restoringBlockSnapshots=true;
-   try{return snapshot.restore(snapshot.getFlags()|Block.UPDATE_CLIENTS)&&level.getBlockState(pos).equals(original);}
-   finally{level.restoringBlockSnapshots=false;}
- }
  public NativeResult place(Proposal p){
-   if(began||before==null||!permission()||!precondition.getAsBoolean()||!geometry()||!originalInput()||
-     !level.getBlockState(pos).equals(original)||!level.getBlockState(pos.below()).equals(support)||
-     level.captureBlockSnapshots||level.restoringBlockSnapshots||!level.capturedBlockSnapshots.isEmpty())
-     return result(NativeStatus.NOT_SUBMITTED,"STALE_BEFORE_MUTATION");
+   if(began||before==null)return new NativeResult(NativeStatus.NOT_SUBMITTED,"STALE_BEFORE_MUTATION");
    began=true;
-   var placed=Blocks.CRAFTING_TABLE.defaultBlockState();
-   if(!placed.canSurvive(level,pos))return result(NativeStatus.NOT_SUBMITTED,"SUPPORT_INVALID");
-   BlockSnapshot snapshot=null;boolean debitStarted=false,accepted;int captures=0;
-   try{
-     // NeoForge captures the actual pre-state and defers notifications.
-     level.captureBlockSnapshots=true;
-     try{accepted=level.setBlock(pos,placed,Block.UPDATE_ALL);}
-     finally{
-       level.captureBlockSnapshots=false;
-       captures=level.capturedBlockSnapshots.size();
-       var matching=level.capturedBlockSnapshots.stream().filter(candidate->candidate.getPos().equals(pos)).toList();
-       if(matching.size()==1&&matching.get(0).getState().equals(original))snapshot=matching.get(0);
-       // This operation acquired an empty capture buffer on the owner thread.
-       level.capturedBlockSnapshots.clear();
-     }
-     if(!accepted&&snapshot==null&&level.getBlockState(pos).equals(original)&&originalInput())return result(NativeStatus.REJECTED,"NATIVE_SET_BLOCK_REJECTED");
-     if(!accepted||captures!=1||snapshot==null||!provisional(placed)){
-       if(snapshot!=null)rollback(snapshot,placed);
-       return result(NativeStatus.UNKNOWN,"UNEXPECTED_NATIVE_CAPTURE_"+captures);
-     }
-     boolean cancelled=EventHooks.onBlockPlace(actor,snapshot,Direction.UP);
-     // Event listeners may synchronously change authority, support, target or inventory.
-     if(cancelled||!permission()||!geometry()||!level.getBlockState(pos.below()).equals(support)||!provisional(placed)||!originalInput()){
-       boolean restored=rollback(snapshot,placed);
-       return restored&&originalInput()?result(NativeStatus.REJECTED,cancelled?"ENTITY_PLACE_CANCELLED":"REVALIDATION_DENIED"):
-         result(NativeStatus.UNKNOWN,"REVALIDATION_OR_ROLLBACK_UNKNOWN");
-     }
-     debitStarted=true;actor.inventory().commit(staged);
-     if(!StorageExecution.same(staged,actor.inventory().stage()))return result(NativeStatus.UNKNOWN,"INVENTORY_DEBIT_UNKNOWN");
-     placed.onPlace(level,pos,original,false);
-     level.markAndNotifyBlock(pos,level.getChunkAt(pos),original,placed,Block.UPDATE_ALL,512);
-     return provisional(placed)&&StorageExecution.same(staged,actor.inventory().stage())?
-       result(NativeStatus.APPLIED,"ACTOR_ENTITY_PLACE_OBSERVED"):result(NativeStatus.UNKNOWN,"POST_NOTIFICATION_EFFECT_UNKNOWN");
-   }catch(RuntimeException ex){
-     if(!debitStarted&&snapshot!=null)try{rollback(snapshot,placed);}catch(RuntimeException ignored){}
-     return result(NativeStatus.UNKNOWN,"NATIVE_EXCEPTION_"+ex.getClass().getSimpleName());
-   }
+   return new RestrictedActorPlacement(actor,level,pos,Blocks.CRAFTING_TABLE.defaultBlockState(),original,support,before,staged,
+       this::loaded,this::permission,precondition,this::geometry).place();
  }
  public Optional<Observation> observeEffect(){
    // Only the exact affected site and actor inventory, for reconciliation of the

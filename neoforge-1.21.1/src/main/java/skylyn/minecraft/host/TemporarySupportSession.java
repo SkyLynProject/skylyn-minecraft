@@ -4,7 +4,6 @@ import java.util.function.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
@@ -27,71 +26,69 @@ final class TemporarySupportSession {
  }
  static void clearReservations(){reserved.clear();}
  static boolean material(BlockState s){
-   return s.is(Blocks.DIRT)||s.is(Blocks.COBBLESTONE)||s.is(BlockTags.PLANKS)||s.is(BlockTags.LOGS);
+   return s.is(Blocks.DIRT)||s.is(Blocks.COBBLESTONE);
  }
  private static boolean reserve(ServerLevel l,BlockPos p,UUID actor){
    var map=reserved.computeIfAbsent(l,k->new HashMap<>());
    return map.size()<512&&map.putIfAbsent(p.immutable(),actor)==null;
  }
  private static void release(ServerLevel l,BlockPos p,UUID actor){var map=reserved.get(l);if(map!=null)map.remove(p,actor);}
+ private final UUID id=UUID.randomUUID();
  private final SkyLynMod.Actor actor;private final ServerLevel level;private final MiningSession mine;
  private final Predicate<BlockPos> land;private final BooleanSupplier authority;private final Supplier<ToolAdvisor.Policy> policy;
+ private final ToIntFunction<Item> retention;
  private final BlockPos base,target;private final BlockState material;private final Item materialItem;
  private final List<Cell> planned;private final ArrayDeque<Placed> placed=new ArrayDeque<>();
  private final BlockState originalFloor;
  private State state=State.CENTER;private long entered;private int next;
- private CapabilityProcess removalProcess;private String failure="";private boolean recoveryAttempted;
+ private CapabilityProcess removalProcess;private String failure="";private boolean recoveryAttempted;private BlockPos uncertainCell;
  private final Set<UUID> debris=new HashSet<>();
  Set<UUID> debris(){return Set.copyOf(debris);}
+ UUID id(){return id;}
+ boolean uncertain(){return uncertainCell!=null;}
+ int plannedCount(){return planned.size();}
  String materialKey(){return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(materialItem).toString();}
- private TemporarySupportSession(SkyLynMod.Actor a,ServerLevel l,MiningSession mine,Predicate<BlockPos> land,BooleanSupplier authority,Supplier<ToolAdvisor.Policy> policy,VerticalAccessAdvisor.Plan plan,BlockState material,Item materialItem){
-   actor=a;level=l;this.mine=mine;this.land=land;this.authority=authority;this.policy=policy;
+ private TemporarySupportSession(SkyLynMod.Actor a,ServerLevel l,MiningSession mine,Predicate<BlockPos> land,BooleanSupplier authority,Supplier<ToolAdvisor.Policy> policy,ToIntFunction<Item> retention,VerticalAccessAdvisor.Plan plan,BlockState material,Item materialItem){
+   actor=a;level=l;this.mine=mine;this.land=land;this.authority=authority;this.policy=policy;this.retention=retention;
    base=pos(plan.base());target=pos(plan.target());planned=new ArrayList<>(plan.supports());this.material=material;this.materialItem=materialItem;
    originalFloor=l.getBlockState(base.below());entered=l.getGameTime();
  }
  private static Cell cell(BlockPos p){return new Cell(p.getX(),p.getY(),p.getZ());}
  private static BlockPos pos(Cell c){return new BlockPos(c.x(),c.y(),c.z());}
  private static boolean known(ServerLevel l,BlockPos p){return !l.isOutsideBuildHeight(p)&&l.hasChunkAt(p)&&l.getWorldBorder().isWithinBounds(p);}
- static Optional<TemporarySupportSession> start(SkyLynMod.Actor a,ServerLevel l,MiningSession mine,BlockPos target,String output,Predicate<BlockPos> land,Predicate<BlockPos> clear,BooleanSupplier authority,Supplier<ToolAdvisor.Policy> policy){
+ static Optional<TemporarySupportSession> start(SkyLynMod.Actor a,ServerLevel l,MiningSession mine,BlockPos target,Predicate<BlockPos> land,Predicate<BlockPos> clear,BooleanSupplier authority,Supplier<ToolAdvisor.Policy> policy,ToIntFunction<Item> retention){
    if(!authority.getAsBoolean()||!known(l,a.blockPosition().below())||reserved(l,a.blockPosition().below())||!a.onGround()||a.isInWater()||a.isOnFire()||!a.getActiveEffects().isEmpty()||!MoveSession.stand(l,a.blockPosition())||!a.getMainHandItem().isEmpty())return Optional.empty();
-   return preview(a,l,a.blockPosition(),target,land,clear).map(p->new TemporarySupportSession(a,l,mine,land,authority,policy,p.plan(),p.material(),p.item()));
+   var advice=advice(a,l,a.blockPosition(),target,land,clear,retention);
+   // The L4 caller selects cheapest recoverable eligible material from all returned L0 candidates.
+   return advice.candidates().stream().min(Comparator.comparingInt(SupportMaterialAdvisor.Candidate::preferenceCost).thenComparing(SupportMaterialAdvisor.Candidate::item))
+     .map(p->{var item=resolve(p.item());return new TemporarySupportSession(a,l,mine,land,authority,policy,retention,p.plan(),((BlockItem)item).getBlock().defaultBlockState(),item);});
  }
- private record Preview(VerticalAccessAdvisor.Plan plan,BlockState material,Item item){}
- static boolean feasibleBase(SkyLynMod.Actor a,ServerLevel l,BlockPos base,BlockPos target,Predicate<BlockPos> land,Predicate<BlockPos> clear){
+ static boolean feasibleBase(SkyLynMod.Actor a,ServerLevel l,BlockPos base,BlockPos target,Predicate<BlockPos> land,Predicate<BlockPos> clear,ToIntFunction<Item> retention){
    return known(l,base)&&known(l,base.above())&&known(l,base.below())&&!reserved(l,base.below())
-     &&MoveSession.stand(l,base)&&preview(a,l,base,target,land,clear).isPresent();
+     &&MoveSession.stand(l,base)&&advice(a,l,base,target,land,clear,retention).status()==SupportMaterialAdvisor.Status.READY;
  }
- private static Optional<Preview> preview(SkyLynMod.Actor a,ServerLevel l,BlockPos base,BlockPos target,Predicate<BlockPos> land,Predicate<BlockPos> clear){
-   var inv=a.inventory().stage();var choices=new LinkedHashMap<Item,Integer>();
-   for(int i=0;i<inv.getContainerSize();i++){
-     var st=inv.getItem(i);
-     if(st.isEmpty()||!st.getComponentsPatch().isEmpty()||!(st.getItem() instanceof BlockItem bi))continue;
-     var state=bi.getBlock().defaultBlockState();
-     if(!material(state)||!net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace().equals("minecraft"))continue;
-     if(state.requiresCorrectToolForDrops()){
-       boolean tool=false;for(int j=0;j<36;j++)if(a.inventory().toolAt(j).isCorrectToolForDrops(state)){tool=true;break;}
-       if(!tool)continue;
-     }
-     choices.merge(st.getItem(),st.getCount(),Integer::sum);
-   }
-   var ordered=new ArrayList<>(choices.keySet());
-   ordered.sort(Comparator.comparingInt((Item i)->{
-     var b=((BlockItem)i).getBlock().defaultBlockState();
-     if(b.is(Blocks.DIRT))return 0;
-     if(b.is(Blocks.COBBLESTONE))return 1;
-     if(b.is(BlockTags.PLANKS))return 2;
-     return 3;
-   }));
-   for(var item:ordered){
-     var state=((BlockItem)item).getBlock().defaultBlockState();
-     // Preserve one building/resource item; dirt is not a production reserve in this experiment.
-     int available=choices.get(item)-(state.is(Blocks.DIRT)?0:1);
-     var plan=VerticalAccessAdvisor.plan(cell(base),cell(target),a.getEyePosition().y-a.getY(),3,available,VerticalAccessAdvisor.MAX_COLUMN,
-       c->clear.test(pos(c)),c->land.test(pos(c))&&!reserved(l,pos(c)));
-     if(plan.isPresent())return Optional.of(new Preview(plan.get(),state,item));
-   }
-   return Optional.empty();
+ private static Item resolve(String key){return key.equals(SupportMaterialAdvisor.DIRT)?Items.DIRT:Items.COBBLESTONE;}
+ private static int held(SkyLynMod.Actor a,Item item){
+   var inv=a.inventory().stage();int n=0;
+   for(int i=0;i<inv.getContainerSize();i++){var st=inv.getItem(i);if(st.is(item)&&st.getComponentsPatch().isEmpty())n+=st.getCount();}
+   return n;
  }
+ private static boolean recoverable(SkyLynMod.Actor a,BlockState state){
+   if(!state.requiresCorrectToolForDrops())return true;
+   for(int i=0;i<36;i++)if(a.inventory().toolAt(i).isCorrectToolForDrops(state))return true;
+   return false;
+ }
+ static SupportMaterialAdvisor.Advice advice(SkyLynMod.Actor a,ServerLevel l,BlockPos base,BlockPos target,Predicate<BlockPos> land,Predicate<BlockPos> clear,ToIntFunction<Item> retention){
+   var plan=VerticalAccessAdvisor.plan(cell(base),cell(target),a.getEyePosition().y-a.getY(),3,
+     VerticalAccessAdvisor.MAX_COLUMN,VerticalAccessAdvisor.MAX_COLUMN,c->clear.test(pos(c)),c->land.test(pos(c))&&!reserved(l,pos(c)));
+   var stock=new ArrayList<SupportMaterialAdvisor.Stock>();
+   for(var key:List.of(SupportMaterialAdvisor.DIRT,SupportMaterialAdvisor.COBBLE)){
+     var item=resolve(key);var state=((BlockItem)item).getBlock().defaultBlockState();
+     stock.add(new SupportMaterialAdvisor.Stock(key,held(a,item),Math.max(0,retention.applyAsInt(item)),recoverable(a,state)));
+   }
+   return SupportMaterialAdvisor.advise(plan,stock);
+ }
+ private int available(){return Math.max(0,held(actor,materialItem)-Math.max(0,retention.applyAsInt(materialItem)));}
  State state(){return state;}
  String failure(){return failure;}
  int remaining(){return (int)placed.stream().filter(p->known(level,p.pos())&&level.getBlockState(p.pos()).equals(p.state())).count();}
@@ -115,23 +112,45 @@ final class TemporarySupportSession {
  private boolean own(Placed p){
    return actor.getUUID().equals(reserved.getOrDefault(level,Map.of()).get(p.pos()))&&land.test(p.pos())&&known(level,p.pos())&&level.getBlockState(p.pos()).equals(p.state());
  }
+ private boolean placementGeometry(BlockPos p){
+   if(!known(level,p)||!known(level,p.below())||!level.getBlockState(p.below()).isFaceSturdy(level,p.below(),Direction.UP)
+     ||!centered(p)||actor.getBoundingBox().minY<p.getY()+1.005||actor.getBoundingBox().intersects(new AABB(p))
+     ||!level.getEntities(actor,new AABB(p)).isEmpty())return false;
+   for(int n=1;n<=3;n++)if(!safeClear(p.above(n)))return false;
+   return true;
+ }
+ private boolean placementAuthority(BlockPos p){
+   return level.getServer().isSameThread()&&authority.getAsBoolean()&&actor.isAlive()&&!actor.isRemoved()&&actor.level()==level
+     &&level.getEntity(actor.getUUID())==actor&&level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING)
+     &&land.test(p)&&actor.getUUID().equals(reserved.getOrDefault(level,Map.of()).get(p))&&available()>0&&recoverable(actor,material);
+ }
  private String place(BlockPos p){
-   if(!authority.getAsBoolean()||!column(p)||!centered(p)||actor.getBoundingBox().minY<p.getY()+1.005||actor.getBoundingBox().intersects(new AABB(p)))return "PLACEMENT_STALE";
+   if(!authority.getAsBoolean()||!column(p)||!placementGeometry(p)||available()<=0||!recoverable(actor,material))return "SUPPORT_PLACEMENT_STALE_OR_RESERVED";
    var initial=actor.inventory().stage();var staged=actor.inventory().stage();boolean found=false;
    for(int i=0;i<staged.getContainerSize();i++){
-     var st=staged.getItem(i);if(st.is(materialItem)&&!st.getComponentsPatch().isEmpty())continue;
-     if(st.is(materialItem)&&!st.isEmpty()){st.shrink(1);found=true;break;}
+     var st=staged.getItem(i);
+     if(st.is(materialItem)&&st.getComponentsPatch().isEmpty()){st.shrink(1);found=true;break;}
    }
    if(!found||!StorageExecution.same(initial,actor.inventory().stage())||!material.canSurvive(level,p)||!reserve(level,p,actor.getUUID()))return "SUPPORT_INPUT_OR_CLAIM";
-   try{
-     actor.inventory().commit(staged);
-     if(!StorageExecution.same(staged,actor.inventory().stage()))return "SUPPORT_DEBIT_UNCONFIRMED";
-     if(!level.setBlock(p,material,Block.UPDATE_ALL)||!level.getBlockState(p).equals(material))return "SUPPORT_PLACE_UNCONFIRMED";
+   var original=level.getBlockState(p);var floor=level.getBlockState(p.below());
+   PlacementInteraction.NativeResult result;
+   try{result=new RestrictedActorPlacement(actor,level,p,material,original,floor,initial,staged,
+     ()->known(level,p)&&known(level,p.below()),()->placementAuthority(p),
+     ()->known(level,p)&&level.getBlockState(p).isAir(),()->placementGeometry(p)).place();}
+   catch(RuntimeException ex){result=new PlacementInteraction.NativeResult(PlacementInteraction.NativeStatus.UNKNOWN,"SUPPORT_EXCEPTION_"+ex.getClass().getSimpleName());}
+   if(result.status()==PlacementInteraction.NativeStatus.APPLIED&&known(level,p)&&level.getBlockState(p).equals(material)
+       &&StorageExecution.same(staged,actor.inventory().stage())){
      placed.addLast(new Placed(p.immutable(),material));
-     SkyLynMod.LOG.info("SKYLYN_SUPPORT actor="+actor.getUUID()+" event=PLACED pos="+p.toShortString()+" item="+materialKey());
-     actor.present(ActionPresentation.PLACE,new ItemStack(materialItem),p,12,true);
-     return "PLACED";
-   }catch(RuntimeException ex){return "SUPPORT_EFFECT_UNKNOWN";}
+     SkyLynMod.LOG.info("SKYLYN_SUPPORT actor="+actor.getUUID()+" event=PLACED pos="+p.toShortString()+" item="+materialKey()+" support_id="+id+" world="+level.dimension().location());
+     if(authority.getAsBoolean())actor.present(ActionPresentation.PLACE,new ItemStack(materialItem),p,12,true);return "PLACED";
+   }
+   if((result.status()==PlacementInteraction.NativeStatus.REJECTED||result.status()==PlacementInteraction.NativeStatus.NOT_SUBMITTED)
+      &&known(level,p)&&level.getBlockState(p).equals(original)&&StorageExecution.same(initial,actor.inventory().stage())){
+     release(level,p,actor.getUUID());return "SUPPORT_DENIED_"+result.reason();
+   }
+   uncertainCell=p.immutable(); // retain reservation even when no confirmed placed block exists
+   SkyLynMod.LOG.info("SKYLYN_SUPPORT actor="+actor.getUUID()+" event=UNCERTAIN pos="+p.toShortString()+" item="+materialKey()+" support_id="+id+" world="+level.dimension().location()+" reason="+result.reason());
+   return "SUPPORT_EFFECT_UNKNOWN";
  }
  boolean readySafe(){
    if(state!=State.READY||placed.isEmpty()||!authority.getAsBoolean()||!ground(placed.peekLast().pos().above()))return false;
@@ -147,11 +166,7 @@ final class TemporarySupportSession {
  /** Extend from the verified current top, respecting the total material and column budget. */
  boolean extendTo(BlockPos target,Predicate<BlockPos> observedClear){
    if(!readySafe()||placed.size()>=VerticalAccessAdvisor.MAX_COLUMN)return false;
-   int available=0;var inv=actor.inventory().stage();
-   for(int i=0;i<inv.getContainerSize();i++){
-     var st=inv.getItem(i);if(st.is(materialItem)&&st.getComponentsPatch().isEmpty())available+=st.getCount();
-   }
-   if(!material.is(Blocks.DIRT))available--;
+   int available=available();if(!recoverable(actor,material))return false;
    var top=actor.blockPosition();
    var advice=VerticalAccessAdvisor.plan(cell(top),cell(target),actor.getEyePosition().y-actor.getY(),3,available,VerticalAccessAdvisor.MAX_COLUMN-placed.size(),
        c->observedClear.test(pos(c)),c->land.test(pos(c))&&!reserved(level,pos(c)));
@@ -167,7 +182,7 @@ final class TemporarySupportSession {
  /** Recover only from an unambiguous ascent failure and only on our verified top.
   * A failed removal, lost authority or unknown world mutation is never replayed. */
  boolean recoverDescent(){
-   if(recoveryAttempted||state!=State.FAILED||placed.isEmpty()||!authority.getAsBoolean()
+   if(uncertainCell!=null||recoveryAttempted||state!=State.FAILED||placed.isEmpty()||!authority.getAsBoolean()
      ||!Set.of("SUPPORT_COLUMN_BLOCKED","SUPPORT_TIMEOUT_ASCEND","SUPPORT_TIMEOUT_LANDING","SUPPORT_TIMEOUT_JUMPING","SUPPORT_DRIFT").contains(failure))return false;
    if(!ground(placed.peekLast().pos().above())||!known(level,base.below())||!level.getBlockState(base.below()).equals(originalFloor))return false;
    for(var p:placed)if(!own(p))return false;
@@ -186,7 +201,7 @@ final class TemporarySupportSession {
      case ASCEND -> {
        if(next>=planned.size()){change(State.READY);return;}
        var p=pos(planned.get(next));
-       if(!ground(p)||!column(p)){
+       if(!ground(p)||!column(p)||available()<=0||!recoverable(actor,material)){
          if(!placed.isEmpty()&&ground(placed.peekLast().pos().above())){fail("SUPPORT_COLUMN_BLOCKED");return;}
          fail("SUPPORT_COLUMN_BLOCKED");return;
        }
@@ -197,6 +212,7 @@ final class TemporarySupportSession {
        if(!centered(p)){fail("SUPPORT_DRIFT");return;}
        if(actor.getBoundingBox().minY>=p.getY()+1.005){
          String result=place(p);if(!result.equals("PLACED")){fail(result);return;}
+         if(!authority.getAsBoolean()||state==State.FAILED){fail("SUPPORT_AUTHORITY_LOST_AFTER_EFFECT");return;}
          change(State.LANDING);
        }
      }
@@ -226,7 +242,7 @@ final class TemporarySupportSession {
          fail("SUPPORT_REMOVAL_"+(receipt==null?"HANDLE_LOST":receipt.detail()));return;
        }
        debris.addAll(mine.observedDrops(actor,removalProcess));
-       SkyLynMod.LOG.info("SKYLYN_SUPPORT actor="+actor.getUUID()+" event=REMOVED pos="+p.pos().toShortString()+" item="+materialKey());
+       SkyLynMod.LOG.info("SKYLYN_SUPPORT actor="+actor.getUUID()+" event=REMOVED pos="+p.pos().toShortString()+" item="+materialKey()+" support_id="+id+" world="+level.dimension().location());
        MiningAuthority.revoke(actor.getUUID());release(level,p.pos(),actor.getUUID());change(State.FALLING);
      }
      case FALLING -> {
