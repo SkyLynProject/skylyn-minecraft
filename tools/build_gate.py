@@ -9,7 +9,7 @@ def check_versions(root=ROOT):
     files={
         host/"build.gradle":r"(?m)^version\s*=\s*'([^']+)'",
         host/"src/main/resources/META-INF/neoforge.mods.toml":r'(?m)^version="([^"]+)"',
-        host/"src/main/java/skylyn/minecraft/host/SkyLynMod.java":r"SkyLyn AR2-04 / ([^;]+);",
+        host/"src/main/java/skylyn/minecraft/host/SkyLynMod.java":r"SkyLyn AR2-05 / ([^;]+);",
     }
     for path,pattern in files.items():
         match=re.search(pattern,path.read_text(encoding="utf-8"))
@@ -18,7 +18,7 @@ def check_versions(root=ROOT):
 REQUIRED_CLASSES=(
     "core/RecipeNeedAdvisor","core/CapabilityRegistry","core/CapabilityProcess",
     "core/CapabilitySequence","core/LocalProductionPlan","core/CollectiveWorkAdvisor",
-    "core/SettlementSpaceAdvisor","core/MissionProgressBudget","core/ForestMemory","core/HusbandryAdvisor","core/EngineeringProject","core/EquipmentAdvisor","core/ResourceRecovery","core/ReturnJourney","core/BreedingPlan","core/MaterialDemandBoard","core/RangedEvidence","core/FacilitySitePlan","core/ExpeditionHints","core/MineSitePlan","core/ProductionDistricts","core/IdleWorkAdvisor","core/PlacementInteraction","core/FacilityCommitment","core/FacilityIntent","core/ReachAdvisor","core/SupportMaterialAdvisor","core/OrganizationKnowledge",
+    "core/SettlementSpaceAdvisor","core/MissionProgressBudget","core/ForestMemory","core/HusbandryAdvisor","core/EngineeringProject","core/EquipmentAdvisor","core/ResourceRecovery","core/ReturnJourney","core/BreedingPlan","core/MaterialDemandBoard","core/RangedEvidence","core/FacilitySitePlan","core/ExpeditionHints","core/MineSitePlan","core/ProductionDistricts","core/IdleWorkAdvisor","core/PlacementInteraction","core/FacilityCommitment","core/FacilityIntent","core/ReachAdvisor","core/SupportMaterialAdvisor","core/OrganizationKnowledge","core/MissionIntent",
     "host/SettlementSession","host/TablePlacementPort","host/RestrictedActorPlacement","host/NutritionCapability","host/MoveSession",
     "host/PickupSession","host/MiningSession","host/CombatSession",
 )

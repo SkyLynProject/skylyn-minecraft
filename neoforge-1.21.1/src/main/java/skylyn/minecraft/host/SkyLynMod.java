@@ -117,11 +117,13 @@ public final class SkyLynMod {
  private void commands(RegisterCommandsEvent e){
    e.getDispatcher().register(Commands.literal("skylyn").requires(s->s.hasPermission(2))
      .then(Commands.literal("version").executes(c->{
-       c.getSource().sendSuccess(()->Component.literal("SkyLyn AR2-04 / 0.2.0-alpha.4; shared evidence and stable resource dependencies candidate"),false);
+       c.getSource().sendSuccess(()->Component.literal("SkyLyn AR2-05 / 0.2.0-alpha.5; persistent mission intent and bounded replanning candidate"),false);
        return 1;
      }))
      .then(Commands.literal("cx0").requires(c->Boolean.getBoolean("skylyn.research.cx0")&&c.hasPermission(2))
        .then(Commands.argument("target",BlockPosArgument.blockPos()).executes(c->spawnCx0(c.getSource(),BlockPosArgument.getLoadedBlockPos(c,"target")))))
+     .then(Commands.literal("cx5").requires(c->Boolean.getBoolean("skylyn.research.cx5")&&c.hasPermission(2))
+       .then(Commands.argument("target",BlockPosArgument.blockPos()).executes(c->spawnCx5(c.getSource(),BlockPosArgument.getLoadedBlockPos(c,"target")))))
      .then(Commands.literal("cx4").requires(c->Boolean.getBoolean("skylyn.research.cx4")&&c.hasPermission(2))
        .then(Commands.argument("target",BlockPosArgument.blockPos())
          .then(Commands.argument("store",BlockPosArgument.blockPos()).executes(c->spawnCx4(c.getSource(),BlockPosArgument.getLoadedBlockPos(c,"target"),BlockPosArgument.getLoadedBlockPos(c,"store"))))))
@@ -553,6 +555,20 @@ public final class SkyLynMod {
    if(!settlement.grantCx4(a,b,group,target,store)){a.discard();b.discard();return 0;}
    source.sendSuccess(()->Component.literal("CX4 initialized: empty requester, donor=5 oak planks, initial need=4, existing test chest; no scripted execution"),false);return 1;
  }
+ private int spawnCx5(net.minecraft.commands.CommandSourceStack source,net.minecraft.core.BlockPos target){
+   if(!Boolean.getBoolean("skylyn.research.cx5")||settlement==null||settlement.availableSlots()<1)return 0;
+   var l=source.getLevel();var origin=net.minecraft.core.BlockPos.containing(source.getPosition());
+   if(l.isOutsideBuildHeight(origin)||!l.hasChunkAt(origin)||!l.hasChunkAt(origin.above())||
+      !l.getBlockState(origin).isAir()||!l.getBlockState(origin.above()).isAir())return 0;
+   var a=ACTOR.get().create(l);if(a==null)return 0;
+   a.moveTo(origin.getX()+.5,origin.getY(),origin.getZ()+.5,0,0);a.setPersistenceRequired();
+   a.setCustomName(Component.literal("SkyLyn-CX5"));
+   if(!l.noCollision(a)||!l.getEntities(a,a.getBoundingBox().inflate(.15)).isEmpty()){a.discard();return 0;}
+   if(!l.addFreshEntity(a)){a.discard();return 0;}
+   var group=new SettlementSession.Group(l,skylyn.minecraft.core.DelegationProfile.FULL,null);group.cx5=true;
+   if(!settlement.grantCx0(a,group,target)){a.discard();return 0;}
+   source.sendSuccess(()->Component.literal("CX5 initialized: empty inventory, fixed table target, native recipe dependencies, 2400 tick limit"),false);return 1;
+ }
  private int spawnCx0(net.minecraft.commands.CommandSourceStack source,net.minecraft.core.BlockPos target){
    if(!Boolean.getBoolean("skylyn.research.cx0")||settlement==null||settlement.availableSlots()<1)return 0;
    var l=source.getLevel();var origin=net.minecraft.core.BlockPos.containing(source.getPosition());
@@ -594,7 +610,7 @@ public final class SkyLynMod {
      }
    }
    final int actual=spawned;
-   source.sendSuccess(()->Component.literal("SkyLyn AR2-04 spawned "+actual+"/"+requested+" working actors; profile="+profile+"; work radius="+radius+"; use designated fresh land"),false);
+   source.sendSuccess(()->Component.literal("SkyLyn AR2-05 spawned "+actual+"/"+requested+" working actors; profile="+profile+"; work radius="+radius+"; use designated fresh land"),false);
    return actual;
  }
  private void attributes(EntityAttributeCreationEvent e){e.put(ACTOR.get(),Mob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,0.32).add(Attributes.ATTACK_DAMAGE,2.0).build());}

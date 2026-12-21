@@ -55,7 +55,7 @@ final class SettlementSession {
    final WarehouseLedger stock=new WarehouseLedger();final OrganizationKnowledge knowledge=new OrganizationKnowledge();final RelayReservations relayLocks=new RelayReservations();final Map<UUID,Integer> emptySlots=new HashMap<>();final Map<UUID,WarehouseCapacityAdvisor.Capacity> capacities=new HashMap<>();List<RelayAdvisor.Proposal> relayAdvice=List.of();PlayerAidRequest aidRequest;UUID aidExpiryReported;long lastAidInteraction=-100;Map<String,Integer> aidFloor=Map.of();final FarmLedger<BlockPos> farm=new FarmLedger<>();
    final ContextJournal context=new ContextJournal();final FrontierMemory<BlockPos> frontier=new FrontierMemory<>(2048);final TravelMemory<BlockPos> travel=new TravelMemory<>(4096,12);List<ContextJournal.Opportunity> opportunities=List.of();final Set<String> reviewed=new HashSet<>();
    final Map<BlockPos,Long> water=new LinkedHashMap<>(),seeds=new LinkedHashMap<>();
-   BlockPos anchor,memoryAnchor,baseSite;boolean cx0,cx4;SettlementSpaceAdvisor.Layout layout;Set<VoxelTerrain.Cell> layoutStands=Set.of();long layoutAt=-100,facilityPlanAt=-100,baseSearchAt=-1;int layoutProbe;WorldMemory.Key memoryKey;String foodRevision="";List<String> foodOutputs=List.of();Map<String,Integer> foodEffects=Map.of();RecipeNeedAdvisor.Index foodIndex;
+   BlockPos anchor,memoryAnchor,baseSite;boolean cx0,cx4,cx5;SettlementSpaceAdvisor.Layout layout;Set<VoxelTerrain.Cell> layoutStands=Set.of();long layoutAt=-100,facilityPlanAt=-100,baseSearchAt=-1;int layoutProbe;WorldMemory.Key memoryKey;String foodRevision="";List<String> foodOutputs=List.of();Map<String,Integer> foodEffects=Map.of();RecipeNeedAdvisor.Index foodIndex;
    final Map<UUID,Long> playerAccess=new HashMap<>();final Set<UUID> saturatedStores=new HashSet<>();int desiredPlots,foodNeed,materialNeed,mineralNeed,memberCount,heldSeeds,sharedSeeds;
    List<Goal> goals=List.of();long planned=-100,lastWorkload=-100;boolean planDirty=true,explorationPressure;Map<String,Integer> inbound=Map.of(),confirmedShared=Map.of();CollectiveWorkAdvisor.Coverage coverage;
    final Map<UUID,Long> seenDrops=new LinkedHashMap<>(),dropRetry=new LinkedHashMap<>();
@@ -72,7 +72,7 @@ final class SettlementSession {
    final SkyLynMod.Actor actor;final ServerLevel level;final BlockPos home;long expires;final Group group;
    // Per-registration identities: a new grant must never revive an earlier placement proposal.
    final UUID interactionGeneration=UUID.randomUUID(),interactionEpoch=UUID.randomUUID();
-   FacilityIntent facilityIntent;int tableHeld;
+   FacilityIntent facilityIntent;MissionIntent intent;int tableHeld;
    final Map<String,Long> cooldown=new HashMap<>();final Map<BlockPos,Integer> traffic=new LinkedHashMap<>();
    final Map<BlockPos,Seen> resources=new LinkedHashMap<>();final Map<String,Warehouse> warehouses=new HashMap<>();
    BlockPos last,station,furnace,scanOrigin,routeFrom,routeTo,movementDestination;int scan,siteCursor,scoutCursor,memoryCursor,soilCursor,shoreCursor,mapProbeCursor;long sample,lastStarve,lastHeartbeat,lastHeal,lastThreatCheck=-100,nextDecision,lastBlocked=-100;Mob cachedThreat;String buildRole;WorkDirector.Ledger.Task task;Candidate selected;
@@ -150,19 +150,27 @@ final class SettlementSession {
  }
  /** Research-only initialization. Does not move, craft, place or accept any task. */
  boolean grantCx0(SkyLynMod.Actor a,Group group,BlockPos target){
-   if(!Boolean.getBoolean("skylyn.research.cx0")||group.level!=a.level())return false;
+   if(!(group.cx5?Boolean.getBoolean("skylyn.research.cx5"):Boolean.getBoolean("skylyn.research.cx0"))||group.level!=a.level())return false;
    var origin=a.blockPosition();var probe=new Worker(a,group.level,group,origin);
    if(target.distSqr(origin)<4||target.distSqr(origin)>64||target.getY()!=origin.getY()||
       !land(probe,origin)||!land(probe,target)||!stand(probe,origin)||!stand(probe,target)||
       BaseLayoutAdvisor.central(resourceCell(origin),resourceCell(target))||
       !group.level.getEntities(a,new AABB(target)).isEmpty()||
-      count(CraftBackend.plainStock(a.inventory().stage()),TablePlacementPort.ITEM)!=1)return false;
+      (group.cx5?!CraftBackend.plainStock(a.inventory().stage()).isEmpty():count(CraftBackend.plainStock(a.inventory().stage()),TablePlacementPort.ITEM)!=1))return false;
    group.cx0=true;group.baseSite=origin.immutable();
    if(!group.facilityPlan.assign("table",target.immutable())||!grant(a,group))return false;
    var w=workers.get(a.getUUID());
    group.goals=List.of(new Goal(Purpose.FACILITY,"table",1,105,false,1,1));
    ensureTableTask(w);
-   report(w,"CX0_INITIALIZED","group="+group.id+" site="+target.toShortString()+" start="+origin.toShortString()+" held=1 limit_ticks=1200 policy=fixed_table");
+   report(w,group.cx5?"CX5_INITIALIZED":"CX0_INITIALIZED","group="+group.id+" site="+target.toShortString()+" start="+origin.toShortString()+" held="+(group.cx5?0:1)+" limit_ticks="+(group.cx5?2400:1200)+" policy=fixed_table");
+   if(group.cx5){
+     var stub=group.facilityTasks.current("table").orElse(null);
+     var m=group.commitments.assign(a.getUUID(),group.goals.get(0),group.level.getGameTime()).orElse(null);
+     if(stub==null||m==null||group.facilityTasks.attach("table",a.getUUID(),m.id()).isEmpty()){revoke(a);return false;}
+     w.facilityIntent=new FacilityIntent(stub.id(),m.id(),stub.site(),Set.of(WorkDirector.Kind.ROAD,WorkDirector.Kind.LIGHT,WorkDirector.Kind.HAUL),Set.of(MissionIntent.Effect.TEMPORARY_TERRAIN));
+     report(w,"ORG_TASK_ATTACHED","org_task="+stub.id()+" mission_ref="+m.id()+" intent="+w.facilityIntent.id());
+     initializeIntent(w,m);refreshTableIntent(w,0);
+   }
    return true;
  }
  /** CX4: explicit initial research commitment, not a production script.
@@ -191,9 +199,9 @@ final class SettlementSession {
    var stub=group.facilityTasks.current("table").orElse(null);
    var m=group.commitments.assign(requester.getUUID(),group.goals.get(0),l.getGameTime()).orElse(null);
    if(stub==null||m==null||group.facilityTasks.attach("table",requester.getUUID(),m.id()).isEmpty()){revoke(requester);revoke(donor);return false;}
-   w.facilityIntent=new FacilityIntent(stub.id(),m.id(),stub.site());
+   w.facilityIntent=new FacilityIntent(stub.id(),m.id(),stub.site(),Set.of(),w.group.cx0?Set.of(MissionIntent.Effect.TEMPORARY_TERRAIN):Set.of());
    report(w,"ORG_TASK_ATTACHED","org_task="+stub.id()+" mission_ref="+m.id()+" intent="+w.facilityIntent.id());
-   refreshTableIntent(w,0);
+   initializeIntent(w,m);refreshTableIntent(w,0);
    // The four-plank need is an explicit experimental starting commitment.
    // Recipe selection/quantity/actual crafting still comes from the normal native advisor.
    var d=group.stock.request(stub.id(),wh.store(),"minecraft:oak_planks",4,l.getGameTime(),l.getGameTime()+600).orElse(null);
@@ -318,6 +326,7 @@ final class SettlementSession {
      row.put("pos",List.of(a.getX(),a.getY(),a.getZ()));row.put("phase",w.phase);
      row.put("task",w.task==null?"none":w.task.id().toString());
      row.put("mission",w.group.commitments.current(a.getUUID()).map(m->m.id().toString()).orElse("none"));
+     if(w.intent!=null)row.put("intent",Map.of("id",w.intent.id().toString(),"state",w.intent.state().name(),"form",w.intent.constraint().form().name(),"revision",w.intent.revision(),"conditions",w.intent.conditions()));
      var assigned=w.group.commitments.current(a.getUUID()).orElse(null);
      row.put("mission_goal",assigned==null?"none":assigned.goal().key());
      row.put("mission_lane",assigned==null?"none":CollectiveWorkAdvisor.lane(assigned.goal()));
@@ -500,16 +509,16 @@ final class SettlementSession {
        String block=visible?id(w.level.getBlockState(site)):"unknown";
        int held=count(CraftBackend.plainStock(w.actor.inventory().stage()),TablePlacementPort.ITEM);
        boolean registered=site!=null&&w.group.board.site("table").filter(site::equals).isPresent();
-       report(w,w.group.cx4?"CX4_FINAL_OBSERVATION":"CX0_FINAL_OBSERVATION","org_task="+w.group.facilityTasks.current("table").orElseThrow().id()+" site="+(site==null?"none":site.toShortString())+" block="+block+" held="+held+" registered="+registered+" elapsed="+(w.level.getGameTime()-(w.expires-LEASE)));
+       report(w,w.group.cx5?"CX5_FINAL_OBSERVATION":w.group.cx4?"CX4_FINAL_OBSERVATION":"CX0_FINAL_OBSERVATION","org_task="+w.group.facilityTasks.current("table").orElseThrow().id()+" site="+(site==null?"none":site.toShortString())+" block="+block+" held="+held+" registered="+registered+" elapsed="+(w.level.getGameTime()-(w.expires-LEASE)));
        revoke(w.actor);continue;
      }
-     if(w.group.cx0&&w.level.getGameTime()>=w.expires-LEASE+1200){
-       report(w,w.group.cx4?"CX4_TIMEOUT":"CX0_TIMEOUT","site="+w.group.facilityPlan.site("table").map(BlockPos::toShortString).orElse("none"));
+     if(w.group.cx0&&w.level.getGameTime()>=w.expires-LEASE+(w.group.cx5?2400:1200)){
+       report(w,w.group.cx5?"CX5_TIMEOUT":w.group.cx4?"CX4_TIMEOUT":"CX0_TIMEOUT","site="+w.group.facilityPlan.site("table").map(BlockPos::toShortString).orElse("none"));
        revoke(w.actor);continue;
      }
      if(!inside(w,w.actor.blockPosition())){revoke(w.actor);continue;}
-     if(w.task!=null&&w.taskMission!=null&&w.group.commitments.current(w.actor.getUUID()).filter(m->m.id().equals(w.taskMission)).isEmpty()){
-       finish(w,false,"MISSION_BINDING_LOST");continue;
+     if(w.task!=null&&w.taskMission!=null&&!processLive(w)){
+       finish(w,false,"INTENT_AUTHORITY_CHANGED");continue;
      }
      if(w.task!=null&&w.support!=null&&w.support.state()==TemporarySupportSession.State.READY&&!w.support.readySafe()){
        finish(w,false,"SUPPORT_CHANGED_BEFORE_ACTION");continue;
@@ -1400,6 +1409,7 @@ final class SettlementSession {
        ||prospectiveHold(w,storage.store(),c.item(),now)>0;
  }
  private boolean allowed(Worker w,Goal g,Candidate c,Option o){
+   if(!safety(o)&&!intentAllows(w,g,c))return false;
    if(w.group.cx4&&g.purpose()==Purpose.DELIVER&&depositDemand(w,c,g.subject()).isEmpty())return false;
    if(!tableGoal(g)&&protectedWithdrawal(w,c))return false;
    if(tableGoal(g)&&!safety(o)&&!tableConditionAllows(w,g,c))return false;
@@ -1430,6 +1440,7 @@ final class SettlementSession {
    return isRelay(c)||g.purpose()==Purpose.REBALANCE?allows(g,o):miningMission(g)&&o.kind()==WorkDirector.Kind.LIGHT||scoped(w,g,c)||!w.restricted.contains(c.offer().identity())&&allows(g,o);
  }
  private boolean initial(Worker w,Goal g,Candidate c,Option o){
+   if(!intentAllows(w,g,c))return false;
    if(w.group.cx4&&g.purpose()==Purpose.DELIVER&&depositDemand(w,c,g.subject()).isEmpty())return false;
    if(!tableGoal(g)&&protectedWithdrawal(w,c))return false;
    if(tableGoal(g)&&!tableConditionAllows(w,g,c))return false;
@@ -1465,7 +1476,7 @@ final class SettlementSession {
  private List<RecipeNeedAdvisor.Root> roots(Worker w,RecipeNeedAdvisor.Index index,Map<String,Integer> stock,List<RecipeNeedAdvisor.Source> sources){
    var m=w.group.commitments.current(w.actor.getUUID()).orElse(null);
    var goals=new ArrayList<>(m==null?w.group.goals.stream().filter(g->eligibleGoal(w,g)&&w.group.commitments.available(g)).toList():List.of(m.goal()));
-   if(w.actor.hunger<12&&goals.stream().noneMatch(g->g.purpose()==Purpose.SUPPLY&&g.subject().equals("food")))
+   if(!w.group.cx0&&w.actor.hunger<12&&goals.stream().noneMatch(g->g.purpose()==Purpose.SUPPLY&&g.subject().equals("food")))
      goals.add(new Goal(Purpose.SUPPLY,"food",1,100,false,1)); // standing emergency advice, never an L2 assignment outside player scope
    var roots=new ArrayList<RecipeNeedAdvisor.Root>();String chest=chestRole(w);
    var present=new HashSet<>(stock.keySet());for(var src:sources)present.add(src.item());
@@ -1546,6 +1557,7 @@ final class SettlementSession {
      else if(roots.contains(w.localPlan.suffix().root())&&w.localPlan.refresh(index,stock,sources,w.station!=null,furnace,now)){
        var tail=w.localPlan.suffix();best.put(tail.root().goal(),tail);
      }
+     else w.localPlan=null;
    }
    for(var proposal:w.advice){
      if(!roots.contains(proposal.root())||best.containsKey(proposal.root().goal())&&w.localPlan!=null&&best.get(proposal.root().goal())==w.localPlan.suffix())continue;
@@ -1562,7 +1574,14 @@ final class SettlementSession {
        var hints=index.dependencyHints(advice.root().item(),advice.root().count(),present,w.station!=null,furnace);
        for(var keyMissing:advice.missing())if(hints.containsKey(keyMissing)&&!present.contains(keyMissing))missing.merge(keyMissing,hints.get(keyMissing),Math::max);
      }
+     if(w.intent!=null&&w.intent.mission().equals(mission.id()))w.intent.replaceConditions("recipe_input:",missing,stock,now);
      requestMaterial(w,mission,missing,stock);
+   }
+   if(mission!=null&&w.intent!=null&&w.intent.mission().equals(mission.id())&&best.containsKey(mission.goal().key())){
+     var chosen=best.get(mission.goal().key());
+     var step=chosen.first().orElse(null);var required=new HashMap<String,Integer>();
+     if(step!=null)RecipeNeedAdvisor.action(index,step).ifPresent(action->required.putAll(action.consumes()));
+     w.intent.replaceConditions("recipe_input:",required,stock,now);
    }
    for(var advice:best.values()){
      var step=advice.first().orElseThrow();var root=advice.root();
@@ -1711,9 +1730,46 @@ final class SettlementSession {
    }
    authorizeAdvice(w,best.root(),c,amount);w.aidDependencies.put(c.offer().identity(),new AidDependency(req.id(),index.revision(),step));
  }
+ private void initializeIntent(Worker w,SettlementCommitments.Mission mission){
+   if(w.intent!=null&&w.intent.mission().equals(mission.id()))return;
+   w.intent=w.facilityIntent!=null&&w.facilityIntent.mission().equals(mission.id())?w.facilityIntent.intent():
+     new MissionIntent(mission.id(),new MissionIntent.Constraint(MissionIntent.Form.OPEN,null,Set.of(),
+       w.group.cx0?Set.of(MissionIntent.Effect.TEMPORARY_TERRAIN):Set.of()));
+   w.intent.observe("mission_credit",mission.goal().quantity(),mission.progress(),w.level.getGameTime());
+   report(w,"L3_INTENT_CREATED","intent="+w.intent.id()+" mission_ref="+mission.id()+" form="+w.intent.constraint().form()+" goal="+mission.goal().key());
+ }
+ private MissionIntent.Relation intentRelation(Worker w,Candidate c){
+   if(w.facilityIntent==null)return MissionIntent.Relation.TARGET;
+   if(c.offer().kind()==WorkDirector.Kind.FACILITY)return MissionIntent.Relation.TARGET;
+   if(districtTrip(c))return MissionIntent.Relation.TARGET;
+   return MissionIntent.Relation.DEPENDENCY;
+ }
+ private String intentTarget(Worker w,Candidate c){
+   if(w.facilityIntent!=null&&c.pos()!=null&&(c.offer().kind()==WorkDirector.Kind.FACILITY||districtTrip(c)))
+     return interactionSite(w,districtTrip(c)?districtDestination(c):c.pos()).toString();
+   return c.offer().target();
+ }
+ private boolean intentAllows(Worker w,Goal goal,Candidate c){
+   var m=w.group.commitments.current(w.actor.getUUID()).orElse(null);
+   if(m==null||!m.goal().key().equals(goal.key())||w.intent==null)return true;
+   return w.intent.mission().equals(m.id())&&w.intent.permits(c.offer().kind(),intentTarget(w,c),intentRelation(w,c),Set.of());
+ }
+ private boolean heatCandidateLive(Worker w,Candidate c,SettlementCommitments.Mission m){
+   var h=w.group.heat;
+   return m!=null&&currentObjective(w,m.goal())&&h!=null&&h.work().state()==HeatWork.State.READY
+     &&h.work().actor().equals(w.actor.getUUID())&&Objects.equals(h.work().mission(),m.id())
+     &&h.pos().equals(c.pos())&&Objects.equals(h.work().spec().output(),c.item());
+ }
  private void closeMission(Worker w,SettlementCommitments.State state,String reason){
    var m=w.group.commitments.current(w.actor.getUUID()).orElse(null);if(m==null)return;
    var result=w.group.commitments.close(w.actor.getUUID(),m.id(),state,reason);if(result.isEmpty())return;
+   if(w.intent!=null&&w.intent.mission().equals(m.id())){
+     w.intent.close(state==SettlementCommitments.State.ACCEPTED,reason);
+     report(w,"L3_INTENT_CLOSED","intent="+w.intent.id()+" mission_ref="+m.id()+" state="+w.intent.state());
+     w.intent=null;
+   }
+   if(w.adviceFuture!=null)w.adviceFuture.cancel(true);
+   w.adviceFuture=null;w.advice=List.of();w.adviceKey=null;
    if(w.facilityIntent!=null&&w.facilityIntent.mission().equals(m.id())){
      var intent=w.facilityIntent;
      if(w.group.facilityTasks.current("table").filter(t->t.id().equals(intent.task())&&Set.of(FacilityCommitment.State.ACCEPTED,FacilityCommitment.State.REVOKED,FacilityCommitment.State.UNCERTAIN).contains(t.state())).isPresent())
@@ -1757,6 +1813,8 @@ final class SettlementSession {
    if(w.facilityIntent==null)return;
    var previous=w.facilityIntent.condition();
    var condition=w.facilityIntent.observe(held);
+   w.facilityIntent.intent().observe("held:"+TablePlacementPort.ITEM,1,held,w.level.getGameTime());
+   if(held>0)w.facilityIntent.intent().replaceConditions("recipe_input:",Map.of(),Map.of(),w.level.getGameTime());
    if(previous!=condition){
      if(condition==FacilityIntent.Condition.REACH_AND_PLACE){
        if(w.group.facilityTasks.owns(w.facilityIntent.task(),w.actor.getUUID(),w.facilityIntent.mission(),w.facilityIntent.site()))w.group.stock.cancelTask(w.facilityIntent.task(),"CONDITION_SATISFIED");
@@ -1769,7 +1827,11 @@ final class SettlementSession {
  }
  private boolean tableConditionAllows(Worker w,Goal g,Candidate c){
    if(!tableGoal(g))return true;
-   if(w.group.cx0&&!w.group.cx4&&w.tableHeld==0)return false;
+   if(w.group.cx0&&!w.group.cx4&&!w.group.cx5&&w.tableHeld==0)return false;
+   if(w.group.cx5&&w.tableHeld==0){
+     // Only native recipe-derived acquisition/production dependencies; no fixed material sequence.
+     if(!Set.of(WorkDirector.Kind.ACQUIRE,WorkDirector.Kind.PICKUP,WorkDirector.Kind.PRODUCE).contains(c.offer().kind())||!scoped(w,g,c))return false;
+   }
    if(w.group.cx4&&w.tableHeld==0){
      var k=c.offer().kind();
      if(k==WorkDirector.Kind.HAUL&&c.offer().target().startsWith("take:")){
@@ -1831,12 +1893,12 @@ final class SettlementSession {
        if(tableGoal(best)){
          var stub=w.group.facilityTasks.attach("table",w.actor.getUUID(),m.id()).orElse(null);
          if(stub==null){w.group.commitments.close(w.actor.getUUID(),m.id(),SettlementCommitments.State.PAUSED,"organization attachment denied");return;}
-         w.facilityIntent=new FacilityIntent(stub.id(),m.id(),stub.site());
+         w.facilityIntent=new FacilityIntent(stub.id(),m.id(),stub.site(),w.group.cx5?Set.of(WorkDirector.Kind.ROAD,WorkDirector.Kind.LIGHT,WorkDirector.Kind.HAUL):Set.of(),w.group.cx0?Set.of(MissionIntent.Effect.TEMPORARY_TERRAIN):Set.of());
          w.group.stock.attach(stub.id(),w.actor.getUUID(),m.id(),w.level.getGameTime());
          report(w,"ORG_TASK_ATTACHED","org_task="+stub.id()+" mission_ref="+m.id()+" intent="+w.facilityIntent.id());
          refreshTableIntent(w,w.tableHeld);
        }
-       w.blocked=0;w.group.planDirty=true;report(w,"MISSION_ASSIGNED","goal="+best.key()+" quantity="+m.goal().quantity()+" delivery="+best.delivery()+" id="+m.id());
+       initializeIntent(w,m);w.blocked=0;w.group.planDirty=true;report(w,"MISSION_ASSIGNED","goal="+best.key()+" quantity="+m.goal().quantity()+" delivery="+best.delivery()+" id="+m.id());
        report(w,"L2_WORK_ASSIGNED","lane="+CollectiveWorkAdvisor.lane(best)+" score="+(ranked.isEmpty()?"fallback":ranked.get(0).score())+" workload="+CollectiveWorkAdvisor.workload(w.group.commitments.active().stream().map(SettlementCommitments.Mission::goal).toList()));
        for(var r:w.group.commitments.claimSupport(m,w.level.getGameTime()))report(w,"L2_ASSIST_ASSIGNED","parent="+r.parent()+" requester="+r.requester()+" helper="+m.id()+" goal="+m.goal().key());
      }
@@ -1869,7 +1931,7 @@ final class SettlementSession {
  private void choose(Worker w,Mob threat){
    if(w.group.cx0&&w.group.facilityTasks.current("table").filter(t->t.state()==FacilityCommitment.State.ACCEPTED).isPresent())return;
    if(w.group.cx0&&threat!=null&&threat.isAlive()&&w.actor.hasLineOfSight(threat)&&w.actor.distanceToSqr(threat)<=64){
-     report(w,w.group.cx4?"CX4_ABORTED":"CX0_ABORTED","reason=THREAT");revoke(w.actor);return;
+     report(w,w.group.cx5?"CX5_ABORTED":w.group.cx4?"CX4_ABORTED":"CX0_ABORTED","reason=THREAT");revoke(w.actor);return;
    }
    var now=w.level.getGameTime();w.cooldown.entrySet().removeIf(e->e.getValue()<=now);
    w.restricted.clear();w.scopes.clear();w.craftAdvice.clear();w.planOffers.clear();w.aidDependencies.clear();probeContinuation(w);refreshFacilities(w);w.goalCooldown.entrySet().removeIf(e->e.getValue()<=now);refreshTableIntent(w,count(CraftBackend.plainStock(w.actor.inventory().stage()),TablePlacementPort.ITEM));planGroup(w);var out=new ArrayList<Candidate>();var a=w.actor;
@@ -1885,6 +1947,7 @@ final class SettlementSession {
    }
    int protectionChanges=a.inventory().maintainProtection(a);if(protectionChanges>0)report(w,"EQUIPMENT_READY","count="+protectionChanges+" "+a.inventory().equipmentSummary(a));
    var inv=a.inventory().stage();var stock=CraftBackend.plainStock(inv);
+
    if(a.hunger<16&&nutritionCapability.choose(a,w.level,16).isPresent())offer(out,w,WorkDirector.Kind.EAT,"nutrition",null,null,0,130,0,null,null,false);
    int inspected=0;
    for(var e:w.level.getEntitiesOfClass(ItemEntity.class,a.getBoundingBox().inflate(8),x->x.isAlive()&&!x.hasPickUpDelay())){
@@ -2090,7 +2153,7 @@ final class SettlementSession {
      var t=w.group.facilityTasks.current("table").orElse(null);
      if(t==null||t.state()==FacilityCommitment.State.UNCERTAIN||t.state()==FacilityCommitment.State.REVOKED||t.state()==FacilityCommitment.State.ACCEPTED)return false;
    }
-   return (goal.purpose()!=Purpose.PLAYER_AID||validAidGoal(w,goal))&&w.group.goals.stream().anyMatch(x->x.key().equals(goal.key()));
+   return w.group.profile.permits(goal)&&(goal.purpose()!=Purpose.PLAYER_AID||validAidGoal(w,goal))&&w.group.goals.stream().anyMatch(x->x.key().equals(goal.key()));
  }
  private boolean pendingHeat(Worker w,SettlementCommitments.Mission mission){
    var h=w.group.heat;
@@ -2131,12 +2194,15 @@ final class SettlementSession {
    var safetyOptions=w.group.cx0?List.<Candidate>of():out.stream().filter(c->safety(descriptions.get(c))||urgentFood(w,c)).toList();
    var emergency=WorkDirector.choose(safetyOptions.stream().map(Candidate::offer).toList(),w.cooldown.keySet());
    if(m!=null&&(m.goal().purpose()==Purpose.EQUIP||m.goal().purpose()==Purpose.FACILITY||m.goal().purpose()==Purpose.SUPPLY||m.goal().purpose()==Purpose.CULTIVATE||m.goal().purpose()==Purpose.REFOREST||m.goal().purpose()==Purpose.HUSBANDRY||m.goal().purpose()==Purpose.INFRASTRUCTURE||m.goal().purpose()==Purpose.INSPECT||m.goal().purpose()==Purpose.DELIVER||m.goal().purpose()==Purpose.REBALANCE||m.goal().purpose()==Purpose.PLAYER_AID)&&!currentObjective(w,m.goal())){
-     closeMission(w,SettlementCommitments.State.PAUSED,"L1 portfolio no longer has this deficit or condition");m=null;
+     closeMission(w,SettlementCommitments.State.PAUSED,"L1 portfolio no longer has this deficit or condition");return;
    }
+   if(m!=null&&!pendingHeat(w,m)&&(now-m.issued()>2400||m.steps()>=24||m.failures()>=5)){closeMission(w,SettlementCommitments.State.PAUSED,"bounded local planning exhausted; L2 may reassign");return;}
+   var heatOwner=m;
+   out.removeIf(c->collectHeat(c)&&(!heatCandidateLive(w,c,heatOwner)||!intentAllows(w,heatOwner.goal(),c)));
    var retrieval=WorkDirector.choose(out.stream().filter(SettlementSession::collectHeat).map(Candidate::offer).toList(),w.cooldown.keySet());
-   if(m!=null&&!pendingHeat(w,m)&&(now-m.issued()>2400||m.steps()>=24||m.failures()>=5)){closeMission(w,SettlementCommitments.State.PAUSED,"bounded local planning exhausted; L2 may reassign");m=null;}
    if(emergency.isEmpty()&&retrieval.isEmpty()&&m==null){selectMission(w,out,descriptions);m=w.group.commitments.current(a.getUUID()).orElse(null);}
    var mission=m;
+   if(mission!=null)initializeIntent(w,mission);
    var scoped=out.stream().filter(c->!w.group.cx0&&(safety(descriptions.get(c))||urgentFood(w,c))||mission!=null&&(!w.group.cx0||!safety(descriptions.get(c))&&!urgentFood(w,c))&&allowed(w,mission.goal(),c,descriptions.get(c))).toList();
    var advised=mission==null?List.<Candidate>of():scoped.stream().filter(c->scoped(w,mission.goal(),c)&&!w.cooldown.containsKey(c.offer().identity())).toList();
    if(mission!=null&&mission.goal().purpose()==Purpose.PLAYER_AID&&scoped.stream().anyMatch(c->isAid(c)&&!w.cooldown.containsKey(c.offer().identity())))
@@ -2166,6 +2232,13 @@ final class SettlementSession {
        actionable=renew.isEmpty()?plotActions:renew;
      }
    }
+   if(mission!=null&&(tableGoal(mission.goal())&&w.tableHeld==0||mission.goal().purpose()==Purpose.EQUIP)
+       &&w.localPlan!=null&&w.localPlan.live(mission.id(),now)){
+     var suffix=w.localPlan.suffix();
+     var continuation=productive.stream().filter(c->suffix.equals(w.planOffers.getOrDefault(c.offer().identity(),Map.of()).get(mission.goal().key()))).toList();
+     // Only a currently revalidated and admitted next step may outrank unrelated local work.
+     if(!continuation.isEmpty())actionable=continuation;
+   }
    var decision=emergency.isPresent()?emergency:retrieval.isPresent()?retrieval:WorkDirector.choose((actionable.isEmpty()?scoped:actionable).stream().map(Candidate::offer).toList(),w.cooldown.keySet());
    if(decision.isEmpty()){
      if(mission==null){w.blockedSince=-1;diagnoseIdle(w,out,descriptions);return;}
@@ -2175,12 +2248,14 @@ final class SettlementSession {
      boolean recipe=pendingRecipe(w,mission,now);
      boolean heat=pendingHeat(w,mission);
      boolean alternate=alternateReady(w,mission,out,descriptions);
+     if(w.intent!=null)w.intent.blocked(heat?"HEAT_PENDING":material?"MATERIAL_PENDING":recipe?"RECIPE_PENDING":"NO_ADMISSIBLE_CANDIDATE",now);
      if(now-w.missionBlockedAt>=10){
        w.missionBlockedAt=now;
        if(!heat&&++w.blocked==2)requestSupport(w,mission);
        var action=IdleWorkAdvisor.reconcile(w.blocked,now-w.blockedSince,material,recipe,heat,alternate);
        if(action==IdleWorkAdvisor.Action.RELEASE){
          if(w.group.commitments.pending(now).stream().anyMatch(r->r.parent().equals(mission.id())))report(w,"L1_REVIEW_REQUIRED","parent="+mission.id()+" reason=unresolved assistance within local budget; no preemption");
+         report(w,"L3_INTENT_BLOCKED","intent="+w.intent.id()+" mission_ref="+mission.id()+" reason="+w.intent.reason()+" alternate="+alternate);
          report(w,"L2_RECONCILE","goal="+mission.goal().key()+" action=release_blocked_member alternate_ready="+alternate+" blocked_ticks="+(now-w.blockedSince));
          closeMission(w,SettlementCommitments.State.PAUSED,"L3 blocked; L2 releases member for existing goals");
          w.blockedSince=-1;w.nextDecision=now;diagnoseIdle(w,out,descriptions);return;
@@ -2255,6 +2330,12 @@ final class SettlementSession {
    }
    w.activeAidDependency=dep;w.buildRole=role;w.task=task.get();w.selected=c;w.phase="START";w.blocked=0;w.blockedSince=-1;w.idleReason=IdleWorkAdvisor.Reason.DECISION_QUEUE;w.transferred=0;
    w.beforeItem=c.item()==null?0:count(CraftBackend.plainStock(a.inventory().stage()),c.item());
+   if(w.taskMission!=null){
+     if(w.intent==null||!w.intent.mission().equals(w.taskMission)||!w.intent.begin(w.task.id(),c.offer().kind(),intentTarget(w,c),intentRelation(w,c))){
+       finish(w,false,"INTENT_BINDING_DENIED");return;
+     }
+     report(w,"L3_INTENT_EXECUTION","intent="+w.intent.id()+" mission_ref="+w.taskMission+" lease="+w.task.id()+" kind="+c.offer().kind());
+   }
    researchBegin(w);
    if(dep!=null)report(w,"AID_DEPENDENCY","request="+dep.request()+" mode="+dep.step().mode()+" item="+dep.step().item()+" qty="+c.quantity()+" recipe="+dep.step().reference());
    if(mission!=null&&mission.id().equals(w.interruptedMission)&&!safety(describe(w,c))&&!urgentFood(w,c)){
@@ -2377,7 +2458,7 @@ final class SettlementSession {
    var disposition=MissionActionAccounting.classify(c.offer().kind(),outcome,m.id().equals(w.taskMission));
    if(disposition==MissionActionAccounting.Disposition.INTERRUPTED){
      if(!m.id().equals(w.taskMission))return;
-     w.interruptedMission=m.id();report(w,"MISSION_INTERRUPTED","id="+m.id()+" reason="+outcome+" replan=true");return;
+     w.interruptedMission=m.id();if(w.adviceFuture!=null)w.adviceFuture.cancel(true);w.adviceFuture=null;w.adviceKey=null;w.advice=List.of();report(w,"MISSION_INTERRUPTED","id="+m.id()+" reason="+outcome+" replan=true");return;
    }
    if(disposition!=MissionActionAccounting.Disposition.MISSION_ACTION)return;
    if(collectHeat(c)&&(!outcome.equals("HEAT_COLLECTED")||w.group.heat==null||!Objects.equals(w.group.heat.work().mission(),m.id())))return;
@@ -2405,6 +2486,7 @@ final class SettlementSession {
    }
    var revised=w.group.commitments.observe(w.actor.getUUID(),m.id(),w.task.id(),ok,credit,outcome+" kind="+o.kind()+" item="+c.item()+" transfer="+w.transferred).orElse(null);
    if(revised==null)return;
+   if(w.intent!=null&&w.intent.mission().equals(m.id()))w.intent.observe("mission_credit",g.quantity(),revised.progress(),w.level.getGameTime());
    report(w,"MISSION_PROGRESS","id="+m.id()+" goal="+g.key()+" delta="+credit+" progress="+revised.progress()+"/"+g.quantity()+" steps="+revised.steps()+" outcome="+outcome);
    if(ordinarySurvey(c)){
      if(outcome.equals("SURVEY_GAIN"))w.surveyMisses=0;else w.surveyMisses++;
@@ -2824,7 +2906,7 @@ final class SettlementSession {
    report(w,"REACH_CANDIDATE","mechanism="+c.mechanism()+" station="+pos(c.station()).toShortString()+" target="+pos(c.target()).toShortString()+" estimated_distance="+c.travelCost()+" submitted_move_request=true");
  }
  private boolean supportAuthorized(Worker w){
-   return !w.group.cx0&&w.task!=null&&w.selected!=null&&w.selected.offer().kind()==WorkDirector.Kind.ACQUIRE
+   return !w.group.cx0&&w.intent!=null&&!w.intent.constraint().forbiddenEffects().contains(MissionIntent.Effect.TEMPORARY_TERRAIN)&&w.task!=null&&w.selected!=null&&w.selected.offer().kind()==WorkDirector.Kind.ACQUIRE
      &&w.activeAidDependency==null&&!mineTask(w.selected)&&processLive(w);
  }
  private static int supportRetention(Worker w,net.minecraft.world.item.Item material){
@@ -2972,7 +3054,7 @@ final class SettlementSession {
  private boolean processLive(Worker w){
    var m=w.group.commitments.current(w.actor.getUUID()).orElse(null);
    return w.task!=null&&live(w)&&ledger.current(w.actor.getUUID()).filter(w.task::equals).isPresent()
-     &&m!=null&&m.id().equals(w.taskMission)&&currentObjective(w,m.goal())
+     &&m!=null&&m.id().equals(w.taskMission)&&w.intent!=null&&w.intent.mission().equals(m.id())&&w.intent.owns(w.task.id())&&currentObjective(w,m.goal())
      &&(!tableGoal(m.goal())||w.facilityIntent!=null&&w.group.facilityTasks.owns(w.facilityIntent.task(),w.actor.getUUID(),m.id(),w.facilityIntent.site()));
  }
  /** Apply the same surface/plot/facility protection to each step of a batch. */
@@ -3069,7 +3151,7 @@ final class SettlementSession {
    if(w.activePlanStep!=null&&w.localPlan!=null){
      var index=production.adviceView(w.level);var active=w.group.commitments.current(w.actor.getUUID()).orElse(null);
      boolean advanced=ok&&!outcome.equals("HEAT_LOADED_PENDING_OUTPUT")&&index!=null&&active!=null
-       &&w.localPlan.matches(active.id())
+       &&w.localPlan.matches(active.id())&&w.intent!=null&&w.intent.mission().equals(active.id())&&w.intent.owns(w.task.id())
        &&w.localPlan.advance(index,w.activePlanStep,w.planBefore,CraftBackend.plainStock(w.actor.inventory().stage()),w.level.getGameTime());
      w.verifiedPlanAdvance=advanced;
      report(w,advanced?"L3_PLAN_ADVANCED":"L3_PLAN_RECHECK","step="+w.activePlanStep.mode()+" item="+w.activePlanStep.item()+" remaining="+w.localPlan.suffix().steps().size()+" reason="+outcome);
@@ -3097,7 +3179,19 @@ final class SettlementSession {
     else w.actor.recoveryCheckpoint=null;
     if(w.facilityIntent!=null&&w.group.facilityTasks.current("table").filter(t->t.id().equals(w.facilityIntent.task())&&t.state()==FacilityCommitment.State.ACCEPTED).isEmpty())
       refreshTableIntent(w,count(CraftBackend.plainStock(w.actor.inventory().stage()),TablePlacementPort.ITEM));
-    observeMission(w,ok,outcome);
+    if(w.taskMission!=null&&w.intent!=null&&w.intent.mission().equals(w.taskMission)){
+     var feedback=outcome.startsWith("PREEMPTED_BY_")?MissionIntent.Feedback.INTERRUPTED:
+       outcome.contains("UNCONFIRMED")||outcome.contains("UNKNOWN")||outcome.startsWith("EXCEPTION_")?MissionIntent.Feedback.UNKNOWN:
+       ok?MissionIntent.Feedback.OBSERVED:MissionIntent.Feedback.BLOCKED;
+     if(w.intent.feedback(w.task.id(),feedback,outcome,w.level.getGameTime()))
+       report(w,"L3_INTENT_FEEDBACK","intent="+w.intent.id()+" mission_ref="+w.taskMission+" lease="+w.task.id()+" feedback="+feedback+" state="+w.intent.state());
+     else if(!outcome.equals("INTENT_BINDING_DENIED")){
+       ok=false;outcome="INTENT_RECEIPT_UNCONFIRMED";captureRecovery(w,true);
+       report(w,"L3_INTENT_RECEIPT_REJECTED","lease="+w.task.id()+" reason=STALE_OR_UNBOUND");
+     }
+     if(feedback!=MissionIntent.Feedback.OBSERVED){w.localPlan=null;w.intent.replaceConditions("recipe_input:",Map.of(),Map.of(),w.level.getGameTime());}
+   }
+   observeMission(w,ok,outcome);
     cancelAid(w,outcome);cancelRelay(w,outcome);
    w.group.stock.release(w.stockClaim);w.stockClaim=null;w.withdrawAllowance=0;
    if(w.buildRole!=null){if(!ok||w.selected.offer().kind()==WorkDirector.Kind.FACILITY)w.group.board.release(w.buildRole,w.actor.getUUID());else if(w.group.commitments.current(w.actor.getUUID()).isPresent())w.group.board.reserve(w.buildRole,w.actor.getUUID(),w.level.getGameTime(),w.level.getGameTime()+300);w.buildRole=null;}
@@ -3115,6 +3209,7 @@ final class SettlementSession {
    var a=w.actor;var c=w.selected;long now=w.level.getGameTime();
    if(!ledger.current(a.getUUID()).filter(w.task::equals).isPresent()){revoke(a);return;}
    if(now-w.task.issued()>2400){finish(w,false,"TASK_TIMEOUT");return;}
+   if(w.taskMission!=null&&!processLive(w)){finish(w,false,"INTENT_AUTHORITY_CHANGED");return;}
    if(w.activeAidDependency!=null&&!aidDependencyLive(w,w.activeAidDependency)){finish(w,false,"AID_REQUEST_CHANGED");return;}
     if(w.aid!=null){advanceAid(w);return;}
     if(w.relay!=null){advanceRelay(w);return;}
