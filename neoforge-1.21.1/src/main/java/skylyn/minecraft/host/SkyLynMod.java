@@ -117,7 +117,7 @@ public final class SkyLynMod {
  private void commands(RegisterCommandsEvent e){
    e.getDispatcher().register(Commands.literal("skylyn").requires(s->s.hasPermission(2))
      .then(Commands.literal("version").executes(c->{
-       c.getSource().sendSuccess(()->Component.literal("SkyLyn AR2-05 / 0.2.0-alpha.5; persistent mission intent and bounded replanning candidate"),false);
+       c.getSource().sendSuccess(()->Component.literal("SkyLyn AR2-06 / 0.2.0-alpha.6; lifecycle settlement and historical recovery candidate"),false);
        return 1;
      }))
      .then(Commands.literal("cx0").requires(c->Boolean.getBoolean("skylyn.research.cx0")&&c.hasPermission(2))
@@ -252,6 +252,10 @@ public final class SkyLynMod {
      .then(Commands.literal("withdraw_drop").then(Commands.argument("drop",EntityArgument.entity()).executes(c->{
        if(maintenance==null||!(EntityArgument.getEntity(c,"drop") instanceof net.minecraft.world.entity.item.ItemEntity drop))return 0;
        maintenance.withdraw(drop.getUUID());return 1;
+     })))
+     .then(Commands.literal("reconcile_table").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
+       if(settlement==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||!(c.getSource().getEntity() instanceof net.minecraft.server.level.ServerPlayer sponsor))return 0;
+       String result=settlement.reconcileTable(a,sponsor);c.getSource().sendSuccess(()->Component.literal(result),false);return result.startsWith("OK:")?1:0;
      })))
      .then(Commands.literal("auto_revoke").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
        if(session==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
@@ -610,7 +614,7 @@ public final class SkyLynMod {
      }
    }
    final int actual=spawned;
-   source.sendSuccess(()->Component.literal("SkyLyn AR2-05 spawned "+actual+"/"+requested+" working actors; profile="+profile+"; work radius="+radius+"; use designated fresh land"),false);
+   source.sendSuccess(()->Component.literal("SkyLyn AR2-06 spawned "+actual+"/"+requested+" working actors; profile="+profile+"; work radius="+radius+"; use designated fresh land"),false);
    return actual;
  }
  private void attributes(EntityAttributeCreationEvent e){e.put(ACTOR.get(),Mob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,0.32).add(Attributes.ATTACK_DAMAGE,2.0).build());}

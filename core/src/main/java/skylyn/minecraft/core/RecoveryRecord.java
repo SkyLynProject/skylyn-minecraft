@@ -5,19 +5,21 @@ import java.util.*;
  * The old task checkpoint is advisory evidence, not an executable instruction. */
 public final class RecoveryRecord {
  private RecoveryRecord(){}
- public record Identity(UUID actor,UUID sponsor,UUID group,String dimension,DelegationProfile profile,WorldMemory.Pos home,WorldMemory.Pos anchor){
+ public record Identity(UUID actor,UUID sponsor,UUID group,String dimension,DelegationProfile profile,WorldMemory.Pos home,WorldMemory.Pos anchor,int radius){
+  public Identity(UUID actor,UUID sponsor,UUID group,String dimension,DelegationProfile profile,WorldMemory.Pos home,WorldMemory.Pos anchor){this(actor,sponsor,group,dimension,profile,home,anchor,24);}
   public Identity {
    Objects.requireNonNull(actor);Objects.requireNonNull(sponsor);Objects.requireNonNull(group);Objects.requireNonNull(profile);Objects.requireNonNull(home);
    new WorldMemory.Key(sponsor,dimension,anchor);
+   if(radius<24||radius>96)throw new IllegalArgumentException("radius");
   }
   public boolean contains(WorldMemory.Pos p){
-   return Math.abs((long)p.x()-home.x())<=24&&Math.abs((long)p.z()-home.z())<=24&&(long)p.y()-home.y()<=12&&(long)home.y()-p.y()<=96;
+   return Math.abs((long)p.x()-home.x())<=radius&&Math.abs((long)p.z()-home.z())<=radius&&(long)p.y()-home.y()<=12&&(long)home.y()-p.y()<=96;
   }
   public boolean admits(UUID actualActor,UUID requester,String world,WorldMemory.Pos current,boolean explicit,boolean eligible){
    return explicit&&eligible&&actor.equals(actualActor)&&sponsor.equals(requester)&&dimension.equals(world)&&contains(current);
   }
   public boolean sameGroup(Identity other){
-   return group.equals(other.group)&&sponsor.equals(other.sponsor)&&dimension.equals(other.dimension)&&profile==other.profile&&anchor.equals(other.anchor);
+   return group.equals(other.group)&&sponsor.equals(other.sponsor)&&dimension.equals(other.dimension)&&profile==other.profile&&radius==other.radius&&anchor.equals(other.anchor);
   }
  }
  public record Facility(UUID group,UUID sponsor,UUID token,String dimension,WorldMemory.Pos pos,String role){

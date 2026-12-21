@@ -11,9 +11,41 @@ public final class FacilityCommitment {
  private final Set<UUID> effects=new HashSet<>();
  public Optional<Stub> current(String role){return Optional.ofNullable(current.get(role)).map(stubs::get);}
  public List<Stub> snapshot(){return List.copyOf(stubs.values());}
+ public Map<String,UUID> currentIds(){return Map.copyOf(current);}
+ /** Detached historical restoration. Active execution at a checkpoint is conservatively
+  * uncertain; no old mission or operation can be submitted by this method. */
+ public static FacilityCommitment restore(List<Stub> saved,Map<String,UUID> roles){
+   var result=new FacilityCommitment();
+   if(saved.size()>4096||roles.size()>16)throw new IllegalArgumentException("task archive bounds");
+   for(var t:saved){
+     Objects.requireNonNull(t.id());Objects.requireNonNull(t.site());Objects.requireNonNull(t.state());
+     if(t.role().isBlank()||t.item().isBlank()||t.reason()==null)throw new IllegalArgumentException("task archive");
+     var state=t.state()==State.ACTIVE?State.UNCERTAIN:t.state();
+     if(state==State.ACCEPTED&&t.effect()==null)throw new IllegalArgumentException("missing accepted effect");
+     if(t.effect()!=null&&!result.effects.add(t.effect()))throw new IllegalArgumentException("duplicate effect");
+     var detached=new Stub(t.id(),t.role(),t.item(),t.site(),state,null,null,t.effect(),
+       t.state()==State.ACTIVE?"checkpoint active; effect not reconciled":t.reason());
+     if(result.stubs.putIfAbsent(t.id(),detached)!=null)throw new IllegalArgumentException("duplicate task");
+   }
+   for(var e:roles.entrySet()){
+     var t=result.stubs.get(e.getValue());
+     if(t==null||!t.role().equals(e.getKey()))throw new IllegalArgumentException("invalid current role");
+     result.current.put(e.getKey(),e.getValue());
+   }
+   return result;
+ }
+ /** An explicit current sponsor decision can end an unresolved obligation without
+  * attributing a past effect. A new task must still observe and pass host admission. */
+ public boolean resolveAbsent(String role,PlacementInteraction.Site site,boolean explicit,boolean actualAir){
+   var t=current(role).orElse(null);
+   if(!explicit||!actualAir||t==null||!t.site().equals(site)||t.state()!=State.UNCERTAIN)return false;
+   replace(t,State.REVOKED,null,null,t.effect(),"explicit absent-site reconciliation; past effect unknown");
+   current.remove(role,t.id());return true;
+ }
  public Optional<Stub> ensure(String role,String item,PlacementInteraction.Site site){
    var old=current(role).orElse(null);
    if(old!=null)return old.item().equals(item)&&old.site().equals(site)?Optional.of(old):Optional.empty();
+   if(stubs.size()>=4096)return Optional.empty();
    var t=new Stub(UUID.randomUUID(),role,item,site,State.WAITING,null,null,null,"delegated site");
    stubs.put(t.id(),t);current.put(role,t.id());return Optional.of(t);
  }

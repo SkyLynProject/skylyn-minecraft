@@ -14,11 +14,11 @@ final class RecoveryNbt {
  private static void pos(CompoundTag t,String key,WorldMemory.Pos p){t.putLong(key,block(p).asLong());}
  private static WorldMemory.Pos pos(CompoundTag t,String key){if(!t.contains(key,4))throw new IllegalArgumentException("position");return pos(BlockPos.of(t.getLong(key)));}
  static CompoundTag identity(Identity i){
-  var t=new CompoundTag();t.putInt("v",1);t.putUUID("actor",i.actor());t.putUUID("sponsor",i.sponsor());t.putUUID("group",i.group());
+  var t=new CompoundTag();t.putInt("v",2);t.putInt("radius",i.radius());t.putUUID("actor",i.actor());t.putUUID("sponsor",i.sponsor());t.putUUID("group",i.group());
   t.putString("dimension",i.dimension());t.putString("profile",i.profile().name());pos(t,"home",i.home());pos(t,"anchor",i.anchor());return t;
  }
  static Identity identity(CompoundTag t){
-  try{if(t.getInt("v")!=1)return null;return new Identity(t.getUUID("actor"),t.getUUID("sponsor"),t.getUUID("group"),t.getString("dimension"),DelegationProfile.valueOf(t.getString("profile")),pos(t,"home"),pos(t,"anchor"));}
+  try{if(t.getInt("v")!=1&&t.getInt("v")!=2)return null;return new Identity(t.getUUID("actor"),t.getUUID("sponsor"),t.getUUID("group"),t.getString("dimension"),DelegationProfile.valueOf(t.getString("profile")),pos(t,"home"),pos(t,"anchor"),t.getInt("v")==1?24:t.getInt("radius"));}
   catch(RuntimeException ex){return null;}
  }
  static CompoundTag checkpoint(Checkpoint c){

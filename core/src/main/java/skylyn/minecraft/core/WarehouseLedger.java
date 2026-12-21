@@ -19,6 +19,19 @@ public final class WarehouseLedger {
  private List<Dependency> open(){return openByTask.values().stream().map(dependencies::get).toList();}
  private final Map<UUID,UUID> dependencyClaims=new HashMap<>();
  public List<Dependency> dependencies(){return List.copyOf(dependencies.values());}
+ public void restoreHistory(List<Dependency> saved){
+   if(!dependencies.isEmpty()||saved.size()>4096)throw new IllegalArgumentException("dependency archive");
+   for(var d:saved){
+     if(d.required()<1||d.required()>16||d.received()<0||d.deposited()<d.received()||d.deposited()>d.required()||d.expires()<0)throw new IllegalArgumentException("dependency quantities");
+     var historical=new Dependency(d.id(),d.task(),d.store(),d.item(),d.required(),d.deposited(),d.received(),d.expires(),null,null,
+       d.state().equals("OPEN")?"RECOVERY_REVIEW":d.state());
+     if(dependencies.putIfAbsent(d.id(),historical)!=null)throw new IllegalArgumentException("duplicate dependency");
+   }
+ }
+ public void releaseAllForDormancy(){
+   for(var d:open())end(d,"DORMANT_REVIEW");
+   claims.clear();dependencyClaims.clear();
+ }
  public Optional<Dependency> dependency(UUID task,long now){
    expire(now);return Optional.ofNullable(openByTask.get(task)).map(dependencies::get);
  }

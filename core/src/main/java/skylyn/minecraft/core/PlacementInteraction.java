@@ -51,6 +51,9 @@ public final class PlacementInteraction {
  private final int capacity;
  public PlacementInteraction(int capacity){if(capacity<1)throw new IllegalArgumentException();this.capacity=capacity;}
  public boolean fenced(Site site){checkThread();return uncertainSites.contains(site);}
+ public boolean reconcileAbsent(Site site,boolean explicit,boolean actualAir){
+   checkThread();return !inFlight&&explicit&&actualAir&&uncertainSites.remove(site);
+ }
  private void checkThread(){if(Thread.currentThread()!=owner)throw new IllegalStateException("host owner thread required");}
  private static Receipt denied(Proposal p,String reason){return new Receipt(p.operation(),Admission.NOT_ADMITTED,NativeStatus.NOT_SUBMITTED,Effect.NOT_OBSERVED,Attribution.NONE,Optional.empty(),reason);}
  public Receipt execute(Proposal p,Port port){
