@@ -1,0 +1,10 @@
+{
+  "version": "0.2.0-alpha.8.7",
+  "core": "PASS",
+  "python": "PASS",
+  "host_build": "BLOCKED",
+  "jar": "UNTESTED",
+  "c2": "UNTESTED",
+  "e1": "UNTESTED",
+  "error": "Offline wrapper distribution not cached; use an installed Gradle path or initialize online first"
+}

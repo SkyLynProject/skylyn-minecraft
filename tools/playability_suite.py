@@ -74,9 +74,13 @@ def main():
     ap.add_argument("--port",type=int,default=25575)
     ap.add_argument("--repeats",type=int,default=1)
     ap.add_argument("--execute-disposable-worlds",action="store_true")
+    ap.add_argument("--actor-counts",choices=("all","4,16","4","16"),default="all",help="Run selected normal-world scales; default retains 1/4/16")
     a=ap.parse_args()
     try:
         plan=preflight(a.template,a.output,a.seed,a.ticks,a.heap_gb,a.port,a.repeats,a.x,a.z)
+        if a.actor_counts!="all":
+            selected={int(x) for x in a.actor_counts.split(",")}
+            plan["cases"]=[case for case in plan["cases"] if case["actors"] in selected]
         if not a.execute_disposable_worlds:print(json.dumps(plan,indent=2));return 0
         java=shutil.which(a.java)
         if java is None:raise ValueError("Java unavailable")
