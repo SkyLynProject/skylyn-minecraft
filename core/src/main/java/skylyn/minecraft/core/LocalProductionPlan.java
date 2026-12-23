@@ -17,9 +17,44 @@ public final class LocalProductionPlan {
  public RecipeNeedAdvisor.Advice suffix(){return suffix;}
  public int keep(String item,int actual){return Math.min(actual,retention.getOrDefault(item,0));}
  public boolean refresh(RecipeNeedAdvisor.Index index,Map<String,Integer> stock,List<RecipeNeedAdvisor.Source> sources,boolean table,boolean furnace,long now){
-  var checked=RecipeNeedAdvisor.revalidate(index,suffix,stock,sources,table,furnace);
+  var checked=RecipeNeedAdvisor.repairSources(index,suffix,stock,sources,table,furnace);
   if(checked.isEmpty())return false;
   suffix=checked.get();retention=suffix.heldRequired();expires=now+200;return true;
+ }
+ /** Keep a blocked suffix as intent, not an executable plan. A full repair
+  * renews its lifetime. A prefix alone cannot indefinitely renew it. */
+ public Optional<RecipeNeedAdvisor.Advice> continuation(RecipeNeedAdvisor.Index index,Map<String,Integer> stock,List<RecipeNeedAdvisor.Source> sources,boolean table,boolean furnace,long now){
+  if(now>expires||!suffix.revision().equals(index.revision()))return Optional.empty();
+  if(refresh(index,stock,sources,table,furnace,now))return Optional.of(suffix);
+  var prefix=RecipeNeedAdvisor.readyPrefix(index,suffix,stock,sources,table,furnace);
+  if(prefix.isPresent()){
+   var steps=new ArrayList<>(suffix.steps());steps.set(0,prefix.get().first().orElseThrow());
+   suffix=new RecipeNeedAdvisor.Advice(suffix.revision(),suffix.root(),suffix.status(),steps,suffix.missing(),suffix.explored(),suffix.heldRequired());
+  }
+  return prefix;
+ }
+ /** Only a proposal generated and revalidated in this decision is supplied
+  * by the host. This relation preserves the full selected tail. */
+ public boolean continues(RecipeNeedAdvisor.Advice proposal){
+  return proposal!=null&&suffix.revision().equals(proposal.revision())&&suffix.root().equals(proposal.root())
+      &&(suffix.equals(proposal)||proposal.status()==RecipeNeedAdvisor.Status.PARTIAL&&proposal.steps().size()==1&&suffix.first().equals(proposal.first()));
+ }
+ /** A positively observed but smaller acquisition changes the remaining
+  * quantity, not the root or completed-step count. No credit for prediction. */
+ public boolean partialAcquisition(RecipeNeedAdvisor.Index index,RecipeNeedAdvisor.Step step,Map<String,Integer> before,Map<String,Integer> after,long now){
+  if(!index.revision().equals(suffix.revision())||step.mode()!=RecipeNeedAdvisor.Mode.ACQUIRE||!suffix.first().filter(step::equals).isPresent())return false;
+  long gain=(long)after.getOrDefault(step.item(),0)-before.getOrDefault(step.item(),0);
+  if(gain<=0||gain>=step.quantity())return false;
+  var steps=new ArrayList<>(suffix.steps());
+  steps.set(0,new RecipeNeedAdvisor.Step(step.mode(),step.item(),step.quantity()-(int)gain,step.reference(),false));
+  var keep=new HashMap<String,Integer>();
+  for(var next:steps){
+   var effect=RecipeNeedAdvisor.action(index,next);if(effect.isEmpty())return false;
+   effect.get().consumes().forEach((k,n)->keep.merge(k,n,Integer::sum));
+  }
+  keep.replaceAll((k,n)->Math.min(n,after.getOrDefault(k,0)));retention=Map.copyOf(keep);
+  suffix=new RecipeNeedAdvisor.Advice(suffix.revision(),suffix.root(),suffix.status(),steps,suffix.missing(),suffix.explored(),retention);
+  expires=now+200;return true;
  }
  /** Advance only if the exact chosen step and actual stock effects agree.
   * A heat-load receipt or an incomplete acquisition is not a successful step. */

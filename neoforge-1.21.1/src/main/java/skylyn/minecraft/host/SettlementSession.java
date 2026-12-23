@@ -1875,7 +1875,10 @@ final class SettlementSession {
    var index=production.adviceView(w.level);
    if(index==null){
      if(w.adviceFuture!=null)w.adviceFuture.cancel(true);
-     w.adviceFuture=null;w.advice=List.of();w.adviceKey=null;w.localPlan=null;return false;
+     w.adviceFuture=null;w.advice=List.of();w.adviceKey=null;
+     var active=w.group.commitments.current(w.actor.getUUID()).orElse(null);
+     if(w.localPlan!=null&&(active==null||!w.localPlan.live(active.id(),w.level.getGameTime())))w.localPlan=null;
+     return false;
    }
    refreshFoodCatalog(w,index);
    var local=new LinkedHashMap<String,Candidate>();
@@ -1891,7 +1894,7 @@ final class SettlementSession {
    if(!key.equals(w.adviceKey)){
      if(w.adviceFuture!=null)w.adviceFuture.cancel(true);w.adviceFuture=null;w.advice=List.of();w.adviceKey=key;w.adviceAt=-100;
    }
-   if(roots.isEmpty())return false;
+   if(roots.isEmpty()){w.localPlan=null;return false;}
    if(w.adviceFuture!=null&&!w.adviceFuture.isDone()&&now-w.adviceStarted>=40){
      w.adviceFuture.cancel(true);w.adviceFuture=null;w.adviceAt=now;
      report(w,"RECIPE_RETRY","reason=bounded_pending_timeout roots="+roots.size());
@@ -1915,14 +1918,18 @@ final class SettlementSession {
    var best=new LinkedHashMap<String,RecipeNeedAdvisor.Advice>();
    var mission=w.group.commitments.current(w.actor.getUUID()).orElse(null);
    if(w.localPlan!=null){
-     if(mission==null||!w.localPlan.live(mission.id(),now)||!w.localPlan.suffix().revision().equals(index.revision()))w.localPlan=null;
-     else if(roots.contains(w.localPlan.suffix().root())&&w.localPlan.refresh(index,stock,sources,w.station!=null,furnace,now)){
-       var tail=w.localPlan.suffix();best.put(tail.root().goal(),tail);
+     if(mission==null||!w.localPlan.live(mission.id(),now)||!w.localPlan.suffix().revision().equals(index.revision())
+       ||!roots.contains(w.localPlan.suffix().root()))w.localPlan=null;
+     else {
+       var resumed=w.localPlan.continuation(index,stock,sources,w.station!=null,furnace,now);
+       resumed.ifPresent(tail->best.put(tail.root().goal(),tail));
      }
-     else w.localPlan=null;
    }
    for(var proposal:w.advice){
-     if(!roots.contains(proposal.root())||best.containsKey(proposal.root().goal())&&w.localPlan!=null&&best.get(proposal.root().goal())==w.localPlan.suffix())continue;
+     if(!roots.contains(proposal.root()))continue;
+     var kept=best.get(proposal.root().goal());
+     if(kept!=null&&w.localPlan!=null&&w.localPlan.continues(kept)
+         &&(kept.status()==RecipeNeedAdvisor.Status.FOUND||proposal.status()!=RecipeNeedAdvisor.Status.FOUND))continue;
      var checked=RecipeNeedAdvisor.revalidate(index,proposal,stock,sources,w.station!=null,furnace);
      if(checked.isEmpty())continue;var advice=checked.get();
      best.merge(advice.root().goal(),advice,(x,y)->{
@@ -2338,7 +2345,7 @@ final class SettlementSession {
      // A changed actual station requires revalidation, not blind replay of
      // old steps. Pending heat and actual held resources remain untouched.
      if(w.adviceFuture!=null)w.adviceFuture.cancel(true);
-     w.adviceFuture=null;w.adviceKey=null;w.advice=List.of();w.localPlan=null;
+     w.adviceFuture=null;w.adviceKey=null;w.advice=List.of(); // next decision revalidates the existing suffix
      if(novel){w.blocked=0;w.blockedSince=-1;}w.group.planDirty=true;
    }
    report(w,"L2_SUPPORT_RECHECK","parent="+m.id()+" helper="+receipt.helper()+" effect="+receipt.effect()+" goal="+key+" actual_condition="+observed+" recipient_credit=0");
@@ -2701,11 +2708,10 @@ final class SettlementSession {
        actionable=renew.isEmpty()?plotActions:renew;
      }
    }
-   if(mission!=null&&(tableGoal(mission.goal())&&w.tableHeld==0||mission.goal().purpose()==Purpose.EQUIP)
-       &&w.localPlan!=null&&w.localPlan.live(mission.id(),now)){
-     var suffix=w.localPlan.suffix();
-     var continuation=productive.stream().filter(c->suffix.equals(w.planOffers.getOrDefault(c.offer().identity(),Map.of()).get(mission.goal().key()))).toList();
-     // Only a currently revalidated and admitted next step may outrank unrelated local work.
+   if(mission!=null&&w.localPlan!=null&&w.localPlan.live(mission.id(),now)){
+     // Preserve prior explicit target/placement, delivery and renewal priorities.
+     // Within the existing admissible set, prefer the revalidated selected step.
+     var continuation=actionable.stream().filter(c->w.localPlan.continues(w.planOffers.getOrDefault(c.offer().identity(),Map.of()).get(mission.goal().key()))).toList();
      if(!continuation.isEmpty())actionable=continuation;
    }
    if(mission!=null&&actionable.isEmpty()&&mission.id().equals(w.attentionMission)&&w.attentionLead!=null){
@@ -2795,7 +2801,7 @@ final class SettlementSession {
    if(mission!=null&&mission.id().equals(w.taskMission)&&dep==null){
      var proposal=w.planOffers.getOrDefault(c.offer().identity(),Map.of()).get(mission.goal().key());
      if(proposal!=null){
-       if(w.localPlan==null||!w.localPlan.live(mission.id(),now)||!w.localPlan.suffix().equals(proposal)){
+       if(w.localPlan==null||!w.localPlan.live(mission.id(),now)||!w.localPlan.continues(proposal)){
          w.localPlan=new LocalProductionPlan(mission.id(),proposal,now);
          report(w,"L3_PLAN_SELECTED","mission="+mission.id()+" root="+proposal.root().item()+" status="+proposal.status()+" steps="+proposal.steps().size());
        }
@@ -2914,9 +2920,13 @@ final class SettlementSession {
    var advice=g.purpose()==Purpose.PLAYER_AID?w.aidAdvice:w.advice;
    if(w.furnace==null&&advice.stream().anyMatch(x->x.root().goal().equals(g.key())&&x.missing().contains("station:furnace")))needed="FACILITY:furnace";
    if(w.station==null&&advice.stream().anyMatch(x->x.root().goal().equals(g.key())&&x.missing().contains("station:table")))needed="FACILITY:table";
-   if(g.purpose()==Purpose.EQUIP&&w.station==null||g.purpose()==Purpose.CULTIVATE&&hoeSlot(w)<0&&w.station==null)needed="FACILITY:table";
+   if(w.localPlan!=null&&w.localPlan.live(m.id(),w.level.getGameTime())){
+     var next=w.localPlan.suffix().first().orElse(null);
+     if(next!=null&&next.table()&&w.station==null)needed="FACILITY:table";
+     if(next!=null&&next.mode()==RecipeNeedAdvisor.Mode.SMELT&&w.furnace==null)needed="FACILITY:furnace";
+   }
    if(g.purpose()==Purpose.SUPPLY&&g.subject().equals("minerals")&&!hasPick(w))needed="EQUIP:basic_pick";
-   if(g.purpose()==Purpose.FACILITY)needed="SUPPLY:"+(g.subject().equals("furnace")?"minerals":"materials");
+   if(needed==null&&g.purpose()==Purpose.FACILITY)needed="SUPPLY:"+(g.subject().equals("furnace")?"minerals":"materials");
    if(g.purpose()==Purpose.SUPPLY&&g.delivery()&&w.warehouses.values().stream().noneMatch(wh->wh.category().equals(g.subject())))needed="FACILITY:"+g.subject();
    if(needed==null){report(w,"ASSIST_REQUEST","goal="+g.key()+" reason=local route or capability unresolved; no confirmed compatible helper goal");return;}
    final String key=needed;
@@ -3446,6 +3456,19 @@ final class SettlementSession {
        if(startMove(w,q)){tried.add(q.immutable());reportReach(w,candidate);report(w,"SUPPORT_BASE_APPROACH","base="+q.toShortString()+" target="+target.toShortString());return true;}
      }
    }
+   // A production/placement/transfer target may be outside direct local
+   // reach. Reuse the existing bounded district leg under the same lease,
+   // only for a specific admitted destination, not ordinary frontier travel.
+   if(w.task!=null&&w.selected!=null&&processLive(w)&&Objects.equals(w.selected.pos(),target)
+       &&Set.of(WorkDirector.Kind.PRODUCE,WorkDirector.Kind.FACILITY,WorkDirector.Kind.HAUL).contains(w.selected.offer().kind())
+       &&origin.distSqr(target)>36&&land(w,target)){
+     var leg=nextDistrictLeg(w,target);
+     if(leg!=null&&!leg.equals(origin)&&!tried.contains(leg)&&startMove(w,leg)){
+       tried.add(leg.immutable());
+       report(w,"L3_DEPENDENCY_APPROACH","target="+target.toShortString()+" leg="+leg.toShortString()+" same_task=true");
+       return true;
+     }
+   }
    // A confirmed historical corridor may reach around a corner. Never repeat a no-op.
    if(known(w,target)&&(origin.distSqr(target)>16||!sight(w,target,w.level.getBlockState(target).isAir()))){
      var path=w.group.travel.route(origin,p->p.distSqr(target)<=4,p->inside(w,p),w.level.getGameTime(),768);
@@ -3848,9 +3871,14 @@ final class SettlementSession {
      boolean advanced=ok&&!outcome.equals("HEAT_LOADED_PENDING_OUTPUT")&&index!=null&&active!=null
        &&w.localPlan.matches(active.id())&&w.intent!=null&&w.intent.mission().equals(active.id())&&w.intent.owns(w.task.id())
        &&w.localPlan.advance(index,w.activePlanStep,w.planBefore,CraftBackend.plainStock(w.actor.inventory().stage()),w.level.getGameTime());
-     w.verifiedPlanAdvance=advanced;
-     report(w,advanced?"L3_PLAN_ADVANCED":"L3_PLAN_RECHECK","step="+w.activePlanStep.mode()+" item="+w.activePlanStep.item()+" remaining="+w.localPlan.suffix().steps().size()+" reason="+outcome);
-     if(!advanced||w.localPlan.suffix().steps().isEmpty())w.localPlan=null;
+     boolean partial=!advanced&&ok&&!outcome.equals("HEAT_LOADED_PENDING_OUTPUT")&&index!=null&&active!=null
+       &&w.localPlan.matches(active.id())&&w.intent!=null&&w.intent.mission().equals(active.id())&&w.intent.owns(w.task.id())
+       &&w.localPlan.partialAcquisition(index,w.activePlanStep,w.planBefore,CraftBackend.plainStock(w.actor.inventory().stage()),w.level.getGameTime());
+     w.verifiedPlanAdvance=advanced||partial;
+     report(w,advanced?"L3_PLAN_ADVANCED":partial?"L3_PLAN_PARTIAL":"L3_PLAN_RECHECK","step="+w.activePlanStep.mode()+" item="+w.activePlanStep.item()+" remaining="+w.localPlan.suffix().steps().size()+" reason="+outcome);
+     if(w.localPlan.suffix().steps().isEmpty())w.localPlan=null;
+     // A known failure/partial result requires fresh validation, not blind replay.
+     // An uncertain effect is fenced below and cannot retain an executable plan.
    }
    w.activePlanStep=null;w.planBefore=Map.of();
    reportProcess(w,w.movementProcess);reportProcess(w,w.pickupProcess);reportProcess(w,w.miningProcess);
@@ -3884,7 +3912,12 @@ final class SettlementSession {
        ok=false;outcome="INTENT_RECEIPT_UNCONFIRMED";captureRecovery(w,true);
        report(w,"L3_INTENT_RECEIPT_REJECTED","lease="+w.task.id()+" reason=STALE_OR_UNBOUND");
      }
-     if(feedback!=MissionIntent.Feedback.OBSERVED){w.localPlan=null;w.intent.replaceConditions("recipe_input:",Map.of(),Map.of(),w.level.getGameTime());}
+     if(feedback!=MissionIntent.Feedback.OBSERVED){
+       if(feedback==MissionIntent.Feedback.UNKNOWN||outcome.contains("UNCONFIRMED")||outcome.contains("UNKNOWN"))w.localPlan=null;
+       // Conditions from the old execution are not current observations.
+       // Retained suffix is bounded and must be revalidated before any new offer.
+       w.intent.replaceConditions("recipe_input:",Map.of(),Map.of(),w.level.getGameTime());
+     }
    }
    observeMission(w,ok,outcome);
     cancelAid(w,outcome);cancelRelay(w,outcome);
