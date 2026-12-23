@@ -1,0 +1,19 @@
+{
+  "source": "AR2-08i negative evidence",
+  "log_sha256": "cfe7cb86822c49f5e86f3ec1613622de0a24e011c0e4115e4e0427fb62494623",
+  "log_lines": 7065,
+  "decisions": {
+    "SCOUT": 347,
+    "ACQUIRE": 10,
+    "PICKUP": 3,
+    "PRODUCE": 2
+  },
+  "mission_accepted": {
+    "SURVEY:frontier": 181,
+    "SUPPLY:materials": 2
+  },
+  "matched_jar_hash": false,
+  "use": "historical failure observation, not controlled E1 comparison",
+  "parent_archive_sha256": "626a572e80496ff9f021675647b2489920f962cf341181e5dc196dd15c7ba494",
+  "design_archive_sha256": "468b39ac60189ab4afbde9315bda5d4f6dcabc5a297d3c327706a009e45acf32"
+}

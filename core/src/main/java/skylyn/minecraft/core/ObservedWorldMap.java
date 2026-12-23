@@ -7,11 +7,17 @@ public final class ObservedWorldMap {
  public record Frontier(Cell cell,int unknown,double score){}
  private final int cap;private final LinkedHashMap<Cell,Fact> facts=new LinkedHashMap<>();
  private final Map<Cell,Integer> sectorCounts=new HashMap<>();
+ // Session-wide, bounded distinct sector identities. At capacity new
+ // novelty becomes unknown, not a reason to award repeated discovery.
+ private final Set<Cell> discoveredSectors=new HashSet<>();
+ private static final int DISCOVERY_CAP=65536;
  private final LinkedHashMap<Cell,Long> stands=new LinkedHashMap<>();
  private final LinkedHashMap<Cell,Long> surveyed=new LinkedHashMap<>();
  public ObservedWorldMap(int cap){if(cap<64||cap>65536)throw new IllegalArgumentException();this.cap=cap;}
  private static <K,V> void bounded(LinkedHashMap<K,V> m,K key,V v,int cap){m.remove(key);m.put(key,v);while(m.size()>cap)m.remove(m.keySet().iterator().next());}
- public record Observation(boolean newCell,boolean newResidentSector){}
+ public record Observation(boolean newCell,boolean newResidentSector,boolean newDiscoveredSector){
+   public Observation(boolean newCell,boolean newResidentSector){this(newCell,newResidentSector,false);}
+ }
  public boolean observe(Cell p,String block,UUID actor,long tick){return observeDetailed(p,block,actor,tick).newCell();}
  public Observation observeDetailed(Cell p,String block,UUID actor,long tick){
    Objects.requireNonNull(p);Objects.requireNonNull(block);Objects.requireNonNull(actor);
@@ -23,7 +29,8 @@ public final class ObservedWorldMap {
      var evicted=facts.keySet().iterator().next();facts.remove(evicted);
      sectorCounts.computeIfPresent(sector(evicted),(k,n)->n==1?null:n-1);
    }
-   return new Observation(old==null,newSector);
+   boolean discovered=discoveredSectors.size()<DISCOVERY_CAP&&discoveredSectors.add(sector);
+   return new Observation(old==null,newSector,discovered);
  }
  public Optional<Fact> fact(Cell p){return Optional.ofNullable(facts.get(p));}
  public int size(){return facts.size();}

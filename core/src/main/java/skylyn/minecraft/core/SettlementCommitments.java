@@ -10,6 +10,10 @@ public final class SettlementCommitments {
  public record Event(UUID mission,UUID effect,boolean confirmed,int quantity,String detail){}
  public record Assistance(UUID parent,UUID requester,String goalKey,long expires){}
  private final Map<UUID,Assistance> requests=new LinkedHashMap<>();
+ private record SupportLink(Assistance request,UUID helper,int attachedSteps){}
+ public record SupportReceipt(UUID parent,UUID requester,UUID helper,UUID effect,String goalKey,long expires){}
+ private final Map<UUID,SupportLink> supportLinks=new LinkedHashMap<>();
+ private final Map<UUID,SupportReceipt> supportReceipts=new LinkedHashMap<>();
  private final Map<UUID,Mission> active=new HashMap<>();
  private final ArrayDeque<Mission> history=new ArrayDeque<>();
  private final ArrayDeque<Event> events=new ArrayDeque<>();
@@ -17,17 +21,36 @@ public final class SettlementCommitments {
  /** A request is not an assignment. Only compatible existing L1 goals may receive help. */
  public boolean request(UUID actor,String goalKey,long now,long expires){
   var m=active.get(actor);if(m==null||expires<=now||m.goal().key().equals(goalKey))return false;
+  pruneSupport(now);
+  if(supportLinks.containsKey(m.id())||supportReceipts.containsKey(m.id()))return false;
   requests.put(m.id(),new Assistance(m.id(),actor,goalKey,expires));return true;
  }
  public List<Assistance> pending(long now){
-  requests.values().removeIf(r->r.expires()<now||current(r.requester()).filter(m->m.id().equals(r.parent())).isEmpty());
+  pruneSupport(now);
+  requests.values().removeIf(r->r.expires()<=now||current(r.requester()).filter(m->m.id().equals(r.parent())).isEmpty());
   return List.copyOf(requests.values());
  }
  public boolean requested(Goal g,long now){return pending(now).stream().anyMatch(r->r.goalKey().equals(g.key()));}
  public List<Assistance> claimSupport(Mission helper,long now){
   if(!helper.equals(active.get(helper.actor())))return List.of();
   var out=pending(now).stream().filter(r->r.goalKey().equals(helper.goal().key())&&!r.requester().equals(helper.actor())).limit(helper.goal().purpose()==Purpose.FACILITY?16:1).toList();
-  out.forEach(r->requests.remove(r.parent()));return out;
+  out.forEach(r->{requests.remove(r.parent());supportLinks.put(r.parent(),new SupportLink(r,helper.id(),helper.steps()));});return out;
+ }
+ private void pruneSupport(long now){
+  supportLinks.values().removeIf(l->l.request().expires()<=now
+      ||current(l.request().requester()).filter(m->m.id().equals(l.request().parent())).isEmpty()
+      ||active.values().stream().noneMatch(m->m.id().equals(l.helper())));
+  supportReceipts.values().removeIf(r->r.expires()<=now||current(r.requester()).filter(m->m.id().equals(r.parent())).isEmpty());
+ }
+ public boolean supporting(UUID parent,long now){
+  pruneSupport(now);return supportLinks.containsKey(parent);
+ }
+ /** Only matching live parent may consume once; callers must re-observe actual
+  * usability. A receipt alone is neither availability nor authorization. */
+ public Optional<SupportReceipt> takeSupport(UUID actor,UUID parent,long now){
+  pruneSupport(now);
+  if(current(actor).filter(m->m.id().equals(parent)).isEmpty())return Optional.empty();
+  return Optional.ofNullable(supportReceipts.remove(parent));
  }
  public Optional<Mission> current(UUID actor){return Optional.ofNullable(active.get(actor));}
  public List<Mission> active(){return List.copyOf(active.values());}
@@ -51,10 +74,28 @@ public final class SettlementCommitments {
   active.put(actor,revised);events.addLast(new Event(mission,effect,confirmed,quantity,detail));while(events.size()>2048)events.removeFirst();
   return Optional.of(revised);
  }
+ public int publishSupport(UUID actor,UUID helper,UUID effect,long now){
+  if(supportLinks.isEmpty())return 0;
+  pruneSupport(now);
+  var m=current(actor).filter(x->x.id().equals(helper)).orElse(null);
+  if(m==null)return 0;
+  Event latest=null;for(var it=events.descendingIterator();it.hasNext();){var e=it.next();if(e.mission().equals(helper)){latest=e;break;}}
+  if(latest==null||!latest.effect().equals(effect)||!latest.confirmed()||latest.quantity()<=0)return 0;
+  int n=0;
+  for(var l:List.copyOf(supportLinks.values())){
+   var r=l.request();
+   if(l.helper().equals(helper)&&m.steps()>l.attachedSteps()&&r.goalKey().equals(m.goal().key())){
+    supportReceipts.put(r.parent(),new SupportReceipt(r.parent(),r.requester(),helper,effect,r.goalKey(),r.expires()));
+    supportLinks.remove(r.parent());n++;
+   }
+  }
+  return n;
+ }
  public Optional<Mission> close(UUID actor,UUID mission,State state,String reason){
   var m=active.get(actor);
   if(m==null||!m.id().equals(mission)||state==State.ACTIVE||state==State.ACCEPTED&&m.progress()<m.goal().quantity())return Optional.empty();
-  active.remove(actor);applied.remove(m.id());requests.remove(m.id());var done=new Mission(m.id(),actor,m.goal(),m.issued(),m.progress(),m.failures(),m.steps(),state,reason);
+  active.remove(actor);applied.remove(m.id());requests.remove(m.id());supportReceipts.remove(m.id());
+  supportLinks.remove(m.id());supportLinks.values().removeIf(l->l.helper().equals(m.id()));var done=new Mission(m.id(),actor,m.goal(),m.issued(),m.progress(),m.failures(),m.steps(),state,reason);
   history.addLast(done);while(history.size()>512)history.removeFirst();return Optional.of(done);
  }
 }
