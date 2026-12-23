@@ -42,7 +42,7 @@ def core_tests():
     tests=sorted((ROOT/"core/src/test/java").rglob("*.java"))
     if not src or not tests: raise ValueError("Missing core sources/tests")
     with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run(["javac","--release","17","-d",tmp,*map(str,src+tests)],check=True)
+        subprocess.run(["javac","--release","17","-encoding","UTF-8","-d",tmp,*map(str,src+tests)],check=True)
         for test in tests:
             subprocess.run(["java","-ea","-cp",tmp,"skylyn.minecraft.core."+test.stem],check=True,stdout=subprocess.DEVNULL)
     print(f"Core passed: {len(tests)}/{len(tests)}")

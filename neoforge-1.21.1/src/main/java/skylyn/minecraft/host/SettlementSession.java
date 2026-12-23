@@ -5027,7 +5027,7 @@ final class SettlementSession {
      if(take&&stableWithdrawal.isPresent())report(w,"ORG_DEPENDENCY_RECEIVED","dependency="+stableWithdrawal.get()+" org_task="+w.facilityIntent.task()+" mission_ref="+dependencyMission(w)+" item="+c.item()+" quantity="+moved+" store="+dest.store()+" debit="+(sourceBefore-confirmedStock.getOrDefault(c.item(),0))+" credit="+(actualLocal.getOrDefault(c.item(),0)-total));
      if(!take){
        observeWarehouse(w,dest,chest,now);
-       var stable=stableDeposit.filter(d->stableDonorNeed(w,c.item(),dest.category(),dest.store()).filter(n->n.id().equals(d.id())).isPresent()).orElse(null);
+       var stable=stableDeposit.filter(d->stableDonorNeed(w,c.item(),dest.category(),dest.store()).filter(need->need.id().equals(d.id())).isPresent()).orElse(null);
        int held=stable==null?0:w.group.stock.deposit(stable.id(),w.actor.getUUID(),w.task.id(),total-actualLocal.getOrDefault(c.item(),0),confirmedStock.getOrDefault(c.item(),0)-sourceBefore,now,STOCK_AGE);
        if(held>0)report(w,"ORG_DEPENDENCY_DEPOSIT","dependency="+stable.id()+" org_task="+stable.task()+" item="+c.item()+" quantity="+held+" store="+dest.store()+" debit="+(total-actualLocal.getOrDefault(c.item(),0))+" credit="+(confirmedStock.getOrDefault(c.item(),0)-sourceBefore));
        var depositDemand=held>0?null:materialDemand(w,c.item(),dest.category(),dest.store()).orElse(null);
