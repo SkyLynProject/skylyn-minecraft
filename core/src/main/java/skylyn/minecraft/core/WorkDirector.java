@@ -53,6 +53,7 @@ public final class WorkDirector {
      dropClaims.put(key,t);return true;
    }
    public boolean ownsDrop(Task t,String key){return t!=null&&t.equals(tasks.get(t.actor))&&t.equals(dropClaims.get(key));}
+   public boolean releaseDrop(Task t,String key){return t!=null&&t.equals(tasks.get(t.actor))&&dropClaims.remove(key,t);}
    public void releaseDrops(Task t){dropClaims.entrySet().removeIf(e->e.getValue().equals(t));}
    public boolean finish(Task t){if(!t.equals(tasks.get(t.actor)))return false;releaseDrops(t);tasks.remove(t.actor);claims.entrySet().removeIf(e->e.getValue().equals(t.actor));return true;}
  }
