@@ -27,7 +27,7 @@ public final class ResourceProcessAdvisor {
    return removed.add(p);
  }
  private boolean within(Cell p){
-   return Math.abs((long)p.x()-origin.x())<=2&&Math.abs((long)p.z()-origin.z())<=2&&Math.abs((long)p.y()-origin.y())<=6;
+   return Math.abs((long)p.x()-origin.x())<=2&&Math.abs((long)p.z()-origin.z())<=2&&Math.abs((long)p.y()-origin.y())<=7;
  }
  public List<Cell> candidates(){
    if(removed.size()>=limit||attempted.size()>=12)return List.of();

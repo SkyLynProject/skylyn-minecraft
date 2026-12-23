@@ -21,7 +21,7 @@ def setup_commands(scenario):
     if scenario=="cx4":commands.append("setblock "+STORE+" minecraft:chest[facing=south,type=single]")
     if scenario=="cx5":
         commands.extend(["fill -4 64 2 -4 66 2 minecraft:oak_log",
-          "fill -5 67 1 -3 67 3 minecraft:oak_leaves[persistent=true]"])
+          "fill -5 67 1 -3 67 3 minecraft:oak_leaves[persistent=false,distance=1]"])
     return commands
 def summarize(scenario,lines,token,reason,exit_code):
     prefix=scenario.upper()+"_"
@@ -39,7 +39,7 @@ def summarize(scenario,lines,token,reason,exit_code):
     port=task["placement"]
     init=starts[0] if len(starts)==1 else None
     matching=[e for e in ends if init and e[0]==init[0]]
-    end_ok=len(matching)==1 and 0<=matching[0][1]-init[1]<=SCENARIOS[scenario][1] and all(x in matching[0][2] for x in ("block=minecraft:crafting_table","held=0","registered=true"))
+    end_ok=len(matching)==1 and 0<=matching[0][1]-init[1]<=SCENARIOS[scenario][1] and all(dict(re.findall(r"\b([a-z_]+)=([^\s]+)",matching[0][2])).get(k)==value for k,value in {"block":"minecraft:crafting_table","held":"0","registered":"true"}.items())
     errors=task["errors"]+port["diagnostic_errors"]+intent["errors"]+(dep["errors"] if dep else [])
     cooperation=None
     if dep is not None:

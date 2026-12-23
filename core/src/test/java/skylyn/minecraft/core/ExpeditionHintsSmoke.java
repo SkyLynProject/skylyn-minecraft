@@ -14,6 +14,12 @@ public final class ExpeditionHintsSmoke{
    for(int i=0;i<150;i++)hints.observe(new Cell(36+i,64,4),scout,"materials",21);
    assert hints.at(seed,22).isPresent();assert hints.remote(home,"materials",22,c->true).size()<=8;
    hints.invalidate(seed);assert hints.at(seed,22).isEmpty();
+   var ore=new Cell(44,64,12);var stone=new Cell(44,64,20);
+   hints.observe(ore,scout,"iron",23);hints.observe(stone,scout,"minerals",23);
+   assert hints.remote(home,"iron",24,c->true).size()==1;
+   assert hints.remote(home,"iron",24,c->true).get(0).target().equals(ore);
+   assert hints.remote(home,"minerals",24,c->true).size()==2;
+   hints.invalidate(ore);assert hints.remote(home,"iron",24,c->true).isEmpty();
    System.out.println("PASS: cross-member resource leads, scope, age, invalidation and separate type capacity");
  }
 }
