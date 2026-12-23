@@ -1,0 +1,53 @@
+{
+  "input_design_archive": "SkyLyn-2026-12-23-CAP001-main-worktree.zip",
+  "sha256": "d96e6d4812a22bb1ad2e0a10351fd0f896c38b40ae434471aca0b61281c2f567",
+  "normative_comparison": {
+    "ARCHITECTURE.md": {
+      "sha256": "6bd81d56360a7d3898c3b283fb29a0ab847e5699286d3929496ad7c831a8317a",
+      "matches_08a_catalog": true
+    },
+    "CONTRACTS.md": {
+      "sha256": "584305381031347c2fa9c7a19c6baf8a30dc732e32138feff89f8066e9ef8bfc",
+      "matches_08a_catalog": true
+    },
+    "INVARIANTS.md": {
+      "sha256": "8526e61cd23d9dd3fbd760b60a4b20cd236cdc88a7c840bfd74ce664730ad44e",
+      "matches_08a_catalog": true
+    },
+    "CONFORMANCE.md": {
+      "sha256": "1ea5fd6b45ee4fe001bdda9d8d450db640128c9de3b5af73c835a7aec4706918",
+      "matches_08a_catalog": true
+    },
+    "INTERACTION.md": {
+      "sha256": "82135c2fc9cb6f2af7dc03eefc6e1d96d4c4d4edb6a7bade0a27d8035cedd19d",
+      "matches_08a_catalog": true
+    },
+    "L0-SDK.md": {
+      "sha256": "66ae4faea6c6dd8cc9556b8494561cb9311057f1081a5c57b05c8cf84cde5bd0",
+      "matches_08a_catalog": true
+    },
+    "REFERENCE.md": {
+      "sha256": "8b34733f97f93c8c046475b5a9b4a0fc54a67b88d626f1dbbbd734086798305a",
+      "matches_08a_catalog": true
+    }
+  },
+  "reviewed_sources": {
+    "skylyn/docs/note/SkyLyn-RM-016-默认自治显式授权与组织可信性.md": "e1558704ce83bb2df369045f82f7ab8c17fc9feb27f2b5e4258a418a3a64ccad",
+    "skylyn/docs/note/SkyLyn-RM-017-实现能力认知成熟度与条件化经验.md": "7e9eb07e50ca4cde8829aacdb68f1af4e32d5670163ff9155075f22f446c3857",
+    "skylyn/docs/note/SkyLyn-RM-018-线程池式组织管理与通用协作服务.md": "9a836e179294a2b68562dcd765c4f5b18f69c00239d431bf582c8dc38953b901",
+    "skylyn/docs/note/SkyLyn-RM-019-公共模板量化场景与工程防退化.md": "114a9f34bbbb1f6afb08d80581600db5e064fc9cedfb4523331f38e0981381e3",
+    "skylyn/docs/note/SkyLyn-RM-020-机会生命周期动态前置条件与跨任务连续性.md": "f234993693788baa21a16c44d72aca9c67036e423da88796934facb4b41ee467",
+    "skylyn/docs/research/DR-001-ENGINEERING-SUPPLEMENT.zh.md": "5a9a97aad9dceffe58309090fb98da838778c14fe9860e26fe3f6c0ce28a58ca",
+    "skylyn/docs/research/POST-V2-DESIGN.md": "40186a884ba833fa8f16bccbdd3b4d3e69e54bc490b1920f29ddaea0e6779b7a",
+    "skylyn/skills/skylyn-development/SKILL.md": "0a2d0eaf0eedc5c585e851068f3be2c532cc3f16b7bea29fb2c858bc3d6b710b"
+  },
+  "cap_contribution": "skylyn-vera20k:capital-opportunity-continuity@1",
+  "source_commit": "44af3a6acb413c7b36c96c45373c210e450dbbb0",
+  "source_status": "PROPOSED",
+  "source_license": "PENDING_REVIEW",
+  "adoption": "independent narrow semantic implementation, no restricted source or logs redistributed",
+  "source_tests_independently_reproduced": false,
+  "transfer_host_validation": "UNTESTED",
+  "minecraft_parent": "b0b867da771ffce82ea441327efde6b350d415a7",
+  "minecraft_input_sha256": "76bc8267d7d58bce01a6ef428be621d7ff4a34d74308edffc028844c6cbb66b0"
+}
