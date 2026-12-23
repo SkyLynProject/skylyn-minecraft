@@ -12,6 +12,11 @@ public final class IdleWorkAdvisor {
    if(checks>=5||alternative&&checks>=2)return Action.RELEASE;
    return Action.KEEP;
  }
+ /** Short opportunity to consume an already submitted advice result before
+  * falling back to speculative travel. Concrete work and safety never wait. */
+ public static boolean awaitAdvice(boolean pending,boolean usable,long now,long started){
+   return pending&&!usable&&started>=0&&now>=started&&now-started<10;
+ }
  public static Reason classify(int goals,int eligible,int available,int offers,int admissible,int ready,boolean recipePending){
    if(recipePending)return Reason.RECIPE_PENDING;
    if(goals==0)return Reason.NO_ELIGIBLE_GOAL;

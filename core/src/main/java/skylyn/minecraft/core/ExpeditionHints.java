@@ -15,10 +15,16 @@ public final class ExpeditionHints {
  public Optional<Hint> at(Cell target,long now){var h=hints.get(target);return h!=null&&now>=h.tick()&&now-h.tick()<=2400?Optional.of(h):Optional.empty();}
  public List<Hint> remote(Cell from,String kind,long now,Predicate<Cell> scope){
    var ranked=hints.values().stream().filter(h->at(h.target(),now).isPresent()&&(h.kind().equals(kind)||kind.equals("minerals")&&h.kind().equals("iron"))&&scope.test(h.target())&&scope.test(h.observer())&&distance2(from,h.target())>36)
-      .sorted(Comparator.comparingDouble((Hint h)->distance2(from,h.observer())).thenComparing(Comparator.comparingLong(Hint::tick).reversed())).toList();
+       .sorted(Comparator.comparingDouble((Hint h)->approachCost(from,h.observer())+0.5*approachCost(h.observer(),h.target()))
+       .thenComparing(Comparator.comparingLong(Hint::tick).reversed())).toList();
    var result=new ArrayList<Hint>();var sectors=new HashSet<Cell>();
    for(var h:ranked){var t=h.target();if(sectors.add(new Cell(Math.floorDiv(t.x(),4),Math.floorDiv(t.y(),4),Math.floorDiv(t.z(),4)))){result.add(h);if(result.size()==8)break;}}
    return List.copyOf(result);
+ }
+ /** Conservative geometric proxy; the host must still prove each local leg.
+  * Elevation is weighted, not assumed traversable or converted to CPU cost. */
+ public static double approachCost(Cell from,Cell to){
+   return Math.sqrt(distance2(from,to))+0.75*Math.abs((long)from.y()-to.y());
  }
  public static double distance2(Cell a,Cell b){double x=(double)a.x()-b.x(),y=(double)a.y()-b.y(),z=(double)a.z()-b.z();return x*x+y*y+z*z;}
 }
