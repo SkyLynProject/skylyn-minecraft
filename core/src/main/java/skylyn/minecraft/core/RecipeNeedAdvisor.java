@@ -83,6 +83,14 @@ public final class RecipeNeedAdvisor {
    }
    return Collections.unmodifiableMap(hints);
   }
+  /** Immediate native recipe ingredient evidence, including a currently
+   * unavailable station. This is only a relevance hint, never executable. */
+  public Set<String> inputs(String output){
+   var keys=new TreeSet<String>();
+   for(var recipe:byOutput.getOrDefault(output,List.of()))
+     for(var in:recipe.inputs())keys.addAll(in.alternatives());
+   return Collections.unmodifiableSet(keys);
+  }
   public int overlap(String output,Set<String> present){
    int best=0;for(var r:byOutput.getOrDefault(output,List.of())){
     int v=0;for(var in:r.inputs())if(in.alternatives().stream().anyMatch(present::contains))v++;

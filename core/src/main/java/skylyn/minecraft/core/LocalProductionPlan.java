@@ -8,6 +8,7 @@ public final class LocalProductionPlan {
  private RecipeNeedAdvisor.Advice suffix;
  private long expires;
  private Map<String,Integer> retention;
+ private UUID heatBatch;private RecipeNeedAdvisor.Step heatStep;
  public LocalProductionPlan(UUID mission,RecipeNeedAdvisor.Advice chosen,long now){
   this.mission=Objects.requireNonNull(mission);suffix=Objects.requireNonNull(chosen);
   retention=chosen.heldRequired();expires=now+200;
@@ -17,6 +18,7 @@ public final class LocalProductionPlan {
  public RecipeNeedAdvisor.Advice suffix(){return suffix;}
  public int keep(String item,int actual){return Math.min(actual,retention.getOrDefault(item,0));}
  public boolean refresh(RecipeNeedAdvisor.Index index,Map<String,Integer> stock,List<RecipeNeedAdvisor.Source> sources,boolean table,boolean furnace,long now){
+  if(heatBatch!=null)return false;
   var checked=RecipeNeedAdvisor.repairSources(index,suffix,stock,sources,table,furnace);
   if(checked.isEmpty())return false;
   suffix=checked.get();retention=suffix.heldRequired();expires=now+200;return true;
@@ -24,7 +26,7 @@ public final class LocalProductionPlan {
  /** Keep a blocked suffix as intent, not an executable plan. A full repair
   * renews its lifetime. A prefix alone cannot indefinitely renew it. */
  public Optional<RecipeNeedAdvisor.Advice> continuation(RecipeNeedAdvisor.Index index,Map<String,Integer> stock,List<RecipeNeedAdvisor.Source> sources,boolean table,boolean furnace,long now){
-  if(now>expires||!suffix.revision().equals(index.revision()))return Optional.empty();
+  if(heatBatch!=null||now>expires||!suffix.revision().equals(index.revision()))return Optional.empty();
   if(refresh(index,stock,sources,table,furnace,now))return Optional.of(suffix);
   var prefix=RecipeNeedAdvisor.readyPrefix(index,suffix,stock,sources,table,furnace);
   if(prefix.isPresent()){
@@ -42,7 +44,7 @@ public final class LocalProductionPlan {
  /** A positively observed but smaller acquisition changes the remaining
   * quantity, not the root or completed-step count. No credit for prediction. */
  public boolean partialAcquisition(RecipeNeedAdvisor.Index index,RecipeNeedAdvisor.Step step,Map<String,Integer> before,Map<String,Integer> after,long now){
-  if(!index.revision().equals(suffix.revision())||step.mode()!=RecipeNeedAdvisor.Mode.ACQUIRE||!suffix.first().filter(step::equals).isPresent())return false;
+  if(heatBatch!=null||!index.revision().equals(suffix.revision())||step.mode()!=RecipeNeedAdvisor.Mode.ACQUIRE||!suffix.first().filter(step::equals).isPresent())return false;
   long gain=(long)after.getOrDefault(step.item(),0)-before.getOrDefault(step.item(),0);
   if(gain<=0||gain>=step.quantity())return false;
   var steps=new ArrayList<>(suffix.steps());
@@ -56,22 +58,54 @@ public final class LocalProductionPlan {
   suffix=new RecipeNeedAdvisor.Advice(suffix.revision(),suffix.root(),suffix.status(),steps,suffix.missing(),suffix.explored(),retention);
   expires=now+200;return true;
  }
- /** Advance only if the exact chosen step and actual stock effects agree.
-  * A heat-load receipt or an incomplete acquisition is not a successful step. */
- public boolean advance(RecipeNeedAdvisor.Index index,RecipeNeedAdvisor.Step step,Map<String,Integer> before,Map<String,Integer> after,long now){
-  if(!index.revision().equals(suffix.revision())||!suffix.first().filter(step::equals).isPresent())return false;
-  var effect=RecipeNeedAdvisor.action(index,step);
-  if(effect.isEmpty()||!CapabilitySequence.observed(effect.get(),before,after))return false;
-  var tail=suffix.steps().subList(1,suffix.steps().size());
-  // Protect just the actual on-hand amounts that future steps consume, including newly produced intermediates.
+ /** Load and collection are separate verified effects of the same batch.
+  * Loading consumes inputs but does not produce anything in actor stock. */
+ public boolean heatLoaded(RecipeNeedAdvisor.Index index,RecipeNeedAdvisor.Step step,HeatWork work,
+                           Map<String,Integer> before,Map<String,Integer> after,long now){
+  if(heatBatch!=null||!matches(work.mission())||!index.revision().equals(suffix.revision())
+     ||step.mode()!=RecipeNeedAdvisor.Mode.SMELT||!suffix.first().filter(step::equals).isPresent()
+     ||work.state()!=HeatWork.State.WAITING)return false;
+  var spec=work.spec();var action=RecipeNeedAdvisor.action(index,step);
+  if(action.isEmpty()||!spec.recipe().equals(step.reference())||!spec.output().equals(step.item())||spec.quantity()!=step.quantity())return false;
+  var inputs=new HashMap<String,Integer>();inputs.merge(spec.input(),spec.quantity(),Integer::sum);inputs.merge(spec.fuel(),1,Integer::sum);
+  if(!inputs.equals(action.get().consumes()))return false;
+  for(var entry:inputs.entrySet())
+    if(before.getOrDefault(entry.getKey(),0)-after.getOrDefault(entry.getKey(),0)!=entry.getValue())return false;
+  if(!inputs.containsKey(step.item())&&after.getOrDefault(step.item(),0)!=before.getOrDefault(step.item(),0))return false;
+  if(!updateRetention(index,suffix.steps().subList(1,suffix.steps().size()),after))return false;
+  heatBatch=work.id();heatStep=step;expires=Math.max(expires,work.deadline());
+  return true;
+ }
+ /** Native batch owner has confirmed output removal and inventory increase.
+  * Recheck exact identity and receipt; no second input debit at collection. */
+ public boolean heatCollected(RecipeNeedAdvisor.Index index,HeatWork work,Map<String,Integer> after,long now){
+  if(heatBatch==null||!heatBatch.equals(work.id())||!matches(work.mission())||work.state()!=HeatWork.State.COLLECTED
+     ||!index.revision().equals(suffix.revision())||!suffix.first().filter(heatStep::equals).isPresent()
+     ||after.getOrDefault(heatStep.item(),0)<heatStep.quantity())return false;
+  if(!advanceTail(index,after,now))return false;
+  heatBatch=null;heatStep=null;return true;
+ }
+ public boolean waitingHeat(UUID batch){return batch!=null&&batch.equals(heatBatch);}
+ private boolean updateRetention(RecipeNeedAdvisor.Index index,List<RecipeNeedAdvisor.Step> steps,Map<String,Integer> after){
   var keep=new HashMap<String,Integer>();
-  for(var next:tail){
+  for(var next:steps){
    var a=RecipeNeedAdvisor.action(index,next);if(a.isEmpty())return false;
    a.get().consumes().forEach((k,v)->keep.merge(k,v,Integer::sum));
   }
-  keep.replaceAll((k,v)->Math.min(v,after.getOrDefault(k,0)));
-  retention=Map.copyOf(keep);
+  keep.replaceAll((k,v)->Math.min(v,after.getOrDefault(k,0)));retention=Map.copyOf(keep);return true;
+ }
+ private boolean advanceTail(RecipeNeedAdvisor.Index index,Map<String,Integer> after,long now){
+  var tail=suffix.steps().subList(1,suffix.steps().size());
+  if(!updateRetention(index,tail,after))return false;
   suffix=new RecipeNeedAdvisor.Advice(suffix.revision(),suffix.root(),suffix.status(),tail,suffix.missing(),suffix.explored(),retention);
   expires=now+200;return true;
+ }
+ /** Advance only if the exact chosen step and actual stock effects agree.
+  * A heat-load receipt or an incomplete acquisition is not a successful step. */
+ public boolean advance(RecipeNeedAdvisor.Index index,RecipeNeedAdvisor.Step step,Map<String,Integer> before,Map<String,Integer> after,long now){
+  if(heatBatch!=null||step.mode()==RecipeNeedAdvisor.Mode.SMELT||!index.revision().equals(suffix.revision())||!suffix.first().filter(step::equals).isPresent())return false;
+  var effect=RecipeNeedAdvisor.action(index,step);
+  if(effect.isEmpty()||!CapabilitySequence.observed(effect.get(),before,after))return false;
+  return advanceTail(index,after,now);
  }
 }
