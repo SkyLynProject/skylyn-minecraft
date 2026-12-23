@@ -48,6 +48,29 @@ public final class SkyLynMod {
    NeoForge.EVENT_BUS.addListener(this::actorDeath);
    NeoForge.EVENT_BUS.addListener(this::scopedArrowImpact);
    NeoForge.EVENT_BUS.addListener(this::scopedArrowDamage);
+   NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,this::soundAtPosition);
+   NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,this::soundAtEntity);
+ }
+ private void soundAtPosition(net.neoforged.neoforge.event.PlayLevelSoundEvent.AtPosition e){
+   observeSound(e,e.getPosition(),null);
+ }
+ private void soundAtEntity(net.neoforged.neoforge.event.PlayLevelSoundEvent.AtEntity e){
+   observeSound(e,e.getEntity().position(),e.getEntity().getUUID());
+ }
+ private void observeSound(net.neoforged.neoforge.event.PlayLevelSoundEvent e,net.minecraft.world.phys.Vec3 position,java.util.UUID self){
+   if(settlement==null||e.isCanceled()||e.getSound()==null||!(e.getLevel() instanceof net.minecraft.server.level.ServerLevel level))return;
+   // Sound category and public sound key, never the source entity's hidden state.
+   String name=e.getSound().unwrapKey().map(k->k.location().getPath()).orElse("");
+   var kind=switch(e.getSource()){
+     case HOSTILE -> skylyn.minecraft.core.DirectionalPerception.SoundKind.HOSTILE;
+     case NEUTRAL -> skylyn.minecraft.core.DirectionalPerception.SoundKind.NEUTRAL;
+     case BLOCKS,PLAYERS -> name.contains("water")?skylyn.minecraft.core.DirectionalPerception.SoundKind.WATER:
+       name.endsWith(".step")?skylyn.minecraft.core.DirectionalPerception.SoundKind.FOOTSTEP:
+       name.contains("attack")||name.contains("hurt")?skylyn.minecraft.core.DirectionalPerception.SoundKind.COMBAT:
+       skylyn.minecraft.core.DirectionalPerception.SoundKind.BLOCK;
+     default -> skylyn.minecraft.core.DirectionalPerception.SoundKind.OTHER;
+   };
+   if(kind!=skylyn.minecraft.core.DirectionalPerception.SoundKind.OTHER)settlement.hear(level,position,kind,e.getNewVolume(),self);
  }
  private void actorDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent e){
    if(settlement!=null&&e.getEntity() instanceof Actor a&&a.level() instanceof net.minecraft.server.level.ServerLevel
@@ -118,7 +141,7 @@ public final class SkyLynMod {
  private void commands(RegisterCommandsEvent e){
    e.getDispatcher().register(Commands.literal("skylyn").requires(s->s.hasPermission(2))
      .then(Commands.literal("version").executes(c->{
-       c.getSource().sendSuccess(()->Component.literal("SkyLyn AR2-09f / 0.2.0-alpha.9.5; action economy and production regression candidate"),false);
+       c.getSource().sendSuccess(()->Component.literal("SkyLyn AR3-01 / 0.3.0-alpha.1; directional perception candidate"),false);
        return 1;
      }))
      .then(Commands.literal("cx0").requires(c->Boolean.getBoolean("skylyn.research.cx0")&&c.hasPermission(2))
@@ -615,7 +638,7 @@ public final class SkyLynMod {
      }
    }
    final int actual=spawned;
-   source.sendSuccess(()->Component.literal("SkyLyn AR2-09f spawned "+actual+"/"+requested+" working actors; profile="+profile+"; work radius="+radius+"; use designated fresh land"),false);
+   source.sendSuccess(()->Component.literal("SkyLyn AR3-01 spawned "+actual+"/"+requested+" working actors; profile="+profile+"; work radius="+radius+"; use designated fresh land"),false);
    return actual;
  }
  private void attributes(EntityAttributeCreationEvent e){e.put(ACTOR.get(),Mob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,0.32).add(Attributes.ATTACK_DAMAGE,2.0).build());}

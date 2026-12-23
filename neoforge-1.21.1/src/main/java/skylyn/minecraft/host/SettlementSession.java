@@ -75,7 +75,10 @@ final class SettlementSession {
    FacilityIntent facilityIntent;MissionIntent intent;int tableHeld;
    final Map<String,Long> cooldown=new HashMap<>();final Map<BlockPos,Integer> traffic=new LinkedHashMap<>();
    final Map<BlockPos,Seen> resources=new LinkedHashMap<>();final Map<String,Warehouse> warehouses=new HashMap<>();
-   BlockPos last,station,furnace,scanOrigin,routeFrom,routeTo,movementDestination;int scan,siteCursor,scoutCursor,memoryCursor,soilCursor,shoreCursor,mapProbeCursor;long sample,lastStarve,lastHeartbeat,lastHeal,lastThreatCheck=-100,nextDecision,lastBlocked=-100;Mob cachedThreat;String buildRole;WorkDirector.Ledger.Task task;Candidate selected;
+   int visualFrame;long visionRays,visionRejected,visionSamples,heardSounds,lastHearingLook=-1,lastPerceptionReport=-100,lastVisualAt=-100;
+   List<DirectionalPerception.ObjectHint> visualObjects=List.of();
+   DirectionalPerception.Hearing heard;
+   BlockPos last,station,furnace,routeFrom,routeTo,movementDestination;int siteCursor,scoutCursor,memoryCursor,soilCursor,shoreCursor,mapProbeCursor;long sample,lastStarve,lastHeartbeat,lastHeal,lastThreatCheck=-100,nextDecision,lastBlocked=-100;Mob cachedThreat;String buildRole;WorkDirector.Ledger.Task task;Candidate selected;
    Map<String,Object> researchBefore;boolean revoked;int surveyMapGain,surveyMisses,surveySectorsBefore,surveyActorSectors,surveyNewSectors;
    long lastDecision=-1,idleSince=-1,blockedSince=-1,lastIdleReport=-100;
    IdleWorkAdvisor.Reason idleReason=IdleWorkAdvisor.Reason.DECISION_QUEUE;
@@ -116,6 +119,8 @@ final class SettlementSession {
  private final MoveSession move;private final MiningSession mine;private final PickupSession pickup;
  private final ProductionSession production;private final CombatSession combat;private final SmeltSession smelt;
  private final FairWork observations=new FairWork(),urgent=new FairWork();
+ private long acousticTick=-1;private int acousticBudget,acousticCursor,acousticEvents;
+ private static final int SOUND_CHECKS_PER_TICK=16;
  private static final List<BlockPos> SCOUT_OFFSETS=scoutOffsets();
  private static List<BlockPos> scoutOffsets(){
    var out=new ArrayList<BlockPos>();for(int r:new int[]{3,5,1})for(int dy:new int[]{0,-1,1,-2,2,-3,3,-4,4})for(int dx:new int[]{-r,0,r})for(int dz:new int[]{-r,0,r})if(dx!=0||dz!=0)out.add(new BlockPos(dx,dy,dz));
@@ -519,6 +524,38 @@ final class SettlementSession {
  private static ContextJournal.Pos contextPos(BlockPos p){return new ContextJournal.Pos(p.getX(),p.getY(),p.getZ());}
  private static boolean sight(Worker w,BlockPos p,boolean air){return sight(w,p,air,false);}
  private static boolean walkSight(Worker w,BlockPos p){return sight(w,p,true,true);}
+ private static boolean clipKnown(Worker w,Vec3 end){
+   var p=BlockPos.containing(end);var from=w.actor.blockPosition();
+   if(!known(w,p)||!known(w,from)||w.actor.getEyePosition().distanceToSqr(end)>144)return false;
+   for(int x=Math.min(from.getX(),p.getX())>>4;x<=(Math.max(from.getX(),p.getX())>>4);x++)
+     for(int z=Math.min(from.getZ(),p.getZ())>>4;z<=(Math.max(from.getZ(),p.getZ())>>4);z++)
+       if(!w.level.hasChunkAt(new BlockPos(x*16,p.getY(),z*16)))return false;
+   return true;
+ }
+ /** Native sound notification, not a direct sensor of hidden entities.
+  * Event position is transient: only coarse bearing/band survive in Worker. */
+ void hear(ServerLevel level,Vec3 source,DirectionalPerception.SoundKind kind,float volume,UUID self){
+   if(workers.isEmpty()||volume<=0||!level.getServer().isSameThread())return;
+   long tick=level.getServer().getTickCount();
+   if(acousticTick!=tick){acousticTick=tick;acousticBudget=SOUND_CHECKS_PER_TICK;acousticEvents=0;}
+   if(acousticBudget<=0||acousticEvents++>=16)return;
+   var list=List.copyOf(workers.values());int start=Math.floorMod(acousticCursor++,list.size());
+   for(int n=0;n<Math.min(32,list.size())&&acousticBudget>0;n++){
+     var w=list.get((start+n)%list.size());
+     if(w.level!=level||Objects.equals(self,w.actor.getUUID())||!live(w))continue;
+     Vec3 eye=w.actor.getEyePosition();var delta=source.subtract(eye);
+     if(DirectionalPerception.hear(kind,delta.x,delta.y,delta.z,volume,false,level.getGameTime()).isEmpty())continue;
+     if(!clipKnown(w,source))continue;
+     acousticBudget--;
+     var hit=level.clip(new ClipContext(eye,source,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,w.actor));
+     boolean blocked=hit.getType()==HitResult.Type.BLOCK&&hit.getLocation().distanceToSqr(source)>0.25;
+     var cue=DirectionalPerception.hear(kind,delta.x,delta.y,delta.z,volume,blocked,level.getGameTime()).orElse(null);
+     if(cue==null)continue;
+     w.heardSounds++;
+     // A fresh hostile cue is not displaced by ordinary ambient noise.
+     if(w.heard==null||!w.heard.fresh(level.getGameTime())||w.heard.kind()!=DirectionalPerception.SoundKind.HOSTILE||kind==DirectionalPerception.SoundKind.HOSTILE)w.heard=cue;
+   }
+ }
  private static boolean sight(Worker w,BlockPos p,boolean air,boolean walking){
    if(!known(w,p)||w.actor.getEyePosition().distanceToSqr(Vec3.atCenterOf(p))>100)return false;
    // Do not trace through unloaded chunks.
@@ -919,12 +956,94 @@ final class SettlementSession {
    g.districts.observe(ProductionDistricts.resourceKind(kind),resourceCell(station),now).ifPresent(d->
      report(w,"L2_DISTRICT","kind="+d.kind()+" id="+d.id()+" anchor="+station.toShortString()+" source="+source.toShortString()+" evidence=observed_work_area"));
  }
+ private record ViewSample(BlockPos pos,boolean surface){}
+ private static DirectionalPerception.Surface visualType(BlockState st){
+   if(st.isAir())return DirectionalPerception.Surface.AIR;
+   if(st.is(BlockTags.LOGS))return DirectionalPerception.Surface.TRUNK;
+   if(st.is(BlockTags.LEAVES))return DirectionalPerception.Surface.CANOPY;
+   if(st.is(Blocks.WATER))return DirectionalPerception.Surface.WATER;
+   if(st.is(Blocks.SHORT_GRASS))return DirectionalPerception.Surface.SEED;
+   if(st.is(Blocks.SWEET_BERRY_BUSH))return DirectionalPerception.Surface.FOOD;
+   String mineral=MiningResources.mineral(st);
+   if(mineral!=null)return mineral.contains("cobble")?DirectionalPerception.Surface.ROCK:DirectionalPerception.Surface.ORE;
+   if(st.is(Blocks.STONE)||st.is(Blocks.DEEPSLATE))return DirectionalPerception.Surface.ROCK;
+   if(st.is(Blocks.DIRT)||st.is(Blocks.GRASS_BLOCK))return DirectionalPerception.Surface.SOIL;
+   if(st.is(BlockTags.PLANKS)||st.is(Blocks.CHEST)||st.is(Blocks.CRAFTING_TABLE)||st.is(Blocks.FURNACE)||st.getBlock() instanceof DoorBlock)return DirectionalPerception.Surface.STRUCTURE;
+   return DirectionalPerception.Surface.OTHER;
+ }
+ /** Active head orientation only when no native action owns the look, or
+  * while sampling an ordinary survey. Never moves or changes the mission. */
+ private DirectionalPerception.Aim visualAim(Worker w,List<BlockPos> memory,long now){
+   var a=w.actor;var actual=new DirectionalPerception.Aim(a.getYHeadRot(),a.getXRot());
+   if(w.task!=null&&!w.phase.equals("SURVEY_SAMPLE"))return actual;
+   var desired=new DirectionalPerception.Aim(actual.yaw()+45,0);
+   String focus=surveyFocus(w);
+   var eye=a.getEyePosition();
+   if(w.heard!=null&&w.heard.fresh(now)&&w.heard.tick()>w.lastHearingLook
+       &&(w.heard.kind()==DirectionalPerception.SoundKind.HOSTILE||w.heard.kind()==DirectionalPerception.SoundKind.WATER&&focus.equals("cultivate"))){
+     desired=new DirectionalPerception.Aim(w.heard.yaw(),0);w.lastHearingLook=w.heard.tick();
+   }else if(Math.floorMod(w.visualFrame,3)==1&&now-w.lastVisualAt<=40){
+     var target=w.visualObjects.stream().filter(o->DirectionalPerception.relevant(o.surface(),focus))
+       .flatMap(o->o.visibleCells().stream()).map(SettlementSession::pos)
+       .filter(q->known(w,q)&&eye.distanceToSqr(Vec3.atCenterOf(q))<=81)
+       .min(Comparator.comparingDouble(q->eye.distanceToSqr(Vec3.atCenterOf(q)))).orElse(null);
+     if(target==null&&!memory.isEmpty())target=memory.get(0);
+     if(target!=null){var d=Vec3.atCenterOf(target).subtract(eye);desired=DirectionalPerception.toward(d.x,d.y,d.z);}
+   }
+   var aim=DirectionalPerception.turn(actual,desired);
+   a.setYHeadRot((float)aim.yaw());a.setXRot((float)aim.pitch());
+   var direction=DirectionalPerception.direction(aim.yaw(),aim.pitch());
+   a.getLookControl().setLookAt(eye.x+direction.x()*6,eye.y+direction.y()*6,eye.z+direction.z()*6,45,25);
+   return aim;
+ }
+ private List<ViewSample> view(Worker w,List<BlockPos> memory,long now){
+   var eye=w.actor.getEyePosition();var aim=visualAim(w,memory,now);
+   var samples=new LinkedHashMap<BlockPos,ViewSample>();
+   int index=0;
+   for(var ray:DirectionalPerception.rays(aim,w.visualFrame++)){
+     // Shorten at the observation/scope boundary; never trace into unknown chunks.
+     Vec3 end=null;
+     for(int radius=(int)DirectionalPerception.RANGE;radius>=3;radius-=3){
+       var q=eye.add(ray.x()*radius,ray.y()*radius,ray.z()*radius);
+       if(clipKnown(w,q)){end=q;break;}
+     }
+     if(end==null){w.visionRejected++;index++;continue;}
+     w.visionRays++;
+     var hit=w.level.clip(new ClipContext(eye,end,ClipContext.Block.OUTLINE,ClipContext.Fluid.ANY,w.actor));
+     Vec3 stop=hit.getType()==HitResult.Type.BLOCK?hit.getLocation():end;
+     if(hit.getType()==HitResult.Type.BLOCK){
+       var p=hit.getBlockPos();
+       if(known(w,p))samples.put(p.immutable(),new ViewSample(p.immutable(),true));
+     }
+     // At most one sparse free-space sample for half the rays, not an
+     // inference that the entire traversed voxel volume is empty.
+     if(index++%2==0){
+       var p=BlockPos.containing(eye.lerp(stop,0.55));
+       if(known(w,p)&&w.level.getBlockState(p).isAir()&&sight(w,p,true))samples.putIfAbsent(p.immutable(),new ViewSample(p.immutable(),false));
+     }
+   }
+   w.visionSamples+=samples.size();w.lastVisualAt=now;
+   var naturalLeaves=new ArrayList<VoxelTerrain.Cell>();
+   for(var sample:samples.values()){
+     var state=w.level.getBlockState(sample.pos());
+     if(sample.surface()&&state.is(BlockTags.LEAVES)&&state.hasProperty(LeavesBlock.PERSISTENT)&&!state.getValue(LeavesBlock.PERSISTENT))
+       naturalLeaves.add(resourceCell(sample.pos()));
+   }
+   for(var sample:samples.values()){
+     var state=w.level.getBlockState(sample.pos());var cell=resourceCell(sample.pos());
+     if(sample.surface()&&state.is(BlockTags.LOGS)&&!w.group.forest.known(cell,id(state),now)
+         &&DirectionalPerception.canopyAbove(cell,naturalLeaves))w.group.forest.canopy(cell,id(state),now);
+   }
+   w.visualObjects=DirectionalPerception.objects(samples.values().stream()
+       .map(sample->new DirectionalPerception.Sample(resourceCell(sample.pos()),visualType(w.level.getBlockState(sample.pos())))).toList());
+   return List.copyOf(samples.values());
+ }
  private void observe(Worker w){
    var now=w.level.getGameTime();var origin=w.actor.blockPosition();
    observeFarm(w);
    w.resources.values().removeIf(s->now-s.at()>400||!known(w,s.pos()));
    w.group.resources.values().removeIf(s->now-s.at()>400);w.group.water.entrySet().removeIf(e->now-e.getValue()>1200);w.group.seeds.entrySet().removeIf(e->now-e.getValue()>400);
-   if(w.scanOrigin==null||origin.distSqr(w.scanOrigin)>9){w.scanOrigin=origin.immutable();w.scan=0;}
+   // Passive discovery uses eye-relative rays; no cubic scan cursor reset.
    if(w.actor.onGround()&&walkStand(w,origin))w.group.observedMap.stand(resourceCell(origin),now,true);
    int extra=0;
    for(var resident:w.level.getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class,w.actor.getBoundingBox().inflate(8),x->x.isAlive())){
@@ -932,13 +1051,17 @@ final class SettlementSession {
    }
    int cues=0;var ownedSites=new HashSet<>(w.group.board.snapshot().values());var probes=memoryProbes(w,origin,now);
    if(w.surveyEvidence!=null)w.surveyEvidence.sample();
-   for(int n=0;n<48;n++){
-     var p=n<probes.size()?probes.get(n):n<probes.size()+8
-       ?mapProbe(w,origin,n-probes.size())
-       :w.scanOrigin.offset(SENSE_OFFSETS.get(Math.floorMod(w.scan++,SENSE_OFFSETS.size())));
-     if(!known(w,p))continue;
+   var view=view(w,probes,now);
+   var candidates=new LinkedHashMap<BlockPos,Boolean>();
+   for(var p:probes)candidates.put(p,false);
+   for(int n=0;n<8;n++)candidates.putIfAbsent(mapProbe(w,origin,n),false);
+   for(var sample:view)candidates.put(sample.pos(),true);
+   for(var entry:candidates.entrySet()){
+     var p=entry.getKey();if(!known(w,p))continue;
      var state=w.level.getBlockState(p);
-     if(sight(w,p,state.isAir()||state.is(Blocks.WATER))){
+     boolean visible=entry.getValue()||sight(w,p,state.isAir()||state.is(Blocks.WATER));
+     if(!visible)continue;
+     {
        var oldResource=w.group.resources.get(p);
        if(oldResource!=null&&!oldResource.state().equals(state)){w.group.resources.remove(p,oldResource);w.resources.remove(p);}
        if(!state.is(BlockTags.LOGS))w.group.forest.invalidate(resourceCell(p));
@@ -949,7 +1072,7 @@ final class SettlementSession {
        else w.group.observedMap.stand(resourceCell(p),now,false);
      }
       // Historical hints are not evidence. A visible contradiction clears only the old hint.
-      if(n<probes.size()&&sight(w,p,state.isAir())){
+      if(probes.contains(p)){
         var j=journal(w);
         if(j!=null){
           var old=j.at(WorldMemory.Kind.RESOURCE,memoryPos(p),now).orElse(null);
@@ -974,13 +1097,13 @@ final class SettlementSession {
          for(var d:Direction.values()){var adjacent=w.group.resources.get(p.relative(d));if(adjacent!=null&&adjacent.state().is(Blocks.STONE)){signal=ContextJournal.Signal.DARK_AIR;break;}}
        }
      }
-     if(signal!=null&&sight(w,p,state.isAir())){contextFact(w,p,signal,now);cues++;}
+     if(signal!=null){contextFact(w,p,signal,now);cues++;}
      if(state.is(Blocks.WATER)){
-       if(sight(w,p,true)){
+       {
           if(w.group.water.size()<128||w.group.water.containsKey(p))w.group.water.put(p.immutable(),now);
           surveyFact(w,SurveyEvidence.Topic.WATER,p);
           remember(w,WorldMemory.Kind.WATER,p,"minecraft:water");
-          if(n<probes.size())report(w,"MEMORY_RECHECK","kind=WATER site="+p.toShortString()+" outcome=observed");
+          if(probes.contains(p))report(w,"MEMORY_RECHECK","kind=WATER site="+p.toShortString()+" outcome=observed");
         }continue;
      }
      if(state.is(Blocks.SHORT_GRASS)){
@@ -991,7 +1114,7 @@ final class SettlementSession {
        }continue;
      }
      if(!(MiningResources.allowed(state)||state.is(Blocks.SWEET_BERRY_BUSH)))continue;
-     if(!sight(w,p,false)||!land(w,p))continue;
+     if(!land(w,p))continue;
      var shared=w.group.resources.get(p);
      // Reuse a recent semantic observation ONLY after this actor independently confirms state and visibility.
      // Its original timestamp is retained so canopy recognition cannot be extended indefinitely.
@@ -1007,7 +1130,15 @@ final class SettlementSession {
         w.group.expeditionHints.observe(resourceCell(p),resourceCell(origin),"minecraft:raw_iron".equals(MiningResources.mineral(state))?"iron":kind,now);observeDistrict(w,p,origin,kind,now);
       }
       remember(w,WorldMemory.Kind.RESOURCE,p,observed.output());
-      if(n<probes.size())report(w,"MEMORY_RECHECK","kind=RESOURCE site="+p.toShortString()+" outcome=observed");
+      if(probes.contains(p))report(w,"MEMORY_RECHECK","kind=RESOURCE site="+p.toShortString()+" outcome=observed");
+   }
+   if(Boolean.getBoolean("skylyn.research.snapshot")&&now-w.lastPerceptionReport>=100){
+     w.lastPerceptionReport=now;
+     var counts=new EnumMap<DirectionalPerception.Surface,Integer>(DirectionalPerception.Surface.class);
+     for(var obj:w.visualObjects)counts.merge(obj.surface(),1,Integer::sum);
+     SkyLynMod.LOG.info("SKYLYN_PERCEPTION actor="+w.actor.getUUID()+" tick="+now+" frames="+w.visualFrame
+       +" rays="+w.visionRays+" rejected="+w.visionRejected+" samples="+w.visionSamples+" heard="+w.heardSounds
+       +" objects="+counts+" cue="+(w.heard!=null&&w.heard.fresh(now)?w.heard.kind()+":"+w.heard.sector()+":"+w.heard.band():"none"));
    }
  }
  private void probeContinuation(Worker w){
@@ -3680,7 +3811,7 @@ final class SettlementSession {
      boolean arrived=result.equals("ARRIVED")&&a.blockPosition().equals(c.pos());
      boolean observed=false;
      if(arrived){
-       w.scanOrigin=null;if(expedition(c))observed=recheckExpedition(w,c);
+       if(expedition(c))observed=recheckExpedition(w,c);
        var target=districtDestination(c);
        if(w.taskMission!=null&&w.directedOrigin!=null&&target!=null){
          var from=resourceCell(w.directedOrigin);var at=resourceCell(a.blockPosition());var dest=resourceCell(target);
@@ -3710,7 +3841,7 @@ final class SettlementSession {
        finish(w,progress,progress?"BASE_APPROACH_OBSERVED":"BASE_APPROACH_NO_PROGRESS");return;
      }
      if(w.surveyEvidence==null){finish(w,false,"SURVEY_STATE_LOST");return;}
-     w.surveyWaitAt=now;w.surveyArrivalSamples=w.surveyEvidence.samples();w.scanOrigin=null;w.phase="SURVEY_SAMPLE";return;
+     w.surveyWaitAt=now;w.surveyArrivalSamples=w.surveyEvidence.samples();w.phase="SURVEY_SAMPLE";return;
    }
    if(w.phase.equals("SURVEY_SAMPLE")){
      var evidence=w.surveyEvidence;
