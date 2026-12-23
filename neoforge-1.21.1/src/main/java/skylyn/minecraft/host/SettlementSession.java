@@ -72,6 +72,7 @@ final class SettlementSession {
    final SkyLynMod.Actor actor;final ServerLevel level;final BlockPos home;long expires;final Group group;
    // Per-registration identities: a new grant must never revive an earlier placement proposal.
    final UUID interactionGeneration=UUID.randomUUID(),interactionEpoch=UUID.randomUUID();
+   long lastAssetAt=-100,lastAssetReport=-100;
    FacilityIntent facilityIntent;MissionIntent intent;int tableHeld;
    final Map<String,Long> cooldown=new HashMap<>();final Map<BlockPos,Integer> traffic=new LinkedHashMap<>();
    final Map<BlockPos,Seen> resources=new LinkedHashMap<>();final Map<String,Warehouse> warehouses=new HashMap<>();
@@ -136,8 +137,55 @@ final class SettlementSession {
      if(e.current().containsValue(t.id())&&(t.state()==FacilityCommitment.State.UNCERTAIN||t.state()==FacilityCommitment.State.ACTIVE))
        recoveryFences.computeIfAbsent(t.site(),k->new HashSet<>()).add(e.key().group());
  }
+ /** Live OA is sampled on the server thread. Never uses a saved snapshot
+  * to restore an inventory, native capability or execution lease. */
+ private OrganizationKnowledge.Assets observeAssets(Worker w){
+   if(!live(w))return null;
+   long now=w.level.getGameTime();var a=w.actor;
+   try{
+     var capabilities=new TreeSet<String>();
+     var inventory=a.inventory().stage();
+     var stone=Blocks.STONE.defaultBlockState();var iron=Blocks.IRON_ORE.defaultBlockState();var deep=Blocks.DIAMOND_ORE.defaultBlockState();
+     var main=a.getMainHandItem();
+     for(int i=-1;i<inventory.getContainerSize();i++){
+       var stack=i<0?main:inventory.getItem(i);if(stack.isEmpty())continue;
+       if(stack.isCorrectToolForDrops(stone))capabilities.add("basic_pick");
+       if(stack.isCorrectToolForDrops(iron))capabilities.add("iron_pick");
+       if(stack.isCorrectToolForDrops(deep))capabilities.add("deep_pick");
+       for(String need:List.of("weapon","bucket","shield","chest_armor"))
+         if((i>=0||need.equals("weapon")||need.equals("bucket"))&&equipmentMatches(w,stack,need))capabilities.add(need);
+     }
+     if(equipmentMatches(w,a.getOffhandItem(),"shield"))capabilities.add("shield");
+     if(equipmentMatches(w,a.getItemBySlot(EquipmentSlot.CHEST),"chest_armor"))capabilities.add("chest_armor");
+     if(a.inventory().bowReady(a))capabilities.add("ranged");
+     var mission=w.group.commitments.current(a.getUUID()).orElse(null);
+     var claim=w.stockClaim;
+     var withdrawal=claim!=null&&w.group.stock.current(claim,now)?new OrganizationKnowledge.Withdrawal(claim.id(),claim.store(),claim.item(),claim.quantity(),claim.expires()):null;
+     var assets=new OrganizationKnowledge.Assets(a.getUUID(),w.interactionGeneration,now,a.inventory().assetSlots(a,w.level.registryAccess()),
+       capabilities,mission==null?null:mission.id(),w.task==null?null:w.task.id(),withdrawal);
+     if(!w.group.knowledge.observe(assets)){w.lastAssetAt=now;w.group.knowledge.invalidateObservation(a.getUUID(),w.interactionGeneration);report(w,"OA_OBSERVATION_REJECTED","generation="+w.interactionGeneration);return null;}
+     w.lastAssetAt=now;
+     if(Boolean.getBoolean("skylyn.research.snapshot")&&now-w.lastAssetReport>=100){
+       w.lastAssetReport=now;
+       report(w,"OA_ASSETS_OBSERVED","generation="+w.interactionGeneration+" occupied_slots="+assets.slots().size()+" item_types="+assets.holdings().size()
+          +" incomplete_components="+assets.slots().stream().filter(slot->slot.detail()==OrganizationKnowledge.Detail.OMITTED||slot.detail()==OrganizationKnowledge.Detail.UNAVAILABLE).count()
+          +" capabilities="+String.join(",",capabilities)+" historical_only=false");
+     }
+     return assets;
+   }catch(RuntimeException ex){w.lastAssetAt=now;w.group.knowledge.invalidateObservation(a.getUUID(),w.interactionGeneration);
+     report(w,"OA_OBSERVATION_REJECTED","reason="+ex.getClass().getSimpleName());return null;}
+ }
+ private List<OrganizationKnowledge.View> organizationAssets(Worker requester,boolean history){
+   if(!live(requester))return List.of();
+   var g=requester.group;
+   return g.knowledge.view(requester.actor.getUUID(),requester.level.getGameTime(),60,history,actor->{
+     var peer=workers.get(actor);
+     return history||peer!=null&&peer.group==g&&live(peer);
+   });
+ }
  void checkpointMemory(){
    memory.checkpoint();var seen=new HashSet<UUID>();
+   for(var w:workers.values())if(live(w))observeAssets(w);
    for(var w:workers.values())if(seen.add(w.group.id))archiveGroup(w);
    organization.checkpoint();
  }
@@ -149,7 +197,7 @@ final class SettlementSession {
    if(w.group.sponsor==null||w.group.cx0)return true;
    try{
      var g=w.group;
-     boolean ok=organization.record(new OrganizationArchive.Entry(archiveKey(w),w.level.getGameTime(),g.facilityTasks.snapshot(),g.facilityTasks.currentIds(),g.stock.dependencies()));
+     boolean ok=organization.record(new OrganizationArchive.Entry(archiveKey(w),w.level.getGameTime(),g.facilityTasks.snapshot(),g.facilityTasks.currentIds(),g.stock.dependencies(),g.knowledge.history()));
      if(!ok)report(w,"ORG_ARCHIVE_REJECTED","group="+g.id+" historical_only=true");
      return ok;
    }catch(RuntimeException ex){report(w,"ORG_ARCHIVE_REJECTED","reason="+ex.getClass().getSimpleName());return false;}
@@ -173,6 +221,7 @@ final class SettlementSession {
          if(l.getGameTime()<old.tick())return false; // possible save rollback; no automatic cross-timeline recovery
          group.facilityTasks=FacilityCommitment.restore(old.tasks(),old.current());
          group.stock.restoreHistory(old.dependencies());
+         if(group.knowledge.history().isEmpty())group.knowledge.restoreHistory(old.assets());
          var t=group.facilityTasks.current("table").orElse(null);
          if(t!=null){
            var site=new BlockPos(t.site().x(),t.site().y(),t.site().z());
@@ -202,6 +251,10 @@ final class SettlementSession {
    if(!recovered)a.recoveryCheckpoint=null;
    report(w,"REGISTER","group="+group.id+" zone="+group.workRadius+"x(+12/-96) profile="+group.profile+" lease="+LEASE+" generation="+w.interactionGeneration+" epoch="+w.interactionEpoch);
    if(loadedArchive)report(w,"ORG_ARCHIVE_RESTORED","group="+group.id+" tasks="+group.facilityTasks.snapshot().size()+" dependencies="+group.stock.dependencies().size()+" active_claims=0 historical_only=true");
+   long evictions=group.knowledge.historyEvictions();
+   if(!group.knowledge.activate(a.getUUID(),w.interactionGeneration))report(w,"OA_MEMBERSHIP_UNAVAILABLE","capacity_or_generation_conflict=true");
+   else observeAssets(w);
+   if(group.knowledge.historyEvictions()>evictions)report(w,"OA_HISTORY_EVICTED","inactive_only=true");
    archiveGroup(w);return true;
  }
  /** Research-only initialization. Does not move, craft, place or accept any task. */
@@ -434,6 +487,18 @@ final class SettlementSession {
      if(g.baseSite!=null)group.put("base",List.of(g.baseSite.getX(),g.baseSite.getY(),g.baseSite.getZ()));
      group.put("seed_held",g.heldSeeds);group.put("seed_shared_available",g.sharedSeeds);
      group.put("bucket_ready",g.bucketReady);
+     var assetRows=new ArrayList<Map<String,Object>>();
+     for(var view:organizationAssets(w,true)){
+       var asset=view.assets();var ar=new LinkedHashMap<String,Object>();
+       ar.put("actor",asset.actor().toString());ar.put("generation",asset.generation().toString());ar.put("observed_at",asset.at());
+       ar.put("freshness",view.freshness().name());ar.put("holdings",asset.holdings());ar.put("capabilities",asset.capabilities());
+       ar.put("transferable",view.transferable());ar.put("transferable_at",view.transferableAt());
+       ar.put("mission",asset.mission()==null?"none":asset.mission().toString());ar.put("task",asset.task()==null?"none":asset.task().toString());
+       ar.put("slots",asset.slots().stream().map(slot->Map.of("location",slot.location(),"item",slot.item(),"count",slot.count(),"damage",slot.damage(),"max_damage",slot.maxDamage(),"component_detail",slot.detail().name())).toList());
+       if(asset.withdrawal()!=null)ar.put("observed_withdrawal",Map.of("claim",asset.withdrawal().claim().toString(),"store",asset.withdrawal().store().toString(),"item",asset.withdrawal().item(),"quantity",asset.withdrawal().quantity(),"expires",asset.withdrawal().expires()));
+       assetRows.add(ar);
+     }
+     group.put("oa_assets",assetRows);group.put("oa_history_evictions",g.knowledge.historyEvictions());
      group.put("irrigation_sources",g.irrigationSites.stream().map(q->{
        var sourceRow=new LinkedHashMap<String,Object>();boolean loaded=g.level.hasChunkAt(q);
        sourceRow.put("pos",List.of(q.getX(),q.getY(),q.getZ()));sourceRow.put("loaded",loaded);
@@ -623,7 +688,9 @@ final class SettlementSession {
  }
  void revoke(SkyLynMod.Actor a){revoke(a,"CONTROL_REVOKED");}
  private void revoke(SkyLynMod.Actor a,String reason){
-   var w=workers.remove(a.getUUID());if(w==null)return;w.revoked=true;a.autonomous=false;
+   var w=workers.get(a.getUUID());if(w==null)return;
+   if(live(w))observeAssets(w);
+   workers.remove(a.getUUID());w.revoked=true;a.autonomous=false;
    report(w,"ACTOR_CONTROL_LOST","generation="+w.interactionGeneration+" epoch="+w.interactionEpoch+" reason="+reason);
    w.group.knowledge.remove(a.getUUID(),w.interactionGeneration);move.clearBoundary(a);
    if(w.task!=null&&w.selected!=null){
@@ -751,6 +818,7 @@ final class SettlementSession {
        if(threat==null&&w.task!=null&&w.actor.hunger<=7&&w.selected.offer().kind()!=WorkDirector.Kind.EAT&&w.selected.offer().kind()!=WorkDirector.Kind.DEFEND&&w.selected.offer().kind()!=WorkDirector.Kind.EVADE&&nutritionCapability.choose(w.actor,w.level,16).isPresent())
          finish(w,false,"PREEMPTED_BY_NUTRITION");
        if(w.task!=null)advance(w);
+       if(live(w)&&now-w.lastAssetAt>=20&&(Math.floorMod(w.actor.getUUID().hashCode(),20)==Math.floorMod(now,20)||now-w.lastAssetAt>=40))observeAssets(w);
        if(now-w.lastHeartbeat>=100){w.lastHeartbeat=now;report(w,"OBSERVE","phase="+w.phase+" action="+w.actor.visualAction()+" movement="+move.diagnostic(w.actor)+" hunger="+w.actor.hunger+" hp="+w.actor.getHealth()+" ground="+w.actor.onGround()+" water="+w.actor.isInWater()+" resources="+w.resources.size()+" shared_resources="+w.group.resources.size()+" map_cells="+w.group.observedMap.size()+" production="+production.status(w.actor)+" pickup="+pickup.status(w.actor));}
      }catch(RuntimeException ex){if(w.task!=null)finish(w,false,"EXCEPTION_"+ex.getClass().getSimpleName());else report(w,"ERROR",ex.getClass().getSimpleName());}
    }
@@ -1417,11 +1485,19 @@ final class SettlementSession {
        transferableStock.put(item(stack),transferable);
        inbound.merge(cat,transferable*(cat.equals("food")?nutrition(x,item(stack)):1),Integer::sum);
        cargo.add(cat);pendingCargo.computeIfAbsent(cat,k->new TreeMap<>()).put(item(stack),stack.getMaxStackSize());
-     }g.knowledge.publish(new OrganizationKnowledge.Member(x.actor.getUUID(),x.interactionGeneration,now,transferableStock));ironEvidence|=count(actual,"minecraft:raw_iron")+count(actual,"minecraft:iron_ingot")>0;boolean basic=supports(x,Blocks.STONE.defaultBlockState()),iron=ironOreTool(x),weapon=weapon(x);
-     if(x.actor.inventory().bowReady(x.actor))rangedReady++;
+     }var asset=observeAssets(x);
+     if(asset!=null)g.knowledge.publish(new OrganizationKnowledge.Member(x.actor.getUUID(),x.interactionGeneration,asset.at(),transferableStock));
+     ironEvidence|=count(actual,"minecraft:raw_iron")+count(actual,"minecraft:iron_ingot")>0;
+     boolean basic=asset!=null?asset.capabilities().contains("basic_pick"):supports(x,Blocks.STONE.defaultBlockState()),
+       iron=asset!=null?asset.capabilities().contains("iron_pick"):ironOreTool(x),
+       weapon=asset!=null?asset.capabilities().contains("weapon"):weapon(x);
+     if(asset!=null?asset.capabilities().contains("ranged"):x.actor.inventory().bowReady(x.actor))rangedReady++;
      bowEvidence|=x.actor.inventory().hasPlainBow(x.actor)||count(actual,"minecraft:string")>=3;
      ammoEvidence|=count(actual,"minecraft:arrow")>0||count(actual,"minecraft:flint")>0&&count(actual,"minecraft:feather")>0;
-     if(basic)basicReady++;if(iron)ironReady++;if(weapon)armed++;if(equipmentReady(x,"shield"))shieldReady++;if(equipmentReady(x,"chest_armor"))chestReady++;if(deepTool(x))deepReady++;
+     if(basic)basicReady++;if(iron)ironReady++;if(weapon)armed++;
+     if(asset!=null?asset.capabilities().contains("shield"):equipmentReady(x,"shield"))shieldReady++;
+     if(asset!=null?asset.capabilities().contains("chest_armor"):equipmentReady(x,"chest_armor"))chestReady++;
+     if(asset!=null?asset.capabilities().contains("deep_pick"):deepTool(x))deepReady++;
      if(x.cachedThreat!=null&&x.cachedThreat.isAlive())threatened++;
      members.add(new FoodSecurityAdvisor.Member(x.actor.hunger,heldNutrition(x,inv),basic,weapon));}
    for(var wh:g.warehouses.values()){
@@ -2891,9 +2967,10 @@ final class SettlementSession {
      if(w.warehouses.values().stream().noneMatch(wh->wh.category().equals(cat)))continue;
      for(var destination:w.warehouses.values().stream().filter(wh->wh.category().equals(cat)).sorted(Comparator.comparing(Warehouse::store)).toList()){
        int surplus=0;
-       for(var evidence:g.knowledge.query(w.actor.getUUID(),key,now,60,actor->{
-         var x=workers.get(actor);return x!=null&&x.group==g&&live(x)&&x.warehouses.values().stream().anyMatch(wh->wh.store().equals(destination.store()));
-       })){
+       for(var evidence:organizationAssets(w,false)){
+         var peer=evidence.assets();if(peer.actor().equals(w.actor.getUUID())||peer.holdings().getOrDefault(key,0)==0)continue;
+         var x=workers.get(peer.actor());
+         if(x==null||!x.interactionGeneration.equals(peer.generation())||x.warehouses.values().stream().noneMatch(wh->wh.store().equals(destination.store())))continue;
          surplus+=Math.min(deficit,evidence.transferable().getOrDefault(key,0));
          if(surplus>=deficit)break;
        }
@@ -3929,6 +4006,8 @@ final class SettlementSession {
    }
    if(w.cooldown.size()>1024)w.cooldown.clear();
    if(!ok&&w.actor.visualAction()==ActionPresentation.EAT)w.actor.clearPresentation(ActionPresentation.EAT);halt(w);ledger.finish(w.task);w.task=null;w.selected=null;w.idleReason=IdleWorkAdvisor.Reason.DECISION_QUEUE;w.phase="IDLE";w.activeAidDependency=null;w.activeCraft=null;w.activeCraftMission=null;w.activeCraftEmergency=false;w.taskMission=null;w.food=null;w.foodSelection=null;w.foodAttempt=null;w.expected=null;w.approachTried.clear();w.supportTried.clear();w.supportPreparationAttempted=false;w.supportPrepTarget=null;w.resourceDrops.clear();w.recovery.reset();w.lastRecoveryRemoval=0;w.resumeHarvestAfterPickup=false;w.batchTried.clear();w.activeResourcePos=null;w.batchRemoved=0;w.stemRemaining.clear();w.stemLength=0;w.treeWork=null;w.stemStates.clear();w.dependencyDrops.clear();w.clearancePos=null;w.clearanceTarget=null;w.clearanceExpected=null;w.clearanceTargetExpected=null;w.clearanceResume=null;w.harvestProcess=null;w.resourceExpected=null;w.batchMoves=0;w.surveyEvidence=null;w.surveyWaitAt=0;w.resourceQuantity=0;w.afterSupport=null;w.supportDebris.clear();w.supportItem=null;w.resourceOutcome=null;w.resourceOk=false;w.returnJourney=null;w.animalApproaches=0;w.pairConfirmed=false;w.ready=0;w.routeFrom=null;w.routeTo=null;
+   w.group.knowledge.invalidateTransfer(w.actor.getUUID(),w.interactionGeneration);
+   if(live(w))observeAssets(w);
    if(outcome.contains("UNCONFIRMED")||outcome.contains("UNKNOWN")||outcome.startsWith("EXCEPTION_"))revoke(w.actor);
  }
  private boolean freeHand(Worker w){
@@ -5483,7 +5562,7 @@ final class SettlementSession {
          if(credited>0)report(w,"MATERIAL_DEPOSIT_OBSERVED","parent="+depositDemand.mission()+" requester="+depositDemand.requester()+" item="+c.item()+" quantity="+credited+" store="+dest.store()+" receipt_only=true");
        }
      }
-     observeWarehouse(w,dest,chest,now);w.group.knowledge.remove(w.actor.getUUID(),w.interactionGeneration);w.transferred=moved;w.group.planDirty=true;report(w,"STOCK_DELTA","role="+dest.category()+" store="+dest.store()+" item="+c.item()+" delta="+(take?-moved:moved));w.actor.present(ActionPresentation.TRANSFER,shown,c.pos(),14,true);return "TRANSFER_OBSERVED";
+     observeWarehouse(w,dest,chest,now);w.group.knowledge.invalidateTransfer(w.actor.getUUID(),w.interactionGeneration);w.transferred=moved;w.group.planDirty=true;report(w,"STOCK_DELTA","role="+dest.category()+" store="+dest.store()+" item="+c.item()+" delta="+(take?-moved:moved));w.actor.present(ActionPresentation.TRANSFER,shown,c.pos(),14,true);return "TRANSFER_OBSERVED";
    }observeWarehouse(w,dest,chest,now);return "NO_STOCK";
  }
  boolean heatReserved(ServerLevel l,BlockPos p){return workers.values().stream().anyMatch(w->w.level==l&&w.group.heat!=null&&w.group.heat.pos().equals(p));}

@@ -243,6 +243,33 @@ final class ActorInventory {
    }
    return new InventorySnapshot(slots);
  }
+ private record AssetCache(ItemStack stack,skylyn.minecraft.core.OrganizationKnowledge.Slot observation){}
+ private final Map<String,AssetCache> assetCache=new HashMap<>();
+ private void assetSlot(List<skylyn.minecraft.core.OrganizationKnowledge.Slot> result,String location,ItemStack stack,HolderLookup.Provider registries){
+   if(stack.isEmpty()){assetCache.remove(location);return;}
+   var cached=assetCache.get(location);
+   if(cached!=null&&ItemStack.matches(cached.stack(),stack)){result.add(cached.observation());return;}
+   var detail=skylyn.minecraft.core.OrganizationKnowledge.Detail.PLAIN;String data="";
+   if(!stack.getComponentsPatch().isEmpty()){
+     try{
+       String encoded=stack.save(registries).toString();
+       if(encoded.length()<=skylyn.minecraft.core.OrganizationKnowledge.MAX_DETAIL){detail=skylyn.minecraft.core.OrganizationKnowledge.Detail.ENCODED;data=encoded;}
+       else{
+         detail=skylyn.minecraft.core.OrganizationKnowledge.Detail.OMITTED;
+         data=java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(encoded.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+       }
+     }catch(RuntimeException|java.security.NoSuchAlgorithmException ex){detail=skylyn.minecraft.core.OrganizationKnowledge.Detail.UNAVAILABLE;data="";}
+   }
+   var observed=new skylyn.minecraft.core.OrganizationKnowledge.Slot(location,BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),
+     stack.getCount(),stack.getDamageValue(),stack.getMaxDamage(),detail,data);
+   assetCache.put(location,new AssetCache(stack.copy(),observed));result.add(observed);
+ }
+ List<skylyn.minecraft.core.OrganizationKnowledge.Slot> assetSlots(SkyLynMod.Actor actor,HolderLookup.Provider registries){
+   var result=new ArrayList<skylyn.minecraft.core.OrganizationKnowledge.Slot>();
+   for(int i=0;i<items.getContainerSize();i++)assetSlot(result,"inventory:"+i,items.getItem(i),registries);
+   for(var slot:EquipmentSlot.values())assetSlot(result,"equipment:"+slot.name(),actor.getItemBySlot(slot),registries);
+   return List.copyOf(result);
+ }
  void save(CompoundTag tag,HolderLookup.Provider registries){
    for(int i=0;i<items.getContainerSize();i++){
      var s=items.getItem(i);if(!s.isEmpty())tag.put("Slot"+i,s.save(registries));

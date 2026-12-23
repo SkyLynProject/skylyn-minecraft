@@ -46,6 +46,9 @@ public final class OrganizationDependencySmoke {
    assert ledger.deposit(exp.id(),donor,id(),1,1,106,60)==1;
    assert ledger.available(store,item,108,60)==1;
    var knowledge=new OrganizationKnowledge();UUID gen=id();
+   assert knowledge.activate(a,id())&&knowledge.activate(donor,gen);
+   assert knowledge.observe(new OrganizationKnowledge.Assets(donor,gen,100,List.of(
+     new OrganizationKnowledge.Slot("inventory:0",item,5,0,0,OrganizationKnowledge.Detail.PLAIN,"")),Set.of(),null,null));
    var data=new HashMap<String,Integer>();data.put(item,5);
    assert knowledge.publish(new OrganizationKnowledge.Member(donor,gen,100,data));
    data.put(item,99);
