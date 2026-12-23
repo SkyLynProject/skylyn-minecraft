@@ -1,0 +1,51 @@
+package skylyn.minecraft.core;
+import java.util.*;
+import static skylyn.minecraft.core.SettlementPolicy.*;
+public final class PurposeContinuitySmoke {
+ public static void main(String[] args){
+  UUID p=UUID.randomUUID(),h=UUID.randomUUID(),other=UUID.randomUUID();
+  var board=new SettlementCommitments();
+  var tool=new Goal(Purpose.EQUIP,"basic_pick",1,90,false,1);
+  var table=new Goal(Purpose.FACILITY,"table",1,105,false,1);
+  var supply=new Goal(Purpose.SUPPLY,"materials",2,70,false,1);
+  var survey=new Goal(Purpose.SURVEY,"frontier",1,94,false,4);
+  var parent=board.assign(p,tool,10).orElseThrow();
+  var helper=board.assign(h,table,10).orElseThrow();
+  var unrelated=board.assign(other,supply,10).orElseThrow();
+  UUID old=UUID.randomUUID();board.observe(h,helper.id(),old,true,1,"earlier effect");
+  assert board.request(p,table.key(),11,100);
+  helper=board.current(h).orElseThrow();assert board.claimSupport(helper,11).size()==1;
+  assert board.supporting(parent.id(),11);
+  assert !board.request(p,table.key(),12,200);
+  assert board.publishSupport(h,helper.id(),old,12)==0;
+  UUID u=UUID.randomUUID();board.observe(other,unrelated.id(),u,true,2,"unrelated");
+  assert board.publishSupport(other,unrelated.id(),u,12)==0;
+  UUID move=UUID.randomUUID();board.observe(h,helper.id(),move,true,0,"movement");
+  assert board.publishSupport(h,helper.id(),move,13)==0;
+  UUID e=UUID.randomUUID();board.observe(h,helper.id(),e,true,1,"observed effect");
+  assert board.publishSupport(h,helper.id(),e,14)==1;
+  assert board.publishSupport(h,helper.id(),e,14)==0;
+  board.close(h,helper.id(),SettlementCommitments.State.ACCEPTED,"confirmed");
+  assert board.takeSupport(other,parent.id(),15).isEmpty();
+  var receipt=board.takeSupport(p,parent.id(),15).orElseThrow();
+  assert receipt.effect().equals(e)&&receipt.helper().equals(helper.id());
+  assert board.current(p).orElseThrow().progress()==0;
+  assert board.takeSupport(p,parent.id(),15).isEmpty();
+  var b=new MissionProgressBudget();
+  for(int i=0;i<6;i++)b.observe(parent.id(),0,false,false);
+  assert b.withoutCredit()==6;
+  assert b.condition(parent.id(),"resource:1")&&b.withoutCredit()==4;
+  assert !b.condition(parent.id(),"resource:1")&&b.withoutCredit()==4;
+  b.observe(parent.id(),0,false,false);assert b.withoutCredit()==5;
+  b.observe(parent.id(),1,false,false);assert b.withoutCredit()==0;
+  var bids=List.of(new CollectiveWorkAdvisor.Bid(survey,2,100,false,30),new CollectiveWorkAdvisor.Bid(supply,2,10,false,0));
+  assert CollectiveWorkAdvisor.rankForAssignment(bids,List.of(),16).get(0).bid().goal().equals(supply);
+  assert CollectiveWorkAdvisor.rankForAssignment(List.of(bids.get(0)),List.of(),16).get(0).bid().goal().equals(survey);
+  var map=new ObservedWorldMap(64);var cell=new VoxelTerrain.Cell(0,64,0);
+  assert map.observeDetailed(cell,"stone",p,1).newDiscoveredSector();
+  for(int i=1;i<=64;i++)map.observeDetailed(new VoxelTerrain.Cell(i*4,64,0),"stone",p,2);
+  var again=map.observeDetailed(cell,"stone",p,3);
+  assert again.newResidentSector()&&!again.newDiscoveredSector();
+  System.out.println("PASS: distinct observation, scoped progress, linked effects, no duplicate credit, productive assignment");
+ }
+}

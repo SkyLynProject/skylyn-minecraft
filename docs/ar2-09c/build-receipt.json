@@ -1,0 +1,14 @@
+{
+  "version": "0.2.0-alpha.9.2",
+  "core": "PASS",
+  "core_programs": 141,
+  "python": "PASS",
+  "python_tests": 110,
+  "host_build": "BLOCKED",
+  "jar": "UNTESTED",
+  "c2": "UNTESTED",
+  "e1": "UNTESTED",
+  "e2": "UNTESTED",
+  "syntax": "Parsed 342 Java sources; syntax errors=0",
+  "method": "actual javac --release 17 and independent java -ea mains in two batches; Python unittest discover; version and offline wrapper preflight"
+}

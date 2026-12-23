@@ -14,6 +14,20 @@ public final class WorkDirector {
      .map(o->new Decision(o,o.benefit/(1+o.effort)))
      .max(Comparator.comparingDouble(Decision::score).thenComparing(d->d.offer.identity()));
  }
+ /** Bounded semantic sampling of an already ordered candidate list.
+  * Preserves order inside each kind. No admission or ownership is inferred. */
+ public static <T> List<T> diversePrefix(List<T> ordered,java.util.function.Function<T,String> kind,int limit){
+   if(limit<0)throw new IllegalArgumentException("limit");
+   var groups=new LinkedHashMap<String,ArrayDeque<T>>();
+   for(T value:ordered)groups.computeIfAbsent(Objects.requireNonNull(kind.apply(value)),k->new ArrayDeque<>()).add(value);
+   var result=new ArrayList<T>();
+   while(!groups.isEmpty()&&result.size()<limit){
+     for(var it=groups.values().iterator();it.hasNext()&&result.size()<limit;){
+       var queue=it.next();result.add(queue.removeFirst());if(queue.isEmpty())it.remove();
+     }
+   }
+   return List.copyOf(result);
+ }
  /** L2 short-lived execution claims; persistent responsibilities are held by SettlementCommitments. */
  public static final class Ledger {
    public record Task(UUID id,UUID actor,Offer offer,String exclusive,long issued){}

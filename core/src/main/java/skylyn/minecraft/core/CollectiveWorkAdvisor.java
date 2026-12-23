@@ -46,6 +46,18 @@ public final class CollectiveWorkAdvisor {
  public static Map<String,Integer> workload(Collection<Goal> active){
    var out=new TreeMap<String,Integer>();for(var g:active)out.merge(lane(g),1,Integer::sum);return Map.copyOf(out);
  }
+ /** L2 assignment policy: use the existing value ranking among concrete
+  * executable needs first, then directed preparation, then generic survey.
+  * Caller identifies actual admitted readiness, not speculative production.
+  * Active missions are not preempted. */
+ public static List<Ranked> rankForAssignment(Collection<Bid> bids,Collection<Goal> active,int members){
+  var ranked=rank(bids,active,members);
+  return ranked.stream().sorted(Comparator.comparingInt((Ranked r)->assignmentTier(r.bid())).reversed()).toList();
+ }
+ private static int assignmentTier(Bid b){
+  if(b.goal().purpose()==Purpose.SURVEY)return 0;
+  return b.readiness()>=2?2:1;
+ }
  /** Rank only bids already checked by L2 for scope, availability and local evidence.
   * An uncovered need is valuable, but no infeasible task is invented. Additional
   * commitments have diminishing marginal value. Existing work is not preempted. */
