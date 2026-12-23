@@ -8,6 +8,26 @@ public final class ForestMemory {
  public record Stump(Cell cell,String sapling,long expires){}
  private final Map<Cell,Log> logs=new LinkedHashMap<>();
  private final Map<Cell,Stump> stumps=new LinkedHashMap<>();
+ public record Planting(Cell cell,String sapling,long plantedAt,long expires){}
+ private final Map<Cell,Planting> planted=new LinkedHashMap<>();
+ public void planted(Cell cell,String sapling,long now){
+   if(!pending(cell,sapling,now))return;
+   resolved(cell);planted.put(cell,new Planting(cell,sapling,now,now+48000));
+   while(planted.size()>64)planted.remove(planted.keySet().iterator().next());
+ }
+ public List<Planting> plantedSites(long now){
+   planted.values().removeIf(p->now>p.expires());return List.copyOf(planted.values());
+ }
+ public boolean observeRegrowth(Cell cell,String log,long now){
+   var p=planted.get(cell);
+   if(p==null||now<p.plantedAt()||now>p.expires()||!p.sapling().equals(sapling(log)))return false;
+   planted.remove(cell);canopy(cell,log,now);return true;
+ }
+ public boolean observeLoss(Cell cell,long now){
+   var p=planted.get(cell);
+   if(p==null||now<p.plantedAt()||now>p.expires())return false;
+   planted.remove(cell);return true;
+ }
  public void canopy(Cell cell,String item,long now){
    logs.remove(cell);logs.put(cell,new Log(item,now+1200));
    while(logs.size()>512)logs.remove(logs.keySet().iterator().next());

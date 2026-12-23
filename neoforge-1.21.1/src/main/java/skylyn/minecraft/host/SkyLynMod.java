@@ -77,7 +77,7 @@ public final class SkyLynMod {
    }
  }
  private void scopedArrowDamage(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post e){if(combat!=null)combat.rangedDamage(e);}
- private void started(ServerStartedEvent e){perfSamples=0;perfSum=perfMax=perfMove=perfProduction=perfSettlement=perfWindowStart=0;HumanProtection.open(e.getServer());MiningAuthority.clear();cognition=new java.util.concurrent.ThreadPoolExecutor(4,4,0,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<>(64),new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());session=new MoveSession(cognition);maintenance=new MaintenanceSession(this::legacyBusy,this::legacyOtherBusy,session,cognition);pickup=new PickupSession(cognition,session);mining=new MiningSession(cognition);production=new ProductionSession(cognition);production.warm(e.getServer().overworld());gather=new GatherSession(session,mining,pickup,production);smelt=new SmeltSession();toolGoal=new ToolGoalSession(cognition,gather,production,session,smelt);combat=new CombatSession(session);guard=new GuardSession(session,this::busy);team=new TeamSession(session,this::busy);strategy=new StrategySession(team);settlement=new SettlementSession(session,mining,pickup,production,combat,smelt,e.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("skylyn-world-memory.bin"));}
+ private void started(ServerStartedEvent e){perfSamples=0;perfSum=perfMax=perfMove=perfProduction=perfSettlement=perfWindowStart=0;HumanProtection.open(e.getServer());MiningAuthority.clear();cognition=new java.util.concurrent.ThreadPoolExecutor(2,2,0,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<>(64),new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());session=new MoveSession(cognition);maintenance=new MaintenanceSession(this::legacyBusy,this::legacyOtherBusy,session,cognition);pickup=new PickupSession(cognition,session);mining=new MiningSession(cognition);production=new ProductionSession(cognition);production.warm(e.getServer().overworld());gather=new GatherSession(session,mining,pickup,production);smelt=new SmeltSession();toolGoal=new ToolGoalSession(cognition,gather,production,session,smelt);combat=new CombatSession(session);guard=new GuardSession(session,this::busy);team=new TeamSession(session,this::busy);strategy=new StrategySession(team);settlement=new SettlementSession(session,mining,pickup,production,combat,smelt,e.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("skylyn-world-memory.bin"));}
  private void stopping(ServerStoppingEvent e){if(settlement!=null){settlement.close();settlement=null;}if(maintenance!=null){maintenance.close();maintenance=null;}HumanProtection.close();MiningAuthority.clear();if(session!=null){strategy.close();strategy=null;team.close();team=null;guard.close();guard=null;combat.close();combat=null;toolGoal.close();toolGoal=null;smelt.close();smelt=null;gather.close();gather=null;pickup.close();pickup=null;session.close();session=null;mining.close();mining=null;production.close();production=null;cognition.shutdownNow();cognition=null;}}
  private long perfSum,perfMax,perfMove,perfProduction,perfSettlement,perfWindowStart;private int perfSamples;
  private void tick(ServerTickEvent.Post e){
@@ -99,6 +99,7 @@ public final class SkyLynMod {
      settlement.reportResearchCosts(e.getServer().getTickCount(),perfSamples,research?System.nanoTime()-snapshotStart:0,research);
      if(settlement.size()>0)LOG.info("SKYLYN_PERF tick={} actors={} mod_avg_ms={} mod_max_ms={} move_avg_ms={} production_avg_ms={} settlement_avg_ms={} queue={} catalog={} interval_ms={}",
        e.getServer().getTickCount(),settlement.size(),millis(perfSum/perfSamples),millis(perfMax),millis(perfMove/perfSamples),millis(perfProduction/perfSamples),millis(perfSettlement/perfSamples),cognition.getQueue().size(),production.catalogStatus(),millis((start-perfWindowStart)/(perfSamples-1)));
+     if(settlement.size()>0)LOG.info("SKYLYN_ADVICE_METRICS tick={} {}",e.getServer().getTickCount(),new com.google.gson.Gson().toJson(production.adviceMetrics()));
      perfSamples=0;perfSum=perfMax=perfMove=perfProduction=perfSettlement=0;
    }
  }
@@ -117,9 +118,16 @@ public final class SkyLynMod {
  private void commands(RegisterCommandsEvent e){
    e.getDispatcher().register(Commands.literal("skylyn").requires(s->s.hasPermission(2))
      .then(Commands.literal("version").executes(c->{
-       c.getSource().sendSuccess(()->Component.literal("SkyLyn M76e / 0.1.0-alpha.76.4; field regression repair candidate"),false);
+       c.getSource().sendSuccess(()->Component.literal("SkyLyn AR2-08i / 0.2.0-alpha.8.8; CAP continuity and regression candidate"),false);
        return 1;
      }))
+     .then(Commands.literal("cx0").requires(c->Boolean.getBoolean("skylyn.research.cx0")&&c.hasPermission(2))
+       .then(Commands.argument("target",BlockPosArgument.blockPos()).executes(c->spawnCx0(c.getSource(),BlockPosArgument.getLoadedBlockPos(c,"target")))))
+     .then(Commands.literal("cx5").requires(c->Boolean.getBoolean("skylyn.research.cx5")&&c.hasPermission(2))
+       .then(Commands.argument("target",BlockPosArgument.blockPos()).executes(c->spawnCx5(c.getSource(),BlockPosArgument.getLoadedBlockPos(c,"target")))))
+     .then(Commands.literal("cx4").requires(c->Boolean.getBoolean("skylyn.research.cx4")&&c.hasPermission(2))
+       .then(Commands.argument("target",BlockPosArgument.blockPos())
+         .then(Commands.argument("store",BlockPosArgument.blockPos()).executes(c->spawnCx4(c.getSource(),BlockPosArgument.getLoadedBlockPos(c,"target"),BlockPosArgument.getLoadedBlockPos(c,"store"))))))
      .then(Commands.literal("mine_grant").then(Commands.argument("actor",EntityArgument.entity())
        .then(Commands.argument("min",BlockPosArgument.blockPos()).then(Commands.argument("max",BlockPosArgument.blockPos()).executes(c->{
          if(!(EntityArgument.getEntity(c,"actor") instanceof Actor a))return 0;
@@ -245,6 +253,10 @@ public final class SkyLynMod {
      .then(Commands.literal("withdraw_drop").then(Commands.argument("drop",EntityArgument.entity()).executes(c->{
        if(maintenance==null||!(EntityArgument.getEntity(c,"drop") instanceof net.minecraft.world.entity.item.ItemEntity drop))return 0;
        maintenance.withdraw(drop.getUUID());return 1;
+     })))
+     .then(Commands.literal("reconcile_table").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
+       if(settlement==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||!(c.getSource().getEntity() instanceof net.minecraft.server.level.ServerPlayer sponsor))return 0;
+       String result=settlement.reconcileTable(a,sponsor);c.getSource().sendSuccess(()->Component.literal(result),false);return result.startsWith("OK:")?1:0;
      })))
      .then(Commands.literal("auto_revoke").then(Commands.argument("actor",EntityArgument.entity()).executes(c->{
        if(session==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
@@ -530,6 +542,53 @@ public final class SkyLynMod {
      }))));
  }
  /** Bounded group spawn; no stacking, forcing chunks, or fabricated successes. */
+ /** Disposable-world research initializer; no world editing or automatic task completion. */
+ private int spawnCx4(net.minecraft.commands.CommandSourceStack source,net.minecraft.core.BlockPos target,net.minecraft.core.BlockPos store){
+   if(!Boolean.getBoolean("skylyn.research.cx4")||settlement==null||settlement.availableSlots()<2)return 0;
+   var l=source.getLevel();var origin=net.minecraft.core.BlockPos.containing(source.getPosition());
+   var a=ACTOR.get().create(l);var b=ACTOR.get().create(l);if(a==null||b==null)return 0;
+   var second=origin.offset(-2,0,0);
+   for(var p:java.util.List.of(origin,second))if(l.isOutsideBuildHeight(p)||!l.hasChunkAt(p)||!l.hasChunkAt(p.above())||!l.getBlockState(p).isAir()||!l.getBlockState(p.above()).isAir()){a.discard();b.discard();return 0;}
+   a.moveTo(origin.getX()+.5,origin.getY(),origin.getZ()+.5,0,0);
+   b.moveTo(second.getX()+.5,second.getY(),second.getZ()+.5,0,0);
+   a.setPersistenceRequired();b.setPersistenceRequired();
+   a.setCustomName(Component.literal("SkyLyn-CX4-A"));b.setCustomName(Component.literal("SkyLyn-CX4-B"));
+   if(!l.noCollision(a)||!l.noCollision(b)||!l.getEntities(a,a.getBoundingBox().inflate(.15)).isEmpty()||!l.getEntities(b,b.getBoundingBox().inflate(.15)).isEmpty()
+      ||!b.inventory().insert(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_PLANKS,5)).isEmpty()){a.discard();b.discard();return 0;}
+   if(!l.addFreshEntity(a)||!l.addFreshEntity(b)){a.discard();b.discard();return 0;}
+   var group=new SettlementSession.Group(l,skylyn.minecraft.core.DelegationProfile.FULL,null);
+   if(!settlement.grantCx4(a,b,group,target,store)){a.discard();b.discard();return 0;}
+   source.sendSuccess(()->Component.literal("CX4 initialized: empty requester, donor=5 oak planks, initial need=4, existing test chest; no scripted execution"),false);return 1;
+ }
+ private int spawnCx5(net.minecraft.commands.CommandSourceStack source,net.minecraft.core.BlockPos target){
+   if(!Boolean.getBoolean("skylyn.research.cx5")||settlement==null||settlement.availableSlots()<1)return 0;
+   var l=source.getLevel();var origin=net.minecraft.core.BlockPos.containing(source.getPosition());
+   if(l.isOutsideBuildHeight(origin)||!l.hasChunkAt(origin)||!l.hasChunkAt(origin.above())||
+      !l.getBlockState(origin).isAir()||!l.getBlockState(origin.above()).isAir())return 0;
+   var a=ACTOR.get().create(l);if(a==null)return 0;
+   a.moveTo(origin.getX()+.5,origin.getY(),origin.getZ()+.5,0,0);a.setPersistenceRequired();
+   a.setCustomName(Component.literal("SkyLyn-CX5"));
+   if(!l.noCollision(a)||!l.getEntities(a,a.getBoundingBox().inflate(.15)).isEmpty()){a.discard();return 0;}
+   if(!l.addFreshEntity(a)){a.discard();return 0;}
+   var group=new SettlementSession.Group(l,skylyn.minecraft.core.DelegationProfile.FULL,null);group.cx5=true;
+   if(!settlement.grantCx0(a,group,target)){a.discard();return 0;}
+   source.sendSuccess(()->Component.literal("CX5 initialized: empty inventory, fixed table target, native recipe dependencies, 2400 tick limit"),false);return 1;
+ }
+ private int spawnCx0(net.minecraft.commands.CommandSourceStack source,net.minecraft.core.BlockPos target){
+   if(!Boolean.getBoolean("skylyn.research.cx0")||settlement==null||settlement.availableSlots()<1)return 0;
+   var l=source.getLevel();var origin=net.minecraft.core.BlockPos.containing(source.getPosition());
+   if(l.isOutsideBuildHeight(origin)||!l.hasChunkAt(origin)||!l.hasChunkAt(origin.above())||
+      !l.getBlockState(origin).isAir()||!l.getBlockState(origin.above()).isAir())return 0;
+   var a=ACTOR.get().create(l);if(a==null)return 0;
+   a.moveTo(origin.getX()+.5,origin.getY(),origin.getZ()+.5,source.getRotation().y,0);a.setPersistenceRequired();
+   if(!l.noCollision(a)||!l.getEntities(a,a.getBoundingBox().inflate(.15)).isEmpty()){a.discard();return 0;}
+   a.setCustomName(Component.literal("SkyLyn-CX0-"+a.getUUID().toString().substring(0,4)));
+   if(!a.inventory().insert(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CRAFTING_TABLE)).isEmpty()){a.discard();return 0;}
+   if(!l.addFreshEntity(a)){a.discard();return 0;}
+   var group=new SettlementSession.Group(l,skylyn.minecraft.core.DelegationProfile.FULL,source.getEntity() instanceof net.minecraft.server.level.ServerPlayer player?player.getUUID():null);
+   if(!settlement.grantCx0(a,group,target)){a.discard();return 0;}
+   source.sendSuccess(()->Component.literal("CX0 initialized actor="+a.getUUID()+" target="+target.toShortString()+"; initial table=1; autonomous path, 1200 tick limit"),false);return 1;
+ }
  private int spawnSurvival(net.minecraft.commands.CommandSourceStack source,int requested){return spawnSurvival(source,requested,skylyn.minecraft.core.DelegationProfile.FULL);}
  private int spawnSurvival(net.minecraft.commands.CommandSourceStack source,int requested,skylyn.minecraft.core.DelegationProfile profile){
    return spawnSurvival(source,requested,profile,24);
@@ -556,7 +615,7 @@ public final class SkyLynMod {
      }
    }
    final int actual=spawned;
-   source.sendSuccess(()->Component.literal("SkyLyn M76e spawned "+actual+"/"+requested+" working actors; profile="+profile+"; work radius="+radius+"; use designated fresh land"),false);
+   source.sendSuccess(()->Component.literal("SkyLyn AR2-08i spawned "+actual+"/"+requested+" working actors; profile="+profile+"; work radius="+radius+"; use designated fresh land"),false);
    return actual;
  }
  private void attributes(EntityAttributeCreationEvent e){e.put(ACTOR.get(),Mob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,0.32).add(Attributes.ATTACK_DAMAGE,2.0).build());}

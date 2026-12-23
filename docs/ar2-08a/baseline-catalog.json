@@ -1,0 +1,125 @@
+{
+  "architecture": {
+    "archive": "skylyn-minecraft-ar2-07.zip",
+    "sha256": "e55c76f05486a97fd8b9f898201890d61621a73dde83b4f15655bf370681f0a1",
+    "commit": "0fcc8ad5af36c578c2c9408ec5706ed913a2b5b6",
+    "version": "0.2.0-alpha.7",
+    "core_reference": "137 Java / 99 Python previously reported",
+    "c2": "UNTESTED"
+  },
+  "historical_failure": {
+    "archive": "skylyn-minecraft-m76e.zip",
+    "archive_sha256": "01ee835ca38aab1bc58174afc1db1da0c1f562da858cd03bc4a17d01b775cbca",
+    "log_sha256": "1eb5de6b256e4d54563c6a0d80424ab106fb40f3bff7820e790b4897fe938b2b",
+    "log_lines": 9602,
+    "reported_host": "Minecraft 1.21.1 / NeoForge 21.1.252",
+    "jar_link_verified": false,
+    "actual_log_aggregates": {
+      "actors": 16,
+      "decisions": {
+        "SCOUT": 565,
+        "SEED_GATHER": 138,
+        "ACQUIRE": 33,
+        "PICKUP": 9,
+        "PRODUCE": 6
+      },
+      "scout_decision_fraction": 0.7523302263648469,
+      "seed": {
+        "sources": 138,
+        "units": 16,
+        "zero_yield": 122
+      },
+      "farm": {
+        "FARM_BLOCKED": 151
+      },
+      "support": {
+        "continue_ground": 14,
+        "continue_approach": 2,
+        "SUPPORT_PLAN": 4,
+        "continue_new_platform": 2,
+        "PLACED": 5,
+        "SUPPORT_ASCENDED": 3,
+        "SUPPORT_RETAINED": 3,
+        "SUPPORT_BASE_APPROACH": 3,
+        "REMOVED": 1
+      },
+      "work_time": {
+        "status": "OBSERVED",
+        "registration_samples": 16,
+        "actor_ticks": {
+          "DECISION_QUEUE": 566,
+          "NO_LOCAL_OFFER": 8025,
+          "SCOPE_MISMATCH": 2029,
+          "RECIPE_PENDING": 93,
+          "SUPPORT_PENDING": 1183,
+          "UNSUPPORTED_STANCE": 56,
+          "ACTIVE_TASK": 18412,
+          "NO_MISSION": 11,
+          "CANDIDATE_COOLDOWN": 41
+        },
+        "total_actor_ticks": 30416,
+        "task_occupancy_fraction": 0.605339295107838
+      },
+      "expedition_receipts": {
+        "legs_started": 424,
+        "resource_reobserved": 208,
+        "arrived": 414,
+        "not_arrived": 10,
+        "resource_changed": 1
+      },
+      "diagnostic_error_count": 0
+    },
+    "use": "negative regression evidence; not a successful capacity baseline"
+  },
+  "historical_capacity_candidate": {
+    "archive": "skylyn-minecraft-m76a.zip",
+    "sha256": "bf5869fe038aa742f30df6d249299c8e640df7af5aecb6a39fbcc49715187042",
+    "status": "UNTESTED_IN_THIS_ROUND",
+    "reason": "historical partial success described in earlier conversation; no matched native log or jar hash in the archive; must rerun before certifying"
+  },
+  "design": {
+    "archive": "SkyLyn-repo-with-history.zip",
+    "sha256": "bf5de49bb255505ec667388f3fba31c611887d03ddc51aac702649071e9d75c3",
+    "normative_content": {
+      "ARCHITECTURE.md": {
+        "same": true,
+        "sha256": "6bd81d56360a7d3898c3b283fb29a0ab847e5699286d3929496ad7c831a8317a"
+      },
+      "CONTRACTS.md": {
+        "same": true,
+        "sha256": "584305381031347c2fa9c7a19c6baf8a30dc732e32138feff89f8066e9ef8bfc"
+      },
+      "INVARIANTS.md": {
+        "same": true,
+        "sha256": "8526e61cd23d9dd3fbd760b60a4b20cd236cdc88a7c840bfd74ce664730ad44e"
+      },
+      "CONFORMANCE.md": {
+        "same": true,
+        "sha256": "1ea5fd6b45ee4fe001bdda9d8d450db640128c9de3b5af73c835a7aec4706918"
+      },
+      "INTERACTION.md": {
+        "same": true,
+        "sha256": "82135c2fc9cb6f2af7dc03eefc6e1d96d4c4d4edb6a7bade0a27d8035cedd19d"
+      },
+      "L0-SDK.md": {
+        "same": true,
+        "sha256": "66ae4faea6c6dd8cc9556b8494561cb9311057f1081a5c57b05c8cf84cde5bd0"
+      },
+      "REFERENCE.md": {
+        "same": false,
+        "sha256": "8b34733f97f93c8c046475b5a9b4a0fc54a67b88d626f1dbbbd734086798305a"
+      }
+    }
+  },
+  "reference_digest": {
+    "archive": "SkyLyn-REF-research-digest.zip",
+    "sha256": "2bfe22292cadebd296f1e09102e79d72ad420647c482ddc98cfb43481bbd7cfe",
+    "adoption": "RM-013/015 and SKP diagnostics; no third-party source copied"
+  },
+  "missing": {
+    "minecraft_local_shared_commit": "4f0cea4 not in supplied AR2-07 history",
+    "rg_full_reference": "not supplied",
+    "host_build_cache": "not present",
+    "server_template": "not present"
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "spec_version": "2.0",
+  "source_commit": "70a2da0b4f631e1f6716a74cfb22258d6868ad39",
+  "source_history_count": 13,
+  "source_shallow": false,
+  "source_version": "0.1.0-alpha.76.4",
+  "configured_host": "Minecraft 1.21.1 / NeoForge 21.1.200",
+  "reference_host": "NeoForge 21.1.251",
+  "log_host": "NeoForge 21.1.252",
+  "log_commit_verified": false,
+  "normative_files": {
+    "ARCHITECTURE.md": {
+      "bytes": 21703,
+      "sha256": "6bd81d56360a7d3898c3b283fb29a0ab847e5699286d3929496ad7c831a8317a",
+      "match": true
+    },
+    "CONTRACTS.md": {
+      "bytes": 24002,
+      "sha256": "584305381031347c2fa9c7a19c6baf8a30dc732e32138feff89f8066e9ef8bfc",
+      "match": true
+    },
+    "INVARIANTS.md": {
+      "bytes": 15045,
+      "sha256": "8526e61cd23d9dd3fbd760b60a4b20cd236cdc88a7c840bfd74ce664730ad44e",
+      "match": true
+    },
+    "INTERACTION.md": {
+      "bytes": 9376,
+      "sha256": "82135c2fc9cb6f2af7dc03eefc6e1d96d4c4d4edb6a7bade0a27d8035cedd19d",
+      "match": true
+    },
+    "L0-SDK.md": {
+      "bytes": 9353,
+      "sha256": "66ae4faea6c6dd8cc9556b8494561cb9311057f1081a5c57b05c8cf84cde5bd0",
+      "match": true
+    },
+    "REFERENCE.md": {
+      "bytes": 10438,
+      "sha256": "6e8edd923be06a81110a2c67e102a850ce5cb860c14bd491fa3dcd541865156c",
+      "match": true
+    },
+    "CONFORMANCE.md": {
+      "bytes": 28223,
+      "sha256": "1ea5fd6b45ee4fe001bdda9d8d450db640128c9de3b5af73c835a7aec4706918",
+      "match": true
+    }
+  },
+  "inputs": {
+    "SkyLyn-v2.0-complete-repository-2026-12-20.zip": {
+      "size": 497012,
+      "sha256": "78790b5c9b980d341b64a1eb812d2907c66f4ab2dddab22bc64b28155c93bd51"
+    },
+    "skylyn-minecraft-full-history.zip": {
+      "size": 1857540,
+      "sha256": "840ba02e1b592ffb2f9f1655e49552a023c6e3b357d54dbd39f8f4a3fdb6646d"
+    },
+    "baritone-1.21.1.zip": {
+      "size": 747061,
+      "sha256": "d5ec7028bcfd8c43808f72cecf839853f3dbd89e85a50452c8ee3c64e1e614b3"
+    },
+    "mineflayer-pathfinder-master.zip": {
+      "size": 247224,
+      "sha256": "e9ff43ec7698287d0ec188b3ad90d20c72764f6a86a8469ed96d77688abcebe2"
+    },
+    "neoforge-21.1.251-sources.jar": {
+      "size": 1796948,
+      "sha256": "39b7c03467c5ebb54dbe70eeaa946680ee679f03daaa7a51333609e23aa8f36b"
+    },
+    "neoforge-21.1.251-userdev.jar": {
+      "size": 3983886,
+      "sha256": "b85e0cb78168858253a6e11ba4b03231c6acea2e025d52f2daab6289e0a8c928"
+    },
+    "debug.log": {
+      "size": 3205818,
+      "sha256": "1eb5de6b256e4d54563c6a0d80424ab106fb40f3bff7820e790b4897fe938b2b"
+    },
+    "skylyn.zip": {
+      "size": 357727,
+      "sha256": "2d183a2e4c1399b4c5f9770cf53327bb4e3b07a3e149df5d7232e66c9ea57700"
+    }
+  },
+  "test": {
+    "command": "python tools/build_gate.py --offline",
+    "exit": 2,
+    "core": "130/130",
+    "python": "81/81",
+    "host": "BLOCKED: Gradle not available",
+    "runtime": "UNTESTED"
+  }
+}

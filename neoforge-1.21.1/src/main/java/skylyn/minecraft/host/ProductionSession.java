@@ -19,7 +19,9 @@ final class ProductionSession implements AutoCloseable {
  }
  private Catalog catalog;private Capture capturing;private int catalogBuilds;
  String catalogStatus(){return "builds:"+catalogBuilds+",ready:"+(catalog!=null)+",capturing:"+(capturing!=null);}
- void warm(ServerLevel l){if(capturing==null&&(catalog==null||catalog.manager()!=l.getRecipeManager()||l.getGameTime()-catalog.at()>1200))capturing=new Capture(l);}
+ void warm(ServerLevel l){if(capturing==null&&(catalog==null||catalog.manager()!=l.getRecipeManager()||l.getGameTime()-catalog.at()>1200)){
+   advisory.cancelAll();capturing=new Capture(l);
+ }}
  private void captureSlice(){
    if(capturing==null)return;var c=capturing;
    if(c.manager!=c.level.getRecipeManager()){capturing=new Capture(c.level);return;}
@@ -32,27 +34,22 @@ final class ProductionSession implements AutoCloseable {
    capturing=null;catalogBuilds++;
    SkyLynMod.LOG.info("SKYLYN_CATALOG builds={} table={} personal={}",catalogBuilds,catalog.table.recipes().size(),catalog.personal.recipes().size());
  }
- void invalidateCatalog(){catalog=null;capturing=null;}
+ void invalidateCatalog(){catalog=null;capturing=null;advisory.cancelAll();}
  RecipeNeedAdvisor.Index adviceView(ServerLevel l){
-   warm(l);return catalog!=null&&catalog.manager()==l.getRecipeManager()?catalog.advice():null;
+   warm(l);return capturing==null&&catalog!=null&&catalog.manager()==l.getRecipeManager()?catalog.advice():null;
  }
- private final Set<Future<?>> advisory=new HashSet<>();
- Future<List<RecipeNeedAdvisor.Advice>> advise(RecipeNeedAdvisor.Index index,Map<String,Integer> stock,List<RecipeNeedAdvisor.Source> sources,boolean table,boolean furnace,List<RecipeNeedAdvisor.Root> roots){
-   advisory.removeIf(Future::isDone);if(advisory.size()>=4)return null;
-   var input=Map.copyOf(stock);var evidence=List.copyOf(sources);var goals=List.copyOf(roots);
-   try{var job=worker.submit(()->goals.stream().limit(8).map(g->RecipeNeedAdvisor.incremental(index,input,evidence,table,furnace,g,1200)).toList());advisory.add(job);return job;}catch(RejectedExecutionException ex){return null;}
- }
- Future<List<RecipeNeedAdvisor.Advice>> advise(RecipeNeedAdvisor.Index index,Map<String,Integer> stock,List<RecipeNeedAdvisor.Source> sources,boolean table,boolean furnace,List<RecipeNeedAdvisor.Root> roots,Map<String,Integer> floors){
-   advisory.removeIf(Future::isDone);if(advisory.size()>=4)return null;
+ private final AdviceRuntime advisory=new AdviceRuntime(2,16);
+ AdviceRuntime.Metrics adviceMetrics(){return advisory.metrics();}
+ Future<AdviceRuntime.Result> advise(AdviceRuntime.Scope scope,RecipeNeedAdvisor.Index index,Map<String,Integer> stock,List<RecipeNeedAdvisor.Source> sources,boolean table,boolean furnace,List<RecipeNeedAdvisor.Root> roots,Map<String,Integer> floors,boolean partial){
    var input=Map.copyOf(stock);var evidence=List.copyOf(sources);var goals=List.copyOf(roots);var protectedCounts=Map.copyOf(floors);
-   try{var job=worker.submit(()->RecipeNeedAdvisor.advise(index,input,evidence,table,furnace,goals,1200,protectedCounts));advisory.add(job);return job;}catch(RejectedExecutionException ex){return null;}
+   return advisory.submit(scope,TimeUnit.MILLISECONDS.toNanos(250),
+     deadline->RecipeNeedAdvisor.bounded(index,input,evidence,table,furnace,goals,protectedCounts,partial,9600,deadline-TimeUnit.MILLISECONDS.toNanos(10)));
  }
-
  /** Execute one exact L0 step under the caller's live settlement task and input-floor guard.
   * Native match, identity, layout, output, capacity and actual inventory deltas are rechecked. */
  String craftAdvised(SkyLynMod.Actor a,BlockPos p,String revision,RecipeNeedAdvisor.Step step,java.util.function.BooleanSupplier taskLive,java.util.function.Predicate<Map<String,Integer>> spend){
    if(!taskLive.getAsBoolean()||step.mode()!=RecipeNeedAdvisor.Mode.CRAFT)return "AID_TASK_STALE";
-   if(!(a.level() instanceof ServerLevel l)||!accessible(a,l,p)||catalog==null||catalog.manager()!=l.getRecipeManager()||!catalog.advice().revision().equals(revision))return "AID_RULE_CHANGED";
+   if(!(a.level() instanceof ServerLevel l)||!accessible(a,l,p)||capturing!=null||catalog==null||catalog.manager()!=l.getRecipeManager()||!catalog.advice().revision().equals(revision))return "AID_RULE_CHANGED";
    var holder=catalog.holders().get(step.reference());var layout=catalog.layouts().get(step.reference());
    if(holder==null||layout==null||l.getRecipeManager().byKey(holder.id()).orElse(null)!=holder)return "AID_RULE_CHANGED";
    if(p==null&&(layout.width()>2||layout.height()>2))return "AID_STATION_REQUIRED";
@@ -65,7 +62,7 @@ final class ProductionSession implements AutoCloseable {
    if(!spend.test(Map.copyOf(consumed)))return "AID_INPUT_RESERVED";
    var grid=new CraftGrid(layout.width(),layout.height(),cells);
    return admittedCraft(a,l,p,grid,step.reference(),step.item(),step.quantity(),
-       ()->taskLive.getAsBoolean(),()->catalog!=null&&catalog.manager()==l.getRecipeManager()&&catalog.advice().revision().equals(revision)&&l.getRecipeManager().byKey(holder.id()).orElse(null)==holder,spend);
+       ()->taskLive.getAsBoolean(),()->capturing==null&&catalog!=null&&catalog.manager()==l.getRecipeManager()&&catalog.advice().revision().equals(revision)&&l.getRecipeManager().byKey(holder.id()).orElse(null)==holder,spend);
  }
  /** Shared native submission gate. Callers retain their real task/intent owners;
   * this adapter must not manufacture a strategic decision to authorize an aid step. */
@@ -203,6 +200,7 @@ final class ProductionSession implements AutoCloseable {
    j.layouts.put(id,new Layout(width,height,List.copyOf(positions)));j.holders.put(id,holder);
  }
  void tick(){
+   advisory.expireQueued();
    try{captureSlice();}catch(RuntimeException ex){invalidateCatalog();SkyLynMod.LOG.warn("SKYLYN_CATALOG capture failed",ex);}
    if(jobs.isEmpty())return;
    // Bound expensive planning submissions/commits, independent of how many actors are waiting.
@@ -216,7 +214,7 @@ final class ProductionSession implements AutoCloseable {
      if(j.task.state()==ProductionTask.State.COMPLETED){boolean ok=acceptObserved(j);finish(j,ok?"COMPLETED":"ACCEPTANCE_UNCONFIRMED",ok);return;}
      if(j.future==null){
        warm(j.level);
-       if(catalog==null||catalog.manager()!=j.level.getRecipeManager()){statuses.put(id,"WAIT_SHARED_RULES");return;}
+       if(capturing!=null||catalog==null||catalog.manager()!=j.level.getRecipeManager()){statuses.put(id,"WAIT_SHARED_RULES");return;}
        j.rules=catalog;var rules=j.station==null?catalog.personal:catalog.table;
        var layouts=catalog.layouts;var stock=CraftBackend.plainStock(j.actor.inventory().stage());
        String goal=j.task.goal();int quantity=j.quantity;
@@ -247,5 +245,5 @@ final class ProductionSession implements AutoCloseable {
    }catch(InterruptedException e){Thread.currentThread().interrupt();}
     catch(ExecutionException|RuntimeException e){stop(j.actor);statuses.put(id,"ERROR "+e.getClass().getSimpleName());}
  }
- @Override public void close(){for(var j:List.copyOf(jobs.values()))stop(j.actor);statuses.clear();for(var f:advisory)f.cancel(true);advisory.clear();invalidateCatalog();}
+ @Override public void close(){for(var j:List.copyOf(jobs.values()))stop(j.actor);statuses.clear();advisory.close();invalidateCatalog();}
 }

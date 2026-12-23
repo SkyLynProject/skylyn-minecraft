@@ -7,14 +7,14 @@ public final class ExpeditionHints {
  public record Hint(Cell target,Cell observer,String kind,long tick){}
  private final Map<Cell,Hint> hints=new LinkedHashMap<>();
  public void observe(Cell target,Cell observer,String kind,long tick){
-   if(!Set.of("materials","minerals","food","seed").contains(kind)||tick<0)return;
+   if(!Set.of("materials","minerals","iron","food","seed").contains(kind)||tick<0)return;
    hints.remove(target);hints.put(target,new Hint(target,observer,kind,tick));
    while(hints.values().stream().filter(h->h.kind().equals(kind)).count()>128){var it=hints.entrySet().iterator();while(it.hasNext())if(it.next().getValue().kind().equals(kind)){it.remove();break;}}
  }
  public void invalidate(Cell target){hints.remove(target);}
  public Optional<Hint> at(Cell target,long now){var h=hints.get(target);return h!=null&&now>=h.tick()&&now-h.tick()<=2400?Optional.of(h):Optional.empty();}
  public List<Hint> remote(Cell from,String kind,long now,Predicate<Cell> scope){
-   var ranked=hints.values().stream().filter(h->at(h.target(),now).isPresent()&&h.kind().equals(kind)&&scope.test(h.target())&&scope.test(h.observer())&&distance2(from,h.target())>36)
+   var ranked=hints.values().stream().filter(h->at(h.target(),now).isPresent()&&(h.kind().equals(kind)||kind.equals("minerals")&&h.kind().equals("iron"))&&scope.test(h.target())&&scope.test(h.observer())&&distance2(from,h.target())>36)
       .sorted(Comparator.comparingDouble((Hint h)->distance2(from,h.observer())).thenComparing(Comparator.comparingLong(Hint::tick).reversed())).toList();
    var result=new ArrayList<Hint>();var sectors=new HashSet<Cell>();
    for(var h:ranked){var t=h.target();if(sectors.add(new Cell(Math.floorDiv(t.x(),4),Math.floorDiv(t.y(),4),Math.floorDiv(t.z(),4)))){result.add(h);if(result.size()==8)break;}}

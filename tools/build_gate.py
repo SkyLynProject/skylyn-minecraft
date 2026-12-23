@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Portable build gate. A passing build is not a passing Minecraft experiment."""
-import argparse, hashlib, pathlib, re, shutil, subprocess, sys, tempfile, zipfile
+import argparse, hashlib, pathlib, re, shutil, subprocess, sys, tempfile, zipfile, os, json
 from server_research import VERSION
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 HOST = ROOT / "neoforge-1.21.1"
@@ -9,7 +9,7 @@ def check_versions(root=ROOT):
     files={
         host/"build.gradle":r"(?m)^version\s*=\s*'([^']+)'",
         host/"src/main/resources/META-INF/neoforge.mods.toml":r'(?m)^version="([^"]+)"',
-        host/"src/main/java/skylyn/minecraft/host/SkyLynMod.java":r"SkyLyn M76e / ([^;]+);",
+        host/"src/main/java/skylyn/minecraft/host/SkyLynMod.java":r"SkyLyn AR2-08i / ([^;]+);",
     }
     for path,pattern in files.items():
         match=re.search(pattern,path.read_text(encoding="utf-8"))
@@ -18,8 +18,8 @@ def check_versions(root=ROOT):
 REQUIRED_CLASSES=(
     "core/RecipeNeedAdvisor","core/CapabilityRegistry","core/CapabilityProcess",
     "core/CapabilitySequence","core/LocalProductionPlan","core/CollectiveWorkAdvisor",
-    "core/SettlementSpaceAdvisor","core/MissionProgressBudget","core/ForestMemory","core/HusbandryAdvisor","core/EngineeringProject","core/EquipmentAdvisor","core/ResourceRecovery","core/ReturnJourney","core/BreedingPlan","core/MaterialDemandBoard","core/RangedEvidence","core/FacilitySitePlan","core/ExpeditionHints","core/MineSitePlan","core/ProductionDistricts","core/IdleWorkAdvisor",
-    "host/SettlementSession","host/NutritionCapability","host/MoveSession",
+    "core/SettlementSpaceAdvisor","core/MissionProgressBudget","core/ForestMemory","core/HusbandryAdvisor","core/EngineeringProject","core/EquipmentAdvisor","core/ResourceRecovery","core/ReturnJourney","core/BreedingPlan","core/MaterialDemandBoard","core/RangedEvidence","core/FacilitySitePlan","core/ExpeditionHints","core/MineSitePlan","core/ProductionDistricts","core/IdleWorkAdvisor","core/PlacementInteraction","core/FacilityCommitment","core/FacilityIntent","core/ReachAdvisor","core/SupportMaterialAdvisor","core/OrganizationKnowledge","core/MissionIntent","core/OrganizationArchive","core/AdviceRuntime","core/SurvivalDevelopment","core/WorkshopShelter","core/PreparationContinuity","core/OpportunityWindow",
+    "host/SettlementSession","host/TablePlacementPort","host/RestrictedActorPlacement","host/OrganizationCheckpoint","host/NutritionCapability","host/MoveSession",
     "host/PickupSession","host/MiningSession","host/CombatSession",
 )
 def verify_jar(directory, version=VERSION):
@@ -46,33 +46,69 @@ def core_tests():
         for test in tests:
             subprocess.run(["java","-ea","-cp",tmp,"skylyn.minecraft.core."+test.stem],check=True,stdout=subprocess.DEVNULL)
     print(f"Core passed: {len(tests)}/{len(tests)}")
+WRAPPER_SHA256="2db75c40782f5e8ba1fc278a5574bab070adccb2d21ca5a6e5ed840888448046"
+DISTRIBUTION_URL="https://services.gradle.org/distributions/gradle-8.10.2-bin.zip"
+def base36(n):
+    digits="0123456789abcdefghijklmnopqrstuvwxyz"
+    result=""
+    while n:
+        n,r=divmod(n,36);result=digits[r]+result
+    return result or "0"
+def wrapper_cache(home):
+    # Gradle PathAssembler uses the unsigned MD5 of the distribution URI in base36.
+    key=base36(int.from_bytes(hashlib.md5(DISTRIBUTION_URL.encode(),usedforsecurity=False).digest(),"big"))
+    return pathlib.Path(home)/"wrapper/dists/gradle-8.10.2-bin"/key
+def build_command(gradle,offline):
+    if gradle!="wrapper":
+        path=shutil.which(gradle)
+        if not path:raise ValueError("Gradle not available; host compilation NOT TESTED")
+        return [path]
+    jar=HOST/"gradle/wrapper/gradle-wrapper.jar"
+    if hashlib.sha256(jar.read_bytes()).hexdigest()!=WRAPPER_SHA256:
+        raise ValueError("Gradle wrapper JAR checksum mismatch")
+    if offline:
+        home=os.environ.get("GRADLE_USER_HOME",str(pathlib.Path.home()/".gradle"))
+        cache=wrapper_cache(home)
+        executable=cache/"gradle-8.10.2/bin"/("gradle.bat" if sys.platform=="win32" else "gradle")
+        if not executable.is_file() or not (cache/"gradle-8.10.2-bin.zip.ok").is_file():
+            raise ValueError("Offline wrapper distribution not cached; use an installed Gradle path or initialize online first")
+    return ["cmd.exe","/d","/c","gradlew.bat"] if sys.platform=="win32" else ["sh","./gradlew"]
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--gradle",default="gradle",help="Installed Gradle executable/path, or wrapper")
+    p.add_argument("--gradle",default="wrapper",help="Installed Gradle executable/path, or wrapper")
     p.add_argument("--offline",action="store_true",help="Use cached Gradle dependencies; wrapper distribution must already exist")
     g=p.add_mutually_exclusive_group()
     g.add_argument("--verify-only",action="store_true")
     g.add_argument("--core-only",action="store_true")
+    p.add_argument("--receipt",type=pathlib.Path,help="Write machine-readable build evidence")
     a=p.parse_args()
+    receipt={"version":VERSION,"core":"UNTESTED","python":"UNTESTED","host_build":"UNTESTED","jar":"UNTESTED","c2":"UNTESTED","e1":"UNTESTED"}
     try:
         check_versions()
         if not a.verify_only:
-            core_tests()
-            subprocess.run([sys.executable,"-m","unittest","discover","-s",str(ROOT/"tools"),"-p","test_*.py"],check=True)
+            core_tests();receipt["core"]="PASS"
+            subprocess.run([sys.executable,"-m","unittest","discover","-s",str(ROOT/"tools"),"-p","test_*.py"],check=True);receipt["python"]="PASS"
             if a.core_only:
                 print("CORE GATE PASSED; HOST NOT TESTED");return 0
-            if a.gradle=="wrapper":
-                if sys.platform=="win32":cmd=["cmd.exe","/d","/c","gradlew.bat"]
-                else:cmd=["sh","./gradlew"]
-            else:
-                gradle=shutil.which(a.gradle)
-                if not gradle: raise ValueError("Gradle not available; host compilation NOT TESTED")
-                cmd=[gradle]
-            subprocess.run(cmd+["clean","build","--stacktrace","--console=plain"]+(["--offline"] if a.offline else []),cwd=HOST,check=True)
+            try:cmd=build_command(a.gradle,a.offline)
+            except ValueError:
+                receipt["host_build"]="BLOCKED";raise
+            try:
+                subprocess.run(cmd+["clean","build","--stacktrace","--console=plain"]+(["--offline"] if a.offline else []),cwd=HOST,check=True)
+            except subprocess.CalledProcessError:
+                receipt["host_build"]="NOT_PASSED";raise
+            receipt["host_build"]="PASS"
         jar=verify_jar(HOST/"build/libs")
+        receipt["jar"]="PASS";receipt["jar_sha256"]=hashlib.sha256(jar.read_bytes()).hexdigest()
+        receipt["jar_path"]=str(jar);receipt["rebuilt"]=not a.verify_only
         print(f"JAR IDENTITY PASSED: {jar} SHA256={hashlib.sha256(jar.read_bytes()).hexdigest()}")
         print("Host runtime/autonomy gates remain pending.")
         return 0
     except (ValueError,OSError,subprocess.CalledProcessError,zipfile.BadZipFile) as ex:
+        receipt["error"]=str(ex)
         print(f"BUILD GATE NOT PASSED: {ex}",file=sys.stderr);return 2
+    finally:
+        if a.receipt:
+            a.receipt.parent.mkdir(parents=True,exist_ok=True)
+            a.receipt.write_text(json.dumps(receipt,indent=2)+"\n",encoding="utf-8")
 if __name__=="__main__":sys.exit(main())

@@ -46,6 +46,24 @@ public final class CapabilityRegistry<C> {
   return catalog.stream().filter(d->!d.equals(blocked.action())&&
     d.produces().keySet().stream().anyMatch(blocked.missing()::containsKey)).toList();
  }
+ /** Pure, finite advice providers. Unlike Binding.execute, an advice query cannot
+  * start a host process. The caller defines the input/coverage; no global completeness claim. */
+ public interface AdviceModule<C,T>{
+   String id();
+   List<T> query(C context);
+ }
+ public static final class AdviceCatalog<C,T>{
+   private final Map<String,AdviceModule<C,T>> modules;
+   public AdviceCatalog(Collection<AdviceModule<C,T>> providers){
+     var map=new LinkedHashMap<String,AdviceModule<C,T>>();
+     for(var m:providers)if(m.id()==null||m.id().isBlank()||map.putIfAbsent(m.id(),m)!=null)throw new IllegalArgumentException("advice module id");
+     modules=Collections.unmodifiableMap(map);
+   }
+   public Set<String> mechanisms(){return modules.keySet();}
+   public Optional<List<T>> query(String mechanism,C context){
+     var m=modules.get(mechanism);return m==null?Optional.empty():Optional.of(List.copyOf(m.query(context)));
+   }
+ }
  public enum Outcome { REJECTED, STALE, OBSERVED, NO_OBSERVED_EFFECT, UNCONFIRMED }
  public record Receipt(Outcome outcome,String detail){
   public Receipt{Objects.requireNonNull(outcome);Objects.requireNonNull(detail);}

@@ -3,6 +3,14 @@ import java.util.*;
 /** L0 detached backward planner. Source quantities are bounded evidence, never execution authority.
  * Only native captured recipes, concrete observed sources, and known accessible station conditions. */
 public final class RecipeNeedAdvisor {
+ /** Caller-clock cooperative cutoff for the bounded query path. Legacy APIs unchanged. */
+ private static final ThreadLocal<Long> DEADLINE=new ThreadLocal<>();
+ private static boolean stopped(){
+   Long end=DEADLINE.get();return Thread.currentThread().isInterrupted()||end!=null&&System.nanoTime()-end>=0;
+ }
+ public record QueryResult(List<Advice> candidates,int explored,int rootsExamined,int rootsRequested,boolean complete,boolean deadlineReached){
+   public QueryResult{candidates=List.copyOf(candidates);}
+ }
  public enum Status { FOUND, PARTIAL, ALREADY, NO_PLAN, LIMITED }
  public enum Mode { CRAFT, ACQUIRE, SMELT }
  public record Source(String id,String item,int count) {
@@ -56,7 +64,7 @@ public final class RecipeNeedAdvisor {
    var hints=new LinkedHashMap<String,Integer>();var queue=new ArrayDeque<String>();
    var seen=new HashSet<String>();queue.add(target);seen.add(target);
    int visits=0;
-   while(!queue.isEmpty()&&visits++<24&&hints.size()<48){
+   while(!queue.isEmpty()&&visits++<24&&hints.size()<48&&!stopped()){
     String output=queue.removeFirst();
     var recipes=byOutput.getOrDefault(output,List.of()).stream()
       .filter(r->r.station().equals("furnace")?furnace:table||personal.contains(r.id()))
@@ -144,7 +152,7 @@ public final class RecipeNeedAdvisor {
    this.index=index;this.floors=floors;this.table=table;this.furnace=furnace;remaining=budget;var m=new HashMap<String,List<Source>>();
    for(var s:source)m.computeIfAbsent(s.item(),k->new ArrayList<>()).add(s);sources=m;
   }
-  boolean spend(){if(remaining<=0||Thread.currentThread().isInterrupted()){limited=true;return false;}remaining--;used++;return true;}
+  boolean spend(){if(remaining<=0||stopped()){limited=true;return false;}remaining--;used++;return true;}
   void missing(String key){if(missing.size()<64)missing.add(key);}
   boolean ensure(String key,int count,State state,Set<String> path,int depth){
    if(state.stock.getOrDefault(key,0)>=count)return true;
@@ -231,6 +239,47 @@ public final class RecipeNeedAdvisor {
    if(best==null||partial.steps().size()<best.steps().size())best=partial;
   }
   return best==null?full:new Advice(index.revision(),root,Status.PARTIAL,best.steps(),full.missing(),spent,best.heldRequired());
+ }
+ /** All obtained candidates from the declared first-feasible-per-subquery scope.
+  * A shared node budget covers full and partial searches; not exhaustive over recipes. */
+ public static QueryResult bounded(Index index,Map<String,Integer> stock,List<Source> sources,boolean table,boolean furnace,List<Root> roots,
+       Map<String,Integer> floors,boolean partial,int budget,long deadline){
+   if(budget<1||budget>20000||roots.size()>8||sources.size()>64)throw new IllegalArgumentException("query scope");
+   if(DEADLINE.get()!=null)throw new IllegalStateException("nested deadline");
+   DEADLINE.set(deadline);
+   try{
+     var out=new ArrayList<Advice>();int used=0,examined=0;boolean limited=false;
+     for(var root:roots){
+       if(stopped()||used>=budget){limited=true;break;}
+       int remainingRoots=roots.size()-examined;
+       int allot=Math.max(1,(budget-used)/remainingRoots);
+       int fullBudget=partial?Math.max(1,allot*2/3):allot;
+       var full=plan(index,stock,sources,table,furnace,root,fullBudget,floors);
+       used+=full.explored();examined++;
+       if(full.status()==Status.LIMITED)limited=true;
+       if(stopped()){limited=true;break;}
+       out.add(full);
+       if(!partial||full.status()==Status.FOUND||full.status()==Status.ALREADY)continue;
+       var present=new HashSet<>(stock.keySet());for(var source:sources)present.add(source.item());
+       var hints=index.dependencyHints(root.item(),Math.max(1,root.count()-stock.getOrDefault(root.item(),0)),present,table,furnace);
+       var candidates=hints.entrySet().stream().filter(e->stock.getOrDefault(e.getKey(),0)<e.getValue())
+         .sorted(Comparator.<Map.Entry<String,Integer>>comparingInt(e->present.contains(e.getKey())?0:1).thenComparing(Map.Entry::getKey)).limit(8).toList();
+       int remainder=allot-full.explored(),left=candidates.size();
+       for(var e:candidates){
+         if(stopped()||remainder<=0||used>=budget){limited=true;break;}
+         int held=stock.getOrDefault(e.getKey(),0);
+         long observed=sources.stream().filter(src->src.item().equals(e.getKey())).mapToLong(Source::count).sum();
+         int target=observed>0?(int)Math.min(e.getValue(),held+observed):e.getValue();
+         var q=plan(index,stock,sources,table,furnace,new Root(root.goal(),e.getKey(),target,root.preference()),Math.max(1,remainder/left),floors);
+         remainder-=q.explored();used+=q.explored();left--;
+         if(q.status()==Status.LIMITED)limited=true;
+         if(stopped()){limited=true;break;}
+         if(q.status()==Status.FOUND)out.add(new Advice(index.revision(),root,Status.PARTIAL,q.steps(),full.missing(),q.explored(),q.heldRequired()));
+       }
+     }
+     boolean expired=stopped();
+     return new QueryResult(out,used,examined,roots.size(),!limited&&!expired&&examined==roots.size(),expired);
+   }finally{DEADLINE.remove();}
  }
  /** Keep multiple tool alternatives from crowding all other delegated needs out of a query. */
  public static List<Root> balancedRoots(Collection<Root> roots,int limit){

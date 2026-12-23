@@ -1,0 +1,15 @@
+{
+  "version": "0.2.0-alpha.8.8",
+  "core": "PASS",
+  "core_programs_passed": 140,
+  "core_programs_total": 140,
+  "python": "PASS",
+  "python_tests": 110,
+  "host_build": "BLOCKED",
+  "jar": "UNTESTED",
+  "c2": "UNTESTED",
+  "e1": "UNTESTED",
+  "e2": "UNTESTED",
+  "syntax": "Parsed 341 Java sources; syntax errors=0",
+  "method": "full gate interrupted by execution limit; separately compiled all core/test Java and ran each main in independent JVM with assertions (two batches), reran Python unittest discover and exact version/wrapper offline preflight"
+}
