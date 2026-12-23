@@ -57,7 +57,7 @@ final class SettlementSession {
    final Map<BlockPos,Long> water=new LinkedHashMap<>(),seeds=new LinkedHashMap<>();
    BlockPos anchor,memoryAnchor,baseSite;boolean cx0,cx4,cx5;SettlementSpaceAdvisor.Layout layout;Set<VoxelTerrain.Cell> layoutStands=Set.of();long layoutAt=-100,facilityPlanAt=-100,baseSearchAt=-1;int layoutProbe;WorldMemory.Key memoryKey;String foodRevision="";List<String> foodOutputs=List.of();Map<String,Integer> foodEffects=Map.of();RecipeNeedAdvisor.Index foodIndex;
    final Map<UUID,Long> playerAccess=new HashMap<>();final Set<UUID> saturatedStores=new HashSet<>();int desiredPlots,foodNeed,materialNeed,mineralNeed,memberCount,heldSeeds,sharedSeeds;
-   List<Goal> goals=List.of();long planned=-100,lastWorkload=-100;boolean planDirty=true,explorationPressure;Map<String,Integer> inbound=Map.of(),confirmedShared=Map.of();CollectiveWorkAdvisor.Coverage coverage;
+   List<Goal> goals=List.of();long portfolioRevision;long planned=-100,lastWorkload=-100;boolean planDirty=true,explorationPressure;Map<String,Integer> inbound=Map.of(),confirmedShared=Map.of();CollectiveWorkAdvisor.Coverage coverage;
    final Map<UUID,Long> seenDrops=new LinkedHashMap<>(),dropRetry=new LinkedHashMap<>();
    final LinkedHashMap<String,Long> surveyFacts=new LinkedHashMap<>();
    final Map<BlockPos,Seen> resources=new LinkedHashMap<>();final Map<BlockPos,Integer> traffic=new LinkedHashMap<>();
@@ -607,6 +607,10 @@ final class SettlementSession {
      }
      if(!inside(w,w.actor.blockPosition())){revoke(w.actor);continue;}
      if(w.task!=null&&w.taskMission!=null&&!processLive(w)){
+       var current=w.group.commitments.current(w.actor.getUUID()).orElse(null);
+       String cause=current==null||!current.id().equals(w.taskMission)?"MISSION_BINDING_LOST":objectiveStatus(w,current.goal());
+       if(cause.equals("CURRENT"))cause="EXECUTION_BINDING_OR_ADMISSION";
+       report(w,"EXECUTION_INVALIDATED","group="+w.group.id+" revision="+w.group.portfolioRevision+" mission_ref="+w.taskMission+" cause="+cause+" goal="+(current==null?"none":current.goal().key()));
        finish(w,false,"INTENT_AUTHORITY_CHANGED");continue;
      }
      if(w.task!=null&&w.support!=null&&w.support.state()==TemporarySupportSession.State.READY&&!w.support.readySafe()){
@@ -1195,15 +1199,31 @@ final class SettlementSession {
    return roles;
  }
  /** L1 goal publication: bounded shared-stock view. L2 does not invent new strategic goals. */
+ /** Diagnostic publication only: preserve existing selection behavior. */
+ private void publishPortfolio(Worker w,List<Goal> next,String source){
+   var g=w.group;
+   if(!next.equals(g.goals)){
+     var before=g.goals.stream().map(Goal::key).collect(java.util.stream.Collectors.toCollection(TreeSet::new));
+     var after=next.stream().map(Goal::key).collect(java.util.stream.Collectors.toCollection(TreeSet::new));
+     var removed=new TreeSet<>(before);removed.removeAll(after);
+     var added=new TreeSet<>(after);added.removeAll(before);
+     long previous=g.portfolioRevision++;
+     report(w,"PORTFOLIO_PUBLISHED","group="+g.id+" previous="+previous+" revision="+g.portfolioRevision
+       +" source="+source+" added="+(added.isEmpty()?"none":String.join(",",added))
+       +" removed="+(removed.isEmpty()?"none":String.join(",",removed))
+       +" membership_changed="+(!removed.isEmpty()||!added.isEmpty())+" active="+g.commitments.active().size());
+   }
+   g.goals=next;
+ }
  private void planGroup(Worker w){
    var g=w.group;long now=w.level.getGameTime();
    if(g.planned>=0&&(now-g.planned<5||now-g.planned<20&&!g.planDirty))return;
    if(g.cx0){
      // Explicit fixture policy, not a behavior script. All actual actions use ordinary L3/L4 selection.
      updateLayout(w,false);
-     g.goals=g.board.site("table").isPresent()?List.of():g.cx4?
+     publishPortfolio(w,g.board.site("table").isPresent()?List.of():g.cx4?
        List.of(new Goal(Purpose.FACILITY,"table",1,105,false,1,1),new Goal(Purpose.DELIVER,"materials",4,95,true,1,4)):
-       List.of(new Goal(Purpose.FACILITY,"table",1,105,false,1,1));
+       List.of(new Goal(Purpose.FACILITY,"table",1,105,false,1,1)),"fixture");
      ensureTableTask(w);g.planned=now;g.planDirty=false;return;
    }
    chooseBase(w);updateLayout(w,false);planAccessProject(w);planMineSite(w);
@@ -1315,7 +1335,7 @@ final class SettlementSession {
     }
     var nextGoals=g.profile.filter(goals);
     if(!nextGoals.equals(g.goals))report(w,"L1_GOALS","group="+g.id+" goals="+nextGoals.stream().map(Goal::key).sorted().collect(java.util.stream.Collectors.joining(",")));
-    g.goals=nextGoals;
+    publishPortfolio(w,nextGoals,"demand_analysis");
    planFacilitySlots(w);ensureTableTask(w);
    if(now-g.lastWorkload>=100){
      g.lastWorkload=now;
@@ -1914,7 +1934,7 @@ final class SettlementSession {
    }
    w.group.planDirty=true;w.missionBudget.reset();w.localPlan=null;w.resourceProcess.clear();w.surveyMisses=0;w.interruptedMission=null;w.group.board.releaseActor(w.actor.getUUID());w.blocked=0;w.blockedSince=-1;
    if(state==SettlementCommitments.State.PAUSED)w.goalCooldown.put(m.goal().key(),w.level.getGameTime()+100);
-   report(w,"MISSION_"+state,"id="+m.id()+" goal="+m.goal().key()+" progress="+m.progress()+"/"+m.goal().quantity()+" reason="+reason);
+   report(w,"MISSION_"+state,"id="+m.id()+" goal="+m.goal().key()+" progress="+m.progress()+"/"+m.goal().quantity()+" group="+w.group.id+" revision="+w.group.portfolioRevision+" objective_status="+objectiveStatus(w,m.goal())+" reason="+reason);
  }
  private static boolean tableGoal(Goal g){return g.purpose()==Purpose.FACILITY&&"table".equals(g.subject());}
  private void ensureTableTask(Worker w){
@@ -2022,7 +2042,7 @@ final class SettlementSession {
          report(w,"ORG_TASK_ATTACHED","org_task="+stub.id()+" mission_ref="+m.id()+" intent="+w.facilityIntent.id());
          refreshTableIntent(w,w.tableHeld);
        }
-       initializeIntent(w,m);w.blocked=0;w.group.planDirty=true;report(w,"MISSION_ASSIGNED","goal="+best.key()+" quantity="+m.goal().quantity()+" delivery="+best.delivery()+" id="+m.id());
+       initializeIntent(w,m);w.blocked=0;w.group.planDirty=true;report(w,"MISSION_ASSIGNED","goal="+best.key()+" quantity="+m.goal().quantity()+" delivery="+best.delivery()+" id="+m.id()+" group="+w.group.id+" revision="+w.group.portfolioRevision);
        report(w,"L2_WORK_ASSIGNED","lane="+CollectiveWorkAdvisor.lane(best)+" score="+(ranked.isEmpty()?"fallback":ranked.get(0).score())+" workload="+CollectiveWorkAdvisor.workload(w.group.commitments.active().stream().map(SettlementCommitments.Mission::goal).toList()));
        for(var r:w.group.commitments.claimSupport(m,w.level.getGameTime()))report(w,"L2_ASSIST_ASSIGNED","parent="+r.parent()+" requester="+r.requester()+" helper="+m.id()+" goal="+m.goal().key());
      }
@@ -2272,13 +2292,19 @@ final class SettlementSession {
    commitBest(w,out);
  }
  private static boolean collectHeat(Candidate c){return c.offer().kind()==WorkDirector.Kind.PRODUCE&&c.offer().target().startsWith("heat-collect:");}
- private boolean currentObjective(Worker w,Goal goal){
+ private String objectiveStatus(Worker w,Goal goal){
    if(tableGoal(goal)){
      var t=w.group.facilityTasks.current("table").orElse(null);
-     if(t==null||t.state()==FacilityCommitment.State.UNCERTAIN||t.state()==FacilityCommitment.State.REVOKED||t.state()==FacilityCommitment.State.ACCEPTED)return false;
+     if(t==null)return "TASK_ABSENT";
+     if(t.state()==FacilityCommitment.State.UNCERTAIN||t.state()==FacilityCommitment.State.REVOKED||t.state()==FacilityCommitment.State.ACCEPTED)
+       return "TASK_"+t.state();
    }
-   return w.group.profile.permits(goal)&&(goal.purpose()!=Purpose.PLAYER_AID||validAidGoal(w,goal))&&w.group.goals.stream().anyMatch(x->x.key().equals(goal.key()));
+   if(!w.group.profile.permits(goal))return "PROFILE_DENIED";
+   if(goal.purpose()==Purpose.PLAYER_AID&&!validAidGoal(w,goal))return "AID_INVALID";
+   if(w.group.goals.stream().noneMatch(x->x.key().equals(goal.key())))return "PORTFOLIO_REMOVED";
+   return "CURRENT";
  }
+ private boolean currentObjective(Worker w,Goal goal){return objectiveStatus(w,goal).equals("CURRENT");}
  private boolean pendingHeat(Worker w,SettlementCommitments.Mission mission){
    var h=w.group.heat;
    return h!=null&&h.work().actor().equals(w.actor.getUUID())&&Objects.equals(h.work().mission(),mission.id())&&Set.of(HeatWork.State.WAITING,HeatWork.State.READY).contains(h.work().state());
