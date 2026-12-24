@@ -10,7 +10,7 @@ import skylyn.minecraft.core.*;
 final class ProductionSession implements AutoCloseable {
  private record Layout(int width,int height,List<Integer> positions){}
  private record Plan(ProductionAdvisor.Answer answer,Map<String,Layout> layouts){}
- private record Catalog(RecipeManager manager,long at,RuleCatalog personal,RuleCatalog table,Map<String,Layout> layouts,Map<String,RecipeHolder<?>> holders,RecipeNeedAdvisor.Index advice){}
+ private record Catalog(RecipeManager manager,long at,RuleCatalog personal,RuleCatalog table,Map<String,Layout> layouts,Map<String,RecipeHolder<?>> holders,List<RuleCatalog.Recipe> heat,RecipeNeedAdvisor.Index advice){}
  private static final class Capture {
    final ServerLevel level;final RecipeManager manager;final Iterator<? extends RecipeHolder<?>> source;
    final List<RuleCatalog.Recipe> recipes=new ArrayList<>(),heat=new ArrayList<>();final Map<String,Integer> fuels;final Map<String,Layout> layouts=new HashMap<>();
@@ -20,19 +20,23 @@ final class ProductionSession implements AutoCloseable {
  private Catalog catalog;private Capture capturing;private int catalogBuilds;
  String catalogStatus(){return "builds:"+catalogBuilds+",ready:"+(catalog!=null)+",capturing:"+(capturing!=null);}
  void warm(ServerLevel l){if(capturing==null&&(catalog==null||catalog.manager()!=l.getRecipeManager()||l.getGameTime()-catalog.at()>1200)){
-   advisory.cancelAll();capturing=new Capture(l);
+   if(catalog==null||catalog.manager()!=l.getRecipeManager())advisory.cancelAll();capturing=new Capture(l);
  }}
  private void captureSlice(){
    if(capturing==null)return;var c=capturing;
    if(c.manager!=c.level.getRecipeManager()){capturing=new Capture(c.level);return;}
    for(int i=0;i<64&&c.source.hasNext();i++)capture(c,c.source.next());
    if(c.source.hasNext())return;
-   String revision=UUID.randomUUID().toString();
+   boolean unchanged=catalog!=null&&catalog.manager()==c.manager
+      &&catalog.table().recipes().equals(c.recipes)&&catalog.heat().equals(c.heat)&&catalog.layouts().equals(c.layouts)
+      &&catalog.holders().size()==c.holders.size()&&c.holders.entrySet().stream().allMatch(e->catalog.holders().get(e.getKey())==e.getValue());
+   String revision=unchanged?catalog.advice().revision():UUID.randomUUID().toString();
+   if(!unchanged)advisory.cancelAll();
    var personal=c.recipes.stream().filter(r->{var g=c.layouts.get(r.id());return g.width<=2&&g.height<=2;}).toList();
    var small=new RuleCatalog(revision+":personal",personal);var table=new RuleCatalog(revision+":table",c.recipes);
-   catalog=new Catalog(c.manager,c.level.getGameTime(),small,table,Map.copyOf(c.layouts),Map.copyOf(c.holders),new RecipeNeedAdvisor.Index(table,small,c.heat));
+   catalog=new Catalog(c.manager,c.level.getGameTime(),small,table,Map.copyOf(c.layouts),Map.copyOf(c.holders),List.copyOf(c.heat),new RecipeNeedAdvisor.Index(table,small,c.heat));
    capturing=null;catalogBuilds++;
-   SkyLynMod.LOG.info("SKYLYN_CATALOG builds={} table={} personal={}",catalogBuilds,catalog.table.recipes().size(),catalog.personal.recipes().size());
+   SkyLynMod.LOG.info("SKYLYN_CATALOG builds={} table={} personal={} unchanged={} revision={}",catalogBuilds,catalog.table.recipes().size(),catalog.personal.recipes().size(),unchanged,revision);
  }
  void invalidateCatalog(){catalog=null;capturing=null;advisory.cancelAll();}
  RecipeNeedAdvisor.Index adviceView(ServerLevel l){

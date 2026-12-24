@@ -1,0 +1,70 @@
+{
+  "status": "DIAGNOSTIC_ONLY",
+  "autonomy_pass": null,
+  "regression_pass": null,
+  "work_tick_range": [
+    147,
+    3157
+  ],
+  "reported_actors": 16,
+  "decision_counts": {
+    "ACQUIRE": 85,
+    "survey": 166,
+    "directed_transit": 57,
+    "PICKUP": 38
+  },
+  "closed_task_counts": {
+    "ACQUIRE": 85,
+    "survey": 166,
+    "directed_transit": 57,
+    "PICKUP": 38
+  },
+  "closed_task_actor_ticks": {
+    "ACQUIRE": 12135,
+    "survey": 11301,
+    "directed_transit": 1431,
+    "PICKUP": 1754
+  },
+  "closed_task_survey_tick_share": 0.4245144810487961,
+  "reported_milestone_world_ticks": {
+    "BASE_SELECTED": 154
+  },
+  "mission_assignments": {
+    "SUPPLY:materials": 6,
+    "SURVEY:frontier": 143,
+    "EQUIP:basic_pick": 13,
+    "RECOVER:materials": 23,
+    "REFOREST:renewal": 2,
+    "RECOVER:general": 3
+  },
+  "root_status_reports": {},
+  "blocked_reports": {
+    "INSUFFICIENT_EVIDENCE": 23,
+    "SURVEY_MAP_ONLY": 138,
+    "PICKUP_BLOCKED NO_REACHABLE_DROP": 30,
+    "NO_RESOURCE_APPROACH": 26,
+    "TREE_CLEARANCE_BLOCKED": 1,
+    "INTENT_AUTHORITY_CHANGED": 6,
+    "APPROACH_INSUFFICIENT_EVIDENCE": 1,
+    "INVALIDATED": 1,
+    "TREE_CLEARANCE_TARGET_NOT_VISIBLE": 2,
+    "EXPEDITION_INSUFFICIENT_EVIDENCE": 1,
+    "LEASE_REVOKED": 8
+  },
+  "recipe_grace_reports": 616,
+  "raw_effect_rows": 0,
+  "invalid_or_duplicate_records": 0,
+  "observed_production": null,
+  "perf_16_windows": {
+    "windows": 30,
+    "server_tick_range": [
+      200,
+      3100
+    ],
+    "mean_reported_mod_avg_ms": 1.8277,
+    "max_reported_mod_max_ms": 80.349,
+    "mean_reported_settlement_avg_ms": 1.3366666666666667,
+    "mean_reported_interval_ms": 49.99236666666667
+  },
+  "limitations": "World ticks and server ticks are different clocks; closed task ticks exclude idle, unclosed and detached boundaries. Reports and partial stock deltas are not causal proof. Missing raw boundaries are unmeasured. Use a fresh, matched seeded run and existing acceptance suite; never infer regression from this report alone."
+}

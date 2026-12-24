@@ -24,7 +24,7 @@ def check_versions(root=ROOT):
     files={
         host/"build.gradle":r"(?m)^version\s*=\s*'([^']+)'",
         host/"src/main/resources/META-INF/neoforge.mods.toml":r'(?m)^version="([^"]+)"',
-        host/"src/main/java/skylyn/minecraft/host/SkyLynMod.java":r"SkyLyn AR4-11abcd / ([^;]+);",
+        host/"src/main/java/skylyn/minecraft/host/SkyLynMod.java":r"SkyLyn AR4-12abcd / ([^;]+);",
     }
     for path,pattern in files.items():
         match=re.search(pattern,path.read_text(encoding="utf-8"))
@@ -35,7 +35,7 @@ REQUIRED_CLASSES=(
     "core/CapabilitySequence","core/LocalProductionPlan","core/CollectiveWorkAdvisor",
     "core/SettlementSpaceAdvisor","core/MissionProgressBudget","core/ForestMemory","core/HusbandryAdvisor","core/EngineeringProject","core/EquipmentAdvisor","core/ResourceRecovery","core/ReturnJourney","core/BreedingPlan","core/MaterialDemandBoard","core/RangedEvidence","core/FacilitySitePlan","core/ExpeditionHints","core/MineSitePlan","core/ProductionDistricts","core/IdleWorkAdvisor","core/PlacementInteraction","core/FacilityCommitment","core/FacilityIntent","core/ReachAdvisor","core/SupportMaterialAdvisor","core/OrganizationKnowledge","core/MissionIntent","core/OrganizationArchive","core/AdviceRuntime","core/SurvivalDevelopment","core/WorkshopShelter","core/PreparationContinuity","core/OpportunityWindow",
     "core/ObservedWorldMap","core/TravelMemory","core/CollectiveServiceAdvisor","core/EngineeringKnowledge","core/EngineeringTemplates",
-    "core/ActionEconomics","core/EngineeringAssets","core/WorkExperience","core/TerrainStepAdvisor","core/TerrainRouteAdvisor","core/TerrainDistress",
+    "core/ActionEconomics","core/EngineeringAssets","core/WorkExperience","core/TerrainStepAdvisor","core/TerrainRouteAdvisor","core/TerrainDistress","core/CommissioningAdvisor","core/ProductionContinuity","core/SurveyRetryMemory",
     "host/SettlementSession","host/TablePlacementPort","host/RestrictedActorPlacement","host/OrganizationCheckpoint","host/NutritionCapability","host/MoveSession",
     "host/PickupSession","host/MiningSession","host/CombatSession",
 )

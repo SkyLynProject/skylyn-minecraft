@@ -1,3 +1,7 @@
+# AR4-12abcd / 0.4.0-alpha.13 — 生产启动与连续性候选
+
+见 [本轮实现](docs/ar4-12abcd/README.md) 与 [实机验收](docs/ar4-12abcd/FIELD-TEST.md)。沿用 Schema 4，完整宿主构建及16人实机对照待验证。
+
 # AR4-11abcd / 0.4.0-alpha.12 — 地形适应与组织脱困联合候选
 
 详见 [本轮实现与实机验收](docs/ar4-11abcd/README.md)。本候选保留 Schema 4；完整宿主构建及实机效果待验证。
