@@ -5,7 +5,7 @@ public final class ReachAdvisorSmoke {
  public static void main(String[] args){
    var from=new Cell(0,64,0);var target=new Cell(4,64,0);
    var q=new ReachAdvisor.Query(from,target,1.6,3,Set.of(),List.of());
-   assert ReachAdvisor.mechanisms().size()==5;
+   assert ReachAdvisor.mechanisms().size()==6;
    assert ReachAdvisor.query("unknown",q).isEmpty();
    var exact=ReachAdvisor.query(ReachAdvisor.EXACT,q).orElseThrow();
    assert exact.size()==1&&exact.get(0).station().equals(target);
@@ -17,6 +17,9 @@ public final class ReachAdvisorSmoke {
    var evidence=new ReachAdvisor.Query(from,target,1.6,3,Set.of(),List.of(a,b,a,worse));
    assert ReachAdvisor.query(ReachAdvisor.HISTORY,evidence).orElseThrow().stream().map(ReachAdvisor.Candidate::station).toList().equals(List.of(a,b,worse));
    assert ReachAdvisor.query(ReachAdvisor.LOCAL,evidence).orElseThrow().stream().map(ReachAdvisor.Candidate::station).toList().equals(List.of(a,b));
+   var placement=ReachAdvisor.query(ReachAdvisor.PLACEMENT,new ReachAdvisor.Query(target,target,1.6,3,Set.of(),List.of(target,b))).orElseThrow();
+   assert placement.stream().noneMatch(c->c.station().equals(target)||c.station().equals(b)||c.station().equals(b.offset(0,-1,0)));
+   assert placement.stream().allMatch(c->c.finalInteractionCandidate()&&c.requiredChecks().contains("body_clear_of_effect"));
    var elevated=target.offset(-2,4,0);
    var support=ReachAdvisor.query(ReachAdvisor.SUPPORT_BASE,new ReachAdvisor.Query(from,elevated,1.6,3,Set.of(),List.of())).orElseThrow();
    assert support.stream().allMatch(c->c.requiredChecks().contains("temporary_terrain_authority"));

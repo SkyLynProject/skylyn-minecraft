@@ -1,0 +1,154 @@
+{
+  "status": "DIAGNOSTIC_ONLY",
+  "autonomy_pass": null,
+  "regression_pass": null,
+  "expected_actors": 16,
+  "reported_actors": 16,
+  "decision_counts": {
+    "ACQUIRE": 71,
+    "resource_trip": 236,
+    "ordinary_survey": 4,
+    "PRODUCE": 19,
+    "district_trip": 36,
+    "ROAD": 37,
+    "PICKUP": 5
+  },
+  "mission_assignments": 72,
+  "mission_terminals": {
+    "PAUSED": 59,
+    "ACCEPTED": 8,
+    "REVOKED": 5
+  },
+  "reported_positive_credit": {
+    "SUPPLY:terrain": 5,
+    "SUPPLY:materials": 10,
+    "INFRASTRUCTURE:shelter": 25,
+    "RECOVER:general": 1
+  },
+  "lead_switches": 185,
+  "missions_with_multiple_leads": 20,
+  "directed_missions": 29,
+  "repeated_directed_waypoints": 18,
+  "successful_zero_credit_directed": 260,
+  "pose_departure_effect_cell_conflicts": 0,
+  "reported_organization_tasks": {
+    "dd8961c3-562a-4526-b52e-af88c40d20f2": {
+      "site": [
+        1,
+        74,
+        22
+      ],
+      "created": 203,
+      "role": "table",
+      "attachments": [
+        {
+          "actor": "8d344427-c9a1-43ad-8bc3-f9c9136de8ef",
+          "mission": "c9057ac3-78cd-47bf-b51f-417cf2cc06b1",
+          "tick": 203
+        },
+        {
+          "actor": "91486f65-5552-4525-8871-b1ae0c6a3e15",
+          "mission": "2396715a-73f5-413f-9a7a-9aabbdac24a9",
+          "tick": 974
+        },
+        {
+          "actor": "ae404428-cd0f-4c12-887d-b5365d703218",
+          "mission": "3365b992-1760-42d8-8563-b9d7c97a9c6a",
+          "tick": 1676
+        },
+        {
+          "actor": "ff309feb-8fa3-4a4c-a5ba-2714898fb19c",
+          "mission": "27872aee-32fa-42ea-9452-0236dd67adcd",
+          "tick": 2291
+        },
+        {
+          "actor": "12ab6330-59b9-4542-bf9d-45c483782e6d",
+          "mission": "1ab383ed-1019-4f22-8626-8fdf42af35ba",
+          "tick": 2782
+        }
+      ]
+    }
+  },
+  "reacquire_after_prior_held": [
+    {
+      "org_task": "dd8961c3-562a-4526-b52e-af88c40d20f2",
+      "prior_carrier": "8d344427-c9a1-43ad-8bc3-f9c9136de8ef",
+      "prior_held_tick": 701,
+      "new_actor": "91486f65-5552-4525-8871-b1ae0c6a3e15",
+      "tick": 974
+    },
+    {
+      "org_task": "dd8961c3-562a-4526-b52e-af88c40d20f2",
+      "prior_carrier": "8d344427-c9a1-43ad-8bc3-f9c9136de8ef",
+      "prior_held_tick": 701,
+      "new_actor": "ae404428-cd0f-4c12-887d-b5365d703218",
+      "tick": 1676
+    },
+    {
+      "org_task": "dd8961c3-562a-4526-b52e-af88c40d20f2",
+      "prior_carrier": "8d344427-c9a1-43ad-8bc3-f9c9136de8ef",
+      "prior_held_tick": 701,
+      "new_actor": "ff309feb-8fa3-4a4c-a5ba-2714898fb19c",
+      "tick": 2291
+    },
+    {
+      "org_task": "dd8961c3-562a-4526-b52e-af88c40d20f2",
+      "prior_carrier": "8d344427-c9a1-43ad-8bc3-f9c9136de8ef",
+      "prior_held_tick": 701,
+      "new_actor": "12ab6330-59b9-4542-bf9d-45c483782e6d",
+      "tick": 2782
+    }
+  ],
+  "effect_cell_arrivals": [
+    {
+      "org_task": "dd8961c3-562a-4526-b52e-af88c40d20f2",
+      "actor": "8d344427-c9a1-43ad-8bc3-f9c9136de8ef",
+      "tick": 771,
+      "site": [
+        1,
+        74,
+        22
+      ]
+    }
+  ],
+  "prepared_closure_events": {},
+  "service_ready_reports": [],
+  "latest_complete_work_time": [
+    {
+      "group": "70f5fef4-4107-45de-b667-9137e7625967",
+      "tick": 2802,
+      "actors": 16,
+      "total_actor_ticks": 41616,
+      "state_ticks": {
+        "DECISION_QUEUE": 536,
+        "NO_LOCAL_OFFER": 19353,
+        "SCOPE_MISMATCH": 410,
+        "RECIPE_PENDING": 4202,
+        "SUPPORT_PENDING": 3393,
+        "UNSUPPORTED_STANCE": 40,
+        "ACTIVE_TASK": 13544,
+        "CANDIDATE_COOLDOWN": 138
+      },
+      "state_shares": {
+        "DECISION_QUEUE": 0.012879661668589004,
+        "NO_LOCAL_OFFER": 0.46503748558246827,
+        "SCOPE_MISMATCH": 0.00985198000768935,
+        "RECIPE_PENDING": 0.10097078046905036,
+        "SUPPORT_PENDING": 0.08153114186851211,
+        "UNSUPPORTED_STANCE": 0.0009611687812379854,
+        "ACTIVE_TASK": 0.32545174932718185,
+        "CANDIDATE_COOLDOWN": 0.00331603229527105
+      }
+    }
+  ],
+  "raw_effect_rows": 0,
+  "raw_state_rows": 0,
+  "verified_facility_closures": null,
+  "observed_production": null,
+  "reported_work_tick_range": [
+    201,
+    2850
+  ],
+  "extraction_errors": 0,
+  "limitations": "Reported events and complete cumulative WORK_TIME snapshots are diagnostic. A held report on a prior actor does not establish current possession. Missing raw effects/state are unmeasured, not zero. Facility closure requires joined raw native block + inventory, registry, mission credit/acceptance and table organization acceptance. No autonomy or regression verdict; compare matched seeded runs and existing independent acceptance gates."
+}

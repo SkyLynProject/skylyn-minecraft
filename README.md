@@ -1,3 +1,7 @@
+# AR4-13abcd / 0.4.0-alpha.14 — 条件闭环与真实成品连续性候选
+
+详见 [本轮实现](docs/ar4-13abcd/README.md)、[1/4/16 人实机验收](docs/ar4-13abcd/FIELD-TEST.md) 与 [历史诊断](docs/ar4-13abcd/AR4-12-LOG-DIAGNOSTIC.json)。保留 Schema 4；完整宿主构建及真实游戏测试未完成。
+
 # AR4-12abcd / 0.4.0-alpha.13 — 生产启动与连续性候选
 
 见 [本轮实现](docs/ar4-12abcd/README.md) 与 [实机验收](docs/ar4-12abcd/FIELD-TEST.md)。沿用 Schema 4，完整宿主构建及16人实机对照待验证。

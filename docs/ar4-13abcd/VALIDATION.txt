@@ -1,0 +1,12 @@
+AR4-13abcd / 0.4.0-alpha.14 development candidate
+Core: 162/162 Java assertion entrypoints passed (including 4 new entrypoints
+and updated ReachAdvisorSmoke).
+Compile method: JDK compiler module (-source 17 -target 17) against installed
+JDK APIs, not --release 17 API compatibility or a full NeoForge host type build.
+Tools: 139/139 Python unittest tests passed including closure false-positive tests.
+Java syntax: 383 core + host source/test files parsed; no syntax errors.
+Version consistency: checked via tools/build_gate.py check_versions.
+Full host build: BLOCKED — offline Gradle wrapper distribution unavailable.
+Candidate JAR, live-world 1/4/16 regression, real protection, mutation, actual
+stock/collision and performance: NOT TESTED in this environment.
+AR4-12 log diagnostic: historical evidence, not AR4-13 validation.

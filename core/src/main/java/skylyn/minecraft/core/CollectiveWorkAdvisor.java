@@ -51,8 +51,15 @@ public final class CollectiveWorkAdvisor {
   * Caller identifies actual admitted readiness, not speculative production.
   * Active missions are not preempted. */
  public static List<Ranked> rankForAssignment(Collection<Bid> bids,Collection<Goal> active,int members){
+  return rankForAssignment(bids,active,members,Set.of());
+ }
+ /** A physically prepared facility with an admitted placement/pose leg is
+  * closer to closure than unrelated work. Escape retains precedence. This
+  * is an idle-member matching preference, not a preemption or effect. */
+ public static List<Ranked> rankForAssignment(Collection<Bid> bids,Collection<Goal> active,int members,Set<String> preparedClosures){
   var ranked=rank(bids,active,members);
-  return ranked.stream().sorted(Comparator.comparingInt((Ranked r)->assignmentTier(r.bid())).reversed()).toList();
+  return ranked.stream().sorted(Comparator.comparingInt((Ranked r)->r.bid().goal().key().equals("INFRASTRUCTURE:escape")?4:
+    r.bid().goal().purpose()==Purpose.FACILITY&&preparedClosures.contains(r.bid().goal().key())?3:assignmentTier(r.bid())).reversed()).toList();
  }
  private static int assignmentTier(Bid b){
   if(b.goal().purpose()==Purpose.SURVEY)return 0;
