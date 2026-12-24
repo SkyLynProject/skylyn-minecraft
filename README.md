@@ -1,3 +1,7 @@
+# AR4-11abcd / 0.4.0-alpha.12 — 地形适应与组织脱困联合候选
+
+详见 [本轮实现与实机验收](docs/ar4-11abcd/README.md)。本候选保留 Schema 4；完整宿主构建及实机效果待验证。
+
 # AR4-11a / 0.4.0-alpha.11 — 地形适应与返程修复候选
 
 参见 `docs/ar4-11a/README.md` 和 `FIELD-TEST.md`。完整宿主编译及实机验收尚未完成。
