@@ -508,10 +508,10 @@ final class SettlementSession {
      group.put("shelter_project_present",g.shelterProject!=null);
      group.put("road_rounds",g.roadRounds);
      group.put("road_history_cells",g.roadHistory.size());
-     if(g.lightProject!=null){
-       var lp=g.lightProject;var seen=new HashMap<VoxelTerrain.Cell,String>();
-       for(var e:lp.entries()){var q=pos(e.work().cell());if(g.level.hasChunkAt(q))seen.put(e.work().cell(),id(g.level.getBlockState(q)));}
-       var audit=lp.audit(seen);
+      if(g.lightProject!=null){
+        var lp=g.lightProject;var lightSeen=new HashMap<VoxelTerrain.Cell,String>();
+        for(var e:lp.entries()){var q=pos(e.work().cell());if(g.level.hasChunkAt(q))lightSeen.put(e.work().cell(),id(g.level.getBlockState(q)));}
+        var audit=lp.audit(lightSeen);
        group.put("lighting",Map.of("id",lp.id().toString(),"total",lp.entries().size(),"placed",lp.count(EngineeringProject.State.PLACED),"intact",audit.intact(),"changed",audit.changed(),"unknown",audit.unknown()));
      }
      if(g.mineSite!=null){
