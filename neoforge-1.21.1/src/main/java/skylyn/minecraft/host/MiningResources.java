@@ -17,7 +17,7 @@ final class MiningResources {
   if(s.is(Blocks.LAPIS_ORE)||s.is(Blocks.DEEPSLATE_LAPIS_ORE))return "minecraft:lapis_lazuli";
   return null;
  }
- static boolean excavation(BlockState s){return !s.hasBlockEntity()&&(s.is(Blocks.GRASS_BLOCK)||s.is(Blocks.DIRT)||s.is(Blocks.STONE)||s.is(Blocks.DEEPSLATE));}
+ static boolean excavation(BlockState s){return !s.hasBlockEntity()&&(s.is(Blocks.GRASS_BLOCK)||s.is(Blocks.DIRT)||s.is(Blocks.STONE)||s.is(Blocks.DEEPSLATE)||clearance(s));}
  static boolean clearance(BlockState s){
   return !s.hasBlockEntity()&&BuiltInRegistries.BLOCK.getKey(s.getBlock()).getNamespace().equals("minecraft")&&
     (s.is(Blocks.DIRT)||s.is(BlockTags.LEAVES)&&s.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)&&!s.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT));

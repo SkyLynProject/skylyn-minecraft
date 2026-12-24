@@ -1,0 +1,46 @@
+{
+  "log": "debug.log",
+  "sha256": "2049a469521d18d59d58bac0b9958c28f042f74f8a12215766c2faa0d40db969",
+  "version": "0.3.0-alpha.8",
+  "lines": 14078,
+  "audit": {
+    "status": "LOG_DIAGNOSTIC_ONLY",
+    "autonomy_pass": null,
+    "raw_state_records": 0,
+    "raw_effect_records": 0,
+    "decision_counts": {
+      "total": 810,
+      "ACQUIRE": 78,
+      "SCOUT": 602,
+      "resource_transit": 409,
+      "survey": 118,
+      "PICKUP": 19,
+      "PRODUCE": 53,
+      "district_transit": 75,
+      "FACILITY": 4,
+      "HAUL": 45,
+      "ROAD": 9
+    },
+    "report_counts": {},
+    "engineering_report_counts": {
+      "MINE_CELL_REMOVED": 6,
+      "MINE_GEOMETRY_OBSERVED": 1
+    },
+    "mine_blocked_reason_reports": {},
+    "mine_return_geometry_reports": {},
+    "lifecycle_report_counts": {},
+    "road_distinct_reported_users": {},
+    "reported_engineering_action_costs": {},
+    "invalid_cost_reports": 0,
+    "distinct_actors_by_report_or_decision_class": {
+      "district_transit": 10,
+      "resource_transit": 15,
+      "survey": 16
+    },
+    "tick_range": [
+      253,
+      3892
+    ],
+    "note": "Decision counts are not actor-time. Missing report categories are unmeasured, not zero effects. Shared-resource reports show attribution at admission, not proof of time saved. Tool receipts require raw effect/stock reconciliation. Engineering counts are reports, not unique builds or native traversal proof. Action cost excludes upstream production; road use is not evidence of time saved."
+  }
+}

@@ -5,7 +5,17 @@ import java.util.function.Predicate;
 /** Historical traversal hints, not a world pathfinder: the host must validate each next local leg.
  * Reverse travel is only a suggestion; blocked segments have a bounded backoff. */
 public final class TravelMemory<P> {
- private record Edge<P>(P from,P to){}
+ public record Traversal<P>(P from,P to,long at){
+  public Traversal{Objects.requireNonNull(from);Objects.requireNonNull(to);if(from.equals(to)||at<0)throw new IllegalArgumentException();}
+ }
+ public List<Traversal<P>> snapshot(int limit){
+  var out=new ArrayList<Traversal<P>>();
+  graph.forEach((from,edges)->edges.forEach((to,link)->{if(link.retry==0)out.add(new Traversal<>(from,to,link.seen));}));
+  return out.stream().sorted(Comparator.comparingLong((Traversal<P> t)->t.at()).reversed()).limit(Math.max(0,Math.min(512,limit))).toList();
+ }
+ public void restoreHints(Collection<Traversal<P>> edges){
+   edges.stream().sorted(Comparator.comparingLong(Traversal<P>::at)).forEach(edge->link(edge.from(),edge.to(),edge.at()));
+ }
  private record Link(long seen,long retry){}
  private final int capacity,degree;
  private final Map<P,LinkedHashMap<P,Link>> graph=new LinkedHashMap<>();

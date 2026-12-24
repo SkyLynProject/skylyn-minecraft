@@ -1,0 +1,14 @@
+{
+  "version": "0.4.0-alpha.6",
+  "parent": "0720d349dfa9150a2b3bfab9b92e64c8e613a124",
+  "core": "PASS",
+  "core_programs": 152,
+  "python": "PASS",
+  "python_tests": 127,
+  "host_build": "BLOCKED",
+  "jar": "UNTESTED",
+  "c2": "UNTESTED",
+  "e1": "UNTESTED",
+  "e2": "UNTESTED",
+  "syntax": "Parsed 360 Java sources; syntax errors=0"
+}
