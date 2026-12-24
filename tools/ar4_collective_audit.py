@@ -11,6 +11,11 @@ def audit(lines):
     engineering=collections.Counter()
     blocked_reasons=collections.Counter()
     route_states=collections.Counter()
+    lifecycle=collections.Counter()
+    road_users=collections.defaultdict(set)
+    engineering_costs=collections.defaultdict(lambda:{"actor_ticks":0,"actions":0,"placed":0})
+    cost_receipts=set()
+    cost_invalid=0
     ticks=[]
     state=raw_effect=0
     for line in lines:
@@ -38,6 +43,21 @@ def audit(lines):
             if event=="MINE_RETURN_GEOMETRY":
                 status=re.search(r"\bstate=(\S+)",tail)
                 if status:route_states[status.group(1)]+=1
+        if event in {"ENGINEERING_ASSET_REVALIDATED","ENGINEERING_MAINTENANCE_NEEDED","ENGINEERING_ROAD_USER","ENGINEERING_ACTION_COST","L0_ECONOMIC_ADVICE","SHARED_TRAVEL_EXPERIENCE"}:
+            lifecycle[event]+=1
+            asset=re.search(r"\basset=(\S+)",tail)
+            if event=="ENGINEERING_ROAD_USER" and asset and "physical_transition=true" in tail:
+                road_users[asset.group(1)].add(actor)
+            if event=="ENGINEERING_ACTION_COST":
+                mcost=re.search(r"\bactor_ticks=(\d+) placed=(true|false) includes_upstream=false",tail)
+                if not asset or not mcost or task in ("none","-") or int(mcost.group(1))>24000:
+                    cost_invalid+=1
+                elif (actor,task) not in cost_receipts:
+                    cost_receipts.add((actor,task))
+                    cost=engineering_costs[asset.group(1)]
+                    cost["actor_ticks"]+=int(mcost.group(1))
+                    cost["actions"]+=1
+                    cost["placed"]+=int(mcost.group(2)=="true")
         if event in LABELS:
             identity=(actor,task,event)
             if identity not in effects:
@@ -47,9 +67,13 @@ def audit(lines):
             "decision_counts":dict(decisions),"report_counts":dict(events),
             "engineering_report_counts":dict(engineering),"mine_blocked_reason_reports":dict(blocked_reasons),
             "mine_return_geometry_reports":dict(route_states),
+            "lifecycle_report_counts":dict(lifecycle),
+            "road_distinct_reported_users":{k:len(s) for k,s in road_users.items()},
+            "reported_engineering_action_costs":dict(engineering_costs),
+            "invalid_cost_reports":cost_invalid,
             "distinct_actors_by_report_or_decision_class":{k:len(v) for k,v in sorted(actors.items())},
             "tick_range":[min(ticks),max(ticks)] if ticks else None,
-            "note":"Decision counts are not actor-time. Missing report categories are unmeasured, not zero effects. Shared-resource reports show attribution at admission, not proof of time saved. Tool receipts require raw effect/stock reconciliation. Engineering counts are reports, not unique builds or native traversal proof."}
+            "note":"Decision counts are not actor-time. Missing report categories are unmeasured, not zero effects. Shared-resource reports show attribution at admission, not proof of time saved. Tool receipts require raw effect/stock reconciliation. Engineering counts are reports, not unique builds or native traversal proof. Action cost excludes upstream production; road use is not evidence of time saved."}
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("log",type=pathlib.Path)
     a=p.parse_args();print(json.dumps(audit(a.log.read_text(encoding="utf-8",errors="replace").splitlines()),indent=2))

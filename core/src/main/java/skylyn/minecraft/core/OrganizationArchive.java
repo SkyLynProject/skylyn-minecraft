@@ -11,7 +11,10 @@ public final class OrganizationArchive {
    public Key{Objects.requireNonNull(group);Objects.requireNonNull(profile);new WorldMemory.Key(sponsor,dimension,anchor);if(radius<24||radius>96)throw new IllegalArgumentException("radius");}
    public static Key from(RecoveryRecord.Identity i){return new Key(i.group(),i.sponsor(),i.dimension(),i.profile(),i.anchor(),i.radius());}
  }
- public record Entry(Key key,long tick,List<FacilityCommitment.Stub> tasks,Map<String,UUID> current,List<WarehouseLedger.Dependency> dependencies,List<OrganizationKnowledge.Assets> assets,ObservedWorldMap.Snapshot map,List<TravelMemory.Traversal<VoxelTerrain.Cell>> routes){
+ public record Entry(Key key,long tick,List<FacilityCommitment.Stub> tasks,Map<String,UUID> current,List<WarehouseLedger.Dependency> dependencies,List<OrganizationKnowledge.Assets> assets,ObservedWorldMap.Snapshot map,List<TravelMemory.Traversal<VoxelTerrain.Cell>> routes,List<EngineeringAssets.Asset> engineering,List<WorkExperience.Sample> experience){
+   public Entry(Key key,long tick,List<FacilityCommitment.Stub> tasks,Map<String,UUID> current,List<WarehouseLedger.Dependency> dependencies,List<OrganizationKnowledge.Assets> assets,ObservedWorldMap.Snapshot map,List<TravelMemory.Traversal<VoxelTerrain.Cell>> routes){
+     this(key,tick,tasks,current,dependencies,assets,map,routes,List.of(),List.of());
+   }
    public Entry(Key key,long tick,List<FacilityCommitment.Stub> tasks,Map<String,UUID> current,List<WarehouseLedger.Dependency> dependencies,List<OrganizationKnowledge.Assets> assets){
      this(key,tick,tasks,current,dependencies,assets,ObservedWorldMap.Snapshot.empty(),List.of());
    }
@@ -19,7 +22,11 @@ public final class OrganizationArchive {
      this(key,tick,tasks,current,dependencies,List.of());
    }
    public Entry{
-     Objects.requireNonNull(key);tasks=List.copyOf(tasks);current=Map.copyOf(current);dependencies=List.copyOf(dependencies);assets=List.copyOf(assets);Objects.requireNonNull(map);routes=List.copyOf(routes);
+     Objects.requireNonNull(key);tasks=List.copyOf(tasks);current=Map.copyOf(current);dependencies=List.copyOf(dependencies);assets=List.copyOf(assets);Objects.requireNonNull(map);routes=List.copyOf(routes);engineering=List.copyOf(engineering);experience=List.copyOf(experience);
+     if(engineering.size()>EngineeringAssets.MAX_ASSETS||engineering.stream().map(EngineeringAssets.Asset::id).distinct().count()!=engineering.size()
+       ||engineering.stream().anyMatch(a->a.at()>tick||!within(key,a.anchor())||a.cells().stream().anyMatch(c->!within(key,c.cell())))
+       ||experience.size()>WorkExperience.MAX||experience.stream().map(WorkExperience.Sample::key).distinct().count()!=experience.size()
+       ||experience.stream().anyMatch(e->e.at()>tick||!within(key,e.key().from())||!within(key,e.key().to())))throw new IllegalArgumentException("foreign engineering or experience");
      if(routes.size()>512||routes.stream().anyMatch(r->r.at()>tick||!within(key,r.from())||!within(key,r.to())||Math.abs((long)r.from().x()-r.to().x())+Math.abs((long)r.from().z()-r.to().z())!=1||Math.abs((long)r.from().y()-r.to().y())>1)
        ||map.facts().stream().anyMatch(e->e.fact().tick()>tick||!within(key,e.cell()))
        ||map.stands().entrySet().stream().anyMatch(e->e.getValue()>tick||!within(key,e.getKey()))
@@ -56,7 +63,7 @@ public final class OrganizationArchive {
    if(entries.size()>MAX_GROUPS)throw new IOException("group limit");
    var b=new ByteArrayOutputStream();var groups=new HashSet<UUID>();
    try(var o=new DataOutputStream(b)){
-     o.writeInt(0x534C4F41);o.writeInt(3);o.writeInt(entries.size());
+     o.writeInt(0x534C4F41);o.writeInt(4);o.writeInt(entries.size());
      for(var e:entries){
        var k=e.key();if(!groups.add(k.group()))throw new IOException("duplicate group");
        uuid(o,k.group());uuid(o,k.sponsor());o.writeUTF(k.dimension());o.writeUTF(k.profile().name());pos(o,k.anchor());o.writeInt(k.radius());o.writeLong(e.tick());
@@ -87,6 +94,15 @@ public final class OrganizationArchive {
        for(var fact:e.map().facts()){cell(o,fact.cell());o.writeUTF(fact.fact().block());uuid(o,fact.fact().observer());o.writeLong(fact.fact().tick());}
        times(o,e.map().stands());times(o,e.map().surveyed());
        o.writeInt(e.routes().size());for(var route:e.routes()){cell(o,route.from());cell(o,route.to());o.writeLong(route.at());}
+       o.writeInt(e.engineering().size());
+       for(var a:e.engineering()){
+         uuid(o,a.id());o.writeUTF(a.kind().name());cell(o,a.anchor());o.writeLong(a.at());o.writeBoolean(a.constructionComplete());
+         o.writeInt(a.cells().size());for(var c:a.cells()){cell(o,c.cell());o.writeUTF(c.requirement().name());o.writeUTF(c.expected());}
+       }
+       o.writeInt(e.experience().size());
+       for(var x:e.experience()){
+         o.writeUTF(x.key().purpose());o.writeUTF(x.key().kind());cell(o,x.key().from());cell(o,x.key().to());uuid(o,x.observer());o.writeLong(x.at());o.writeInt(x.attempts());o.writeInt(x.successes());o.writeLong(x.totalTicks());
+       }
        if(b.size()>MAX_FILE-8)throw new IOException("archive limit");
      }
    }
@@ -99,7 +115,7 @@ public final class OrganizationArchive {
    if(crc.getValue()!=new DataInputStream(new ByteArrayInputStream(bytes,bytes.length-8,8)).readLong())throw new IOException("checksum");
    try(var i=new DataInputStream(new ByteArrayInputStream(bytes,0,bytes.length-8))){
      if(i.readInt()!=0x534C4F41)throw new IOException("schema");
-     int version=i.readInt();if(version!=1&&version!=2&&version!=3)throw new IOException("schema");
+     int version=i.readInt();if(version!=1&&version!=2&&version!=3&&version!=4)throw new IOException("schema");
      int n=count(i,MAX_GROUPS);var entries=new ArrayList<Entry>();var groups=new HashSet<UUID>();
      for(int j=0;j<n;j++){
        var k=new Key(uuid(i),uuid(i),i.readUTF(),DelegationProfile.valueOf(i.readUTF()),pos(i),i.readInt());long tick=i.readLong();
@@ -132,7 +148,22 @@ public final class OrganizationArchive {
          map=new ObservedWorldMap.Snapshot(facts,times(i,ObservedWorldMap.ARCHIVE_STANDS),times(i,ObservedWorldMap.ARCHIVE_SECTORS));
          int nroutes=count(i,512);for(int q=0;q<nroutes;q++)routes.add(new TravelMemory.Traversal<>(cell(i),cell(i),i.readLong()));
        }
-       entries.add(new Entry(k,tick,tasks,current,deps,assets,map,routes));
+       var engineering=new ArrayList<EngineeringAssets.Asset>();var experience=new ArrayList<WorkExperience.Sample>();
+       if(version>=4){
+         int ne=count(i,EngineeringAssets.MAX_ASSETS);
+         for(int q=0;q<ne;q++){
+           var id=uuid(i);var kind=EngineeringAssets.Kind.valueOf(i.readUTF());var anchor=cell(i);long at=i.readLong();boolean complete=i.readBoolean();
+           var cells=new ArrayList<EngineeringAssets.CellSpec>();int nc=count(i,EngineeringAssets.MAX_CELLS);
+           for(int t=0;t<nc;t++)cells.add(new EngineeringAssets.CellSpec(cell(i),EngineeringAssets.Requirement.valueOf(i.readUTF()),i.readUTF()));
+           engineering.add(new EngineeringAssets.Asset(id,kind,anchor,at,complete,cells));
+         }
+         int nx=count(i,WorkExperience.MAX);
+         for(int q=0;q<nx;q++){
+           var key=new WorkExperience.Key(i.readUTF(),i.readUTF(),cell(i),cell(i));
+           experience.add(new WorkExperience.Sample(key,uuid(i),i.readLong(),i.readInt(),i.readInt(),i.readLong()));
+         }
+       }
+       entries.add(new Entry(k,tick,tasks,current,deps,assets,map,routes,engineering,experience));
      }
      if(i.available()!=0)throw new IOException("trailing data");return List.copyOf(entries);
    }catch(RuntimeException ex){throw new IOException("invalid archive",ex);}

@@ -10,8 +10,11 @@ public final class WorkDirector {
  }
  public record Decision(Offer offer,double score){}
  public static Optional<Decision> choose(Collection<Offer> offers,Set<String> cooling){
+   return choose(offers,cooling,o->o.benefit/(1+o.effort));
+ }
+ public static Optional<Decision> choose(Collection<Offer> offers,Set<String> cooling,java.util.function.ToDoubleFunction<Offer> score){
    return offers.stream().filter(o->o.observed&&o.authorized&&!cooling.contains(o.identity())&&o.benefit>0)
-     .map(o->new Decision(o,o.benefit/(1+o.effort)))
+     .map(o->new Decision(o,score.applyAsDouble(o))).filter(d->Double.isFinite(d.score())&&d.score()>0)
      .max(Comparator.comparingDouble(Decision::score).thenComparing(d->d.offer.identity()));
  }
  /** Bounded semantic sampling of an already ordered candidate list.

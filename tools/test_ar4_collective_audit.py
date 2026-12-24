@@ -23,4 +23,13 @@ class CollectiveAudit(unittest.TestCase):
         self.assertEqual(r["mine_return_geometry_reports"],{"USABLE_GEOMETRY":1})
         self.assertEqual(r["engineering_report_counts"]["L2_BASE_TEMPLATE_SELECTED"],1)
         self.assertIsNone(r["autonomy_pass"])
+    def test_lifecycle_cost_and_use(self):
+        cost=row("ENGINEERING_ACTION_COST","asset=p actor_ticks=40 placed=true includes_upstream=false")
+        use=row("ENGINEERING_ROAD_USER","asset=p physical_transition=true saved_ticks=unknown")
+        r=audit([cost,cost,use,use,row("ENGINEERING_ROAD_USER","asset=p physical_transition=true saved_ticks=unknown",actor="b"),
+                 row("ENGINEERING_ACTION_COST","asset=p actor_ticks=999999 placed=true includes_upstream=false",task="z")])
+        self.assertEqual(r["reported_engineering_action_costs"]["p"],{"actor_ticks":40,"actions":1,"placed":1})
+        self.assertEqual(r["road_distinct_reported_users"]["p"],2)
+        self.assertEqual(r["invalid_cost_reports"],1)
+        self.assertIsNone(r["autonomy_pass"])
 if __name__=="__main__":unittest.main()

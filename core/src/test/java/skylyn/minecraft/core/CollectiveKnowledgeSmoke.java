@@ -6,8 +6,8 @@ import java.util.zip.CRC32;
 import skylyn.minecraft.core.VoxelTerrain.Cell;
 public final class CollectiveKnowledgeSmoke {
  static byte[] legacyV2(OrganizationArchive.Entry e)throws Exception{
-   byte[] b=OrganizationArchive.encode(List.of(e)); // empty map/routes => four zero counts
-   byte[] data=Arrays.copyOf(b,b.length-8-16);data[7]=2;
+   byte[] b=OrganizationArchive.encode(List.of(e)); // empty map/routes/engineering/experience => six zero counts
+   byte[] data=Arrays.copyOf(b,b.length-8-24);data[7]=2;
    var crc=new CRC32();crc.update(data);
    var out=new ByteArrayOutputStream();out.write(data);
    try(var d=new DataOutputStream(out)){d.writeLong(crc.getValue());}return out.toByteArray();
