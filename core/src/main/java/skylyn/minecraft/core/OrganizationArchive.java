@@ -11,10 +11,13 @@ public final class OrganizationArchive {
    public Key{Objects.requireNonNull(group);Objects.requireNonNull(profile);new WorldMemory.Key(sponsor,dimension,anchor);if(radius<24||radius>96)throw new IllegalArgumentException("radius");}
    public static Key from(RecoveryRecord.Identity i){return new Key(i.group(),i.sponsor(),i.dimension(),i.profile(),i.anchor(),i.radius());}
  }
- public record Entry(Key key,long tick,List<FacilityCommitment.Stub> tasks,Map<String,UUID> current,List<WarehouseLedger.Dependency> dependencies){
+ public record Entry(Key key,long tick,List<FacilityCommitment.Stub> tasks,Map<String,UUID> current,List<WarehouseLedger.Dependency> dependencies,List<OrganizationKnowledge.Assets> assets){
+   public Entry(Key key,long tick,List<FacilityCommitment.Stub> tasks,Map<String,UUID> current,List<WarehouseLedger.Dependency> dependencies){
+     this(key,tick,tasks,current,dependencies,List.of());
+   }
    public Entry{
-     Objects.requireNonNull(key);tasks=List.copyOf(tasks);current=Map.copyOf(current);dependencies=List.copyOf(dependencies);
-     if(tick<0||tasks.size()>4096||dependencies.size()>4096)throw new IllegalArgumentException("entry bounds");
+     Objects.requireNonNull(key);tasks=List.copyOf(tasks);current=Map.copyOf(current);dependencies=List.copyOf(dependencies);assets=List.copyOf(assets);
+     if(tick<0||tasks.size()>4096||dependencies.size()>4096||assets.size()>OrganizationKnowledge.MAX_MEMBERS||assets.stream().anyMatch(a->a.at()>tick)||assets.stream().map(OrganizationKnowledge.Assets::actor).distinct().count()!=assets.size())throw new IllegalArgumentException("entry bounds");
      if(tasks.stream().anyMatch(t->!t.site().world().equals(key.dimension())||t.role().length()>64||t.item().length()>128||t.reason().length()>512))throw new IllegalArgumentException("foreign site");
      FacilityCommitment.restore(tasks,current);new WarehouseLedger().restoreHistory(dependencies);
      var ids=new HashSet<UUID>();for(var t:tasks)ids.add(t.id());
@@ -32,7 +35,7 @@ public final class OrganizationArchive {
    if(entries.size()>MAX_GROUPS)throw new IOException("group limit");
    var b=new ByteArrayOutputStream();var groups=new HashSet<UUID>();
    try(var o=new DataOutputStream(b)){
-     o.writeInt(0x534C4F41);o.writeInt(1);o.writeInt(entries.size());
+     o.writeInt(0x534C4F41);o.writeInt(2);o.writeInt(entries.size());
      for(var e:entries){
        var k=e.key();if(!groups.add(k.group()))throw new IOException("duplicate group");
        uuid(o,k.group());uuid(o,k.sponsor());o.writeUTF(k.dimension());o.writeUTF(k.profile().name());pos(o,k.anchor());o.writeInt(k.radius());o.writeLong(e.tick());
@@ -46,6 +49,19 @@ public final class OrganizationArchive {
        for(var d:e.dependencies()){
          uuid(o,d.id());uuid(o,d.task());uuid(o,d.store());o.writeUTF(d.item());o.writeInt(d.required());o.writeInt(d.deposited());o.writeInt(d.received());o.writeLong(d.expires());o.writeUTF(d.state());
        }
+       o.writeInt(e.assets().size());
+       for(var a:e.assets()){
+         uuid(o,a.actor());uuid(o,a.generation());o.writeLong(a.at());optional(o,a.mission());optional(o,a.task());
+         var withdrawal=a.withdrawal();o.writeBoolean(withdrawal!=null);
+         if(withdrawal!=null){uuid(o,withdrawal.claim());uuid(o,withdrawal.store());o.writeUTF(withdrawal.item());o.writeInt(withdrawal.quantity());o.writeLong(withdrawal.expires());}
+         o.writeInt(a.capabilities().size());for(var capability:new TreeSet<>(a.capabilities()))o.writeUTF(capability);
+         o.writeInt(a.slots().size());
+         for(var slot:a.slots()){
+           o.writeUTF(slot.location());o.writeUTF(slot.item());o.writeInt(slot.count());o.writeInt(slot.damage());o.writeInt(slot.maxDamage());
+           o.writeUTF(slot.detail().name());o.writeUTF(slot.data());
+           if(b.size()>MAX_FILE-8)throw new IOException("archive limit");
+         }
+       }
        if(b.size()>MAX_FILE-8)throw new IOException("archive limit");
      }
    }
@@ -57,7 +73,8 @@ public final class OrganizationArchive {
    var crc=new CRC32();crc.update(bytes,0,bytes.length-8);
    if(crc.getValue()!=new DataInputStream(new ByteArrayInputStream(bytes,bytes.length-8,8)).readLong())throw new IOException("checksum");
    try(var i=new DataInputStream(new ByteArrayInputStream(bytes,0,bytes.length-8))){
-     if(i.readInt()!=0x534C4F41||i.readInt()!=1)throw new IOException("schema");
+     if(i.readInt()!=0x534C4F41)throw new IOException("schema");
+     int version=i.readInt();if(version!=1&&version!=2)throw new IOException("schema");
      int n=count(i,MAX_GROUPS);var entries=new ArrayList<Entry>();var groups=new HashSet<UUID>();
      for(int j=0;j<n;j++){
        var k=new Key(uuid(i),uuid(i),i.readUTF(),DelegationProfile.valueOf(i.readUTF()),pos(i),i.readInt());long tick=i.readLong();
@@ -70,7 +87,20 @@ public final class OrganizationArchive {
        var current=new HashMap<String,UUID>();int nr=count(i,16);for(int z=0;z<nr;z++)if(current.putIfAbsent(i.readUTF(),uuid(i))!=null)throw new IOException("duplicate role");
        var deps=new ArrayList<WarehouseLedger.Dependency>();int nd=count(i,4096);
        for(int z=0;z<nd;z++)deps.add(new WarehouseLedger.Dependency(uuid(i),uuid(i),uuid(i),i.readUTF(),i.readInt(),i.readInt(),i.readInt(),i.readLong(),null,null,i.readUTF()));
-       entries.add(new Entry(k,tick,tasks,current,deps));
+       var assets=new ArrayList<OrganizationKnowledge.Assets>();
+       if(version>=2){
+         int na=count(i,OrganizationKnowledge.MAX_MEMBERS);
+         for(int z=0;z<na;z++){
+           UUID actor=uuid(i),generation=uuid(i);long at=i.readLong();UUID mission=optional(i),task=optional(i);
+           var withdrawal=i.readBoolean()?new OrganizationKnowledge.Withdrawal(uuid(i),uuid(i),i.readUTF(),i.readInt(),i.readLong()):null;
+           var capabilities=new HashSet<String>();int nc=count(i,32);
+           for(int q=0;q<nc;q++)if(!capabilities.add(i.readUTF()))throw new IOException("duplicate capability");
+           var slots=new ArrayList<OrganizationKnowledge.Slot>();int ns=count(i,OrganizationKnowledge.MAX_SLOTS);
+           for(int q=0;q<ns;q++)slots.add(new OrganizationKnowledge.Slot(i.readUTF(),i.readUTF(),i.readInt(),i.readInt(),i.readInt(),OrganizationKnowledge.Detail.valueOf(i.readUTF()),i.readUTF()));
+           assets.add(new OrganizationKnowledge.Assets(actor,generation,at,slots,capabilities,mission,task,withdrawal));
+         }
+       }
+       entries.add(new Entry(k,tick,tasks,current,deps,assets));
      }
      if(i.available()!=0)throw new IOException("trailing data");return List.copyOf(entries);
    }catch(RuntimeException ex){throw new IOException("invalid archive",ex);}

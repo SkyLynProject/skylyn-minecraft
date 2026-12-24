@@ -18,6 +18,10 @@ public final class HeatWork {
  public UUID id(){return id;}public UUID actor(){return actor;}public UUID mission(){return mission;}public Spec spec(){return spec;}public State state(){return state;}
  public long deadline(){return deadline;}
  public boolean due(long now){return (state==State.WAITING||state==State.READY)&&now>=nextCheck&&now<=deadline;}
+ /** Admission to an inspection attempt, not permission to credit output. */
+ public boolean mayInspect(UUID operator,UUID parent,long now){
+  return actor.equals(operator)&&Objects.equals(mission,parent)&&due(now);
+ }
  public void expire(long now){if((state==State.WAITING||state==State.READY)&&now>deadline)state=State.ABANDONED;}
  public State inspect(UUID operator,boolean sameFacility,int inputCount,int outputCount,int remainingFuel,long now){
   expire(now);if(!actor.equals(operator)||!due(now))return state;

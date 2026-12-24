@@ -1,0 +1,66 @@
+{
+  "mode": "HISTORICAL_LABELS_ONLY",
+  "tick_range": [
+    255,
+    3646
+  ],
+  "distinct_reported_actors": 16,
+  "decisions": {
+    "SCOUT": 423,
+    "ACQUIRE": 14,
+    "PICKUP": 17,
+    "PRODUCE": 38,
+    "FACILITY": 1
+  },
+  "idle_reason_reports": {
+    "NO_LOCAL_OFFER": 142,
+    "SCOPE_MISMATCH": 266,
+    "CANDIDATE_COOLDOWN": 2
+  },
+  "mission_progress_labels": {
+    "SURVEY_MAP_ONLY": 147,
+    "SURVEY_GAIN": 6,
+    "PARTIAL_CONFIRMED": 9,
+    "EXPEDITION_APPROACH": 197,
+    "PICKUP_BLOCKED": 16,
+    "INSUFFICIENT_EVIDENCE": 23,
+    "SURVEY_NO_NEW_EVIDENCE": 31,
+    "EXPEDITION_INSUFFICIENT_EVIDENCE": 9,
+    "COMPLETED": 5,
+    "APPROACH_INSUFFICIENT_EVIDENCE": 1,
+    "NATIVE_CRAFT_OBSERVED": 36,
+    "DISTRICT_APPROACH": 1,
+    "PLACED": 1,
+    "INTENT_AUTHORITY_CHANGED": 2,
+    "STATION_APPROACH_FAILED": 1
+  },
+  "mission_acceptance_labels": {
+    "SURVEY:frontier": 3,
+    "RECOVER:materials": 3,
+    "FACILITY:table": 1,
+    "EQUIP:basic_pick": 2,
+    "EQUIP:weapon": 4
+  },
+  "first_reported_table_tick": 1666,
+  "before_table_decisions": {
+    "SCOUT": 274,
+    "ACQUIRE": 12,
+    "PICKUP": 12,
+    "PRODUCE": 2,
+    "FACILITY": 1
+  },
+  "at_or_after_table_decisions": {
+    "SCOUT": 149,
+    "PRODUCE": 36,
+    "ACQUIRE": 2,
+    "PICKUP": 5
+  },
+  "recipe_grace_reports": 652,
+  "tree_stem_reports": 0,
+  "raw_effect_records": 0,
+  "raw_state_records": 0,
+  "ordered_skill_chain": null,
+  "autonomy_pass": null,
+  "note": "Reports, not durations, unique failures or independently measured effects. Missing records are not zero effects.",
+  "sha256": "417b75f7aa9310eb5c30d6b8b405a16deb64171717c3e10b4883c861eceba914"
+}

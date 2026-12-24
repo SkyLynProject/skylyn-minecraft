@@ -1,0 +1,64 @@
+{
+  "architecture_parent": "104df83367738907a82caf7fe10543183c2123cb",
+  "parent_archive_sha256": "fa080b3be9221f4e959142781b01370d985034eafeb925052bae9df624617be2",
+  "runtime_version": "0.2.0-alpha.9.5",
+  "normative_design_archive_sha256": "088fffd09e1f8e0096ff0e10cfdd73ef32569e9e5fe8b0f5d32c436f0ff9b478",
+  "git_baselines": [
+    {
+      "label": "M60b",
+      "commit": "e1f1e5e1c812dabab942130bc79bff53fc61f170",
+      "tree": "6e61b2dcbd1e46492f9c2b664c7ea0236b981ec9",
+      "settlement_lines": 505,
+      "runtime_status": "CAPABILITY_REFERENCE_REQUIRES_REPLAY"
+    },
+    {
+      "label": "M60c",
+      "commit": "1138578778a85ee3c06e5bbadd6d24a82ed0a375",
+      "tree": "5d18346020191b3ffcdd4f89f460c3feecf971d5",
+      "settlement_lines": 574,
+      "runtime_status": "CAPABILITY_REFERENCE_REQUIRES_REPLAY"
+    },
+    {
+      "label": "M76a",
+      "commit": "cd1721afed18f6e001cca447baf52e6a84067948",
+      "tree": "b085cc6c5abe407bdbf87895f43c273c0890c125",
+      "settlement_lines": 3545,
+      "runtime_status": "CAPABILITY_REFERENCE_REQUIRES_REPLAY"
+    },
+    {
+      "label": "M76e",
+      "commit": "70a2da0b4f631e1f6716a74cfb22258d6868ad39",
+      "tree": "4d425918e326ce0cee534c0dc5c6d928a0cd1629",
+      "settlement_lines": 4005,
+      "runtime_status": "CAPABILITY_REFERENCE_REQUIRES_REPLAY"
+    },
+    {
+      "label": "AR2-09f",
+      "commit": "104df83367738907a82caf7fe10543183c2123cb",
+      "tree": "b9a104fb26b1bff81afbc703cdfb74f640db712e",
+      "settlement_lines": 5164,
+      "runtime_status": "HISTORICAL_FAILURE_OBSERVATION"
+    }
+  ],
+  "source_references": [
+    {
+      "archive": "vera20k-ap120.zip",
+      "sha256": "287c7488f9d7ee124a0163d156e8f078c1916842c219166a77d381d1988cd4a4",
+      "status": "SOURCE_OR_REPORT_REVIEW_ONLY"
+    },
+    {
+      "archive": "vera20k-skylyn-native.zip",
+      "sha256": "82c90ba09867a614f9b2f4989b0714711da7672bc049b86deb8bd8f627363a1b",
+      "status": "SOURCE_OR_REPORT_REVIEW_ONLY"
+    },
+    {
+      "archive": "skylyn-sc2-rc85c-handoff-20261224.zip",
+      "sha256": "1f1500cb1eb2edbf2a4f41f47ff4782c1bbac48b9af3db8dcc8e0345d00ffd8f",
+      "status": "SOURCE_OR_REPORT_REVIEW_ONLY"
+    }
+  ],
+  "historical_m60b_log_sha256": "1ac50da4a2b744677fc5206f7cbf34bbb66c0063c861b7968bffcdd20fa0bbcb",
+  "historical_m60b_raw_work_records": 0,
+  "historical_09f_log_sha256": "417b75f7aa9310eb5c30d6b8b405a16deb64171717c3e10b4883c861eceba914",
+  "controlled_comparison": "UNTESTED"
+}

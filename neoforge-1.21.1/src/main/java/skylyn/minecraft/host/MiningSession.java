@@ -15,7 +15,7 @@ import skylyn.minecraft.core.MiningProgress;
 import skylyn.minecraft.core.CapabilityProcess;
 /** Operator-only vanilla log experiment. No player proxy or automatic loot insertion. */
 final class MiningSession implements AutoCloseable {
- private record Job(SkyLynMod.Actor actor,ServerLevel level,BlockPos pos,BlockState original,Future<MiningAdvisor.Estimate> estimate,skylyn.minecraft.core.ResourceClaims.Claim claim,int slot,net.minecraft.world.item.ItemStack tool,skylyn.minecraft.core.ActionGate.Ticket ticket,boolean support,java.util.function.BooleanSupplier permitted,CapabilityProcess process){}
+ private record Job(SkyLynMod.Actor actor,ServerLevel level,BlockPos pos,BlockState original,Future<MiningAdvisor.Estimate> estimate,skylyn.minecraft.core.ResourceClaims.Claim claim,int slot,net.minecraft.world.item.ItemStack tool,skylyn.minecraft.core.ActionGate.Ticket ticket,boolean support,boolean clearance,java.util.function.BooleanSupplier permitted,CapabilityProcess process){}
  private final Map<UUID,Job> jobs=new LinkedHashMap<>();
  private final Map<UUID,MiningProgress> progress=new HashMap<>();
  private final Map<UUID,Integer> crackStages=new HashMap<>();
@@ -40,27 +40,30 @@ final class MiningSession implements AutoCloseable {
  private long tick;
  private final skylyn.minecraft.core.ActionGate gate=new skylyn.minecraft.core.ActionGate();
  MiningSession(ExecutorService worker){this.worker=Objects.requireNonNull(worker);}
- private boolean valid(SkyLynMod.Actor a,ServerLevel l,BlockPos p,BlockState original,boolean support,java.util.function.BooleanSupplier permitted){
+ private boolean valid(SkyLynMod.Actor a,ServerLevel l,BlockPos p,BlockState original,boolean support,boolean clearance,java.util.function.BooleanSupplier permitted){
    if(!permitted.getAsBoolean()||!a.isAlive()||a.isRemoved()||a.level()!=l||l.getEntity(a.getUUID())!=a||!a.onGround()||a.isInWater()||!a.getMainHandItem().isEmpty()||!a.getActiveEffects().isEmpty())return false;
    if(!l.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING)||!l.hasChunkAt(p)||!l.getWorldBorder().isWithinBounds(p)||a.getEyePosition().distanceToSqr(Vec3.atCenterOf(p))>9)return false;
    if(!MiningAuthority.allowed(a,l,p)||!support&&TemporarySupportSession.protects(l,p))return false;
-   if(!l.getBlockState(p).equals(original)||!(support?TemporarySupportSession.material(original):MiningResources.allowed(original)))return false;
+   if(!l.getBlockState(p).equals(original)||!(support?TemporarySupportSession.material(original):clearance?MiningResources.clearance(original):MiningResources.allowed(original)))return false;
    if(!BuiltInRegistries.BLOCK.getKey(original.getBlock()).getNamespace().equals("minecraft"))return false;
    var hit=l.clip(new ClipContext(a.getEyePosition(),Vec3.atCenterOf(p),ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,a));
    return hit.getType()==HitResult.Type.BLOCK&&hit instanceof BlockHitResult b&&b.getBlockPos().equals(p);
  }
  boolean assign(SkyLynMod.Actor a,BlockPos p){return assign(a,p,skylyn.minecraft.core.ToolAdvisor.Policy.delegated());}
  boolean assign(SkyLynMod.Actor a,BlockPos p,skylyn.minecraft.core.ToolAdvisor.Policy policy){
-   return assign(a,p,policy,false,()->true);
+   return assign(a,p,policy,false,false,()->true);
  }
  boolean assignSupport(SkyLynMod.Actor a,BlockPos p,skylyn.minecraft.core.ToolAdvisor.Policy policy,java.util.function.BooleanSupplier permitted){
-   return assign(a,p,policy,true,permitted);
+   return assign(a,p,policy,true,false,permitted);
  }
- private boolean assign(SkyLynMod.Actor a,BlockPos p,skylyn.minecraft.core.ToolAdvisor.Policy policy,boolean support,java.util.function.BooleanSupplier permitted){
+ boolean assignClearance(SkyLynMod.Actor a,BlockPos p,skylyn.minecraft.core.ToolAdvisor.Policy policy,java.util.function.BooleanSupplier permitted){
+   return assign(a,p,policy,false,true,permitted);
+ }
+ private boolean assign(SkyLynMod.Actor a,BlockPos p,skylyn.minecraft.core.ToolAdvisor.Policy policy,boolean support,boolean clearance,java.util.function.BooleanSupplier permitted){
    stop(a);
    if(!(a.level() instanceof ServerLevel l)||!l.hasChunkAt(p))return false;
    var state=l.getBlockState(p);
-   if(!valid(a,l,p,state,support,permitted))return false;
+   if(!valid(a,l,p,state,support,clearance,permitted))return false;
    int slot=-1;
    var tool=net.minecraft.world.item.ItemStack.EMPTY;
    {
@@ -81,7 +84,7 @@ final class MiningSession implements AutoCloseable {
    if(claim.isEmpty())return false;
    try{
      var future=CompletableFuture.completedFuture(MiningAdvisor.estimate(evidence));
-     jobs.put(a.getUUID(),new Job(a,l,p.immutable(),state,future,claim.get(),slot,tool,gate.issue(a.getUUID(),claim.get().task(),claim.get().epoch(),tick+1200),support,permitted,new CapabilityProcess(a.getUUID(),"skylyn:break_block",l.dimension().location()+":"+p.toShortString(),tick)));statuses.put(a.getUUID(),"PLANNING");return true;
+     jobs.put(a.getUUID(),new Job(a,l,p.immutable(),state,future,claim.get(),slot,tool,gate.issue(a.getUUID(),claim.get().task(),claim.get().epoch(),tick+1200),support,clearance,permitted,new CapabilityProcess(a.getUUID(),"skylyn:break_block",l.dimension().location()+":"+p.toShortString(),tick)));statuses.put(a.getUUID(),"PLANNING");return true;
    }catch(RejectedExecutionException ex){claims.release(claim.get());return false;}
  }
  void stop(SkyLynMod.Actor a){
@@ -105,7 +108,7 @@ final class MiningSession implements AutoCloseable {
    tick++;claims.expire(tick);
    for(var j:List.copyOf(jobs.values())){
      var id=j.actor.getUUID();
-     if((j.slot>=0&&!j.actor.inventory().sameTool(j.slot,j.tool))||!claims.valid(j.claim,tick)||!valid(j.actor,j.level,j.pos,j.original,j.support,j.permitted)){terminal(j,CapabilityProcess.State.BLOCKED,"INVALIDATED");continue;}
+     if((j.slot>=0&&!j.actor.inventory().sameTool(j.slot,j.tool))||!claims.valid(j.claim,tick)||!valid(j.actor,j.level,j.pos,j.original,j.support,j.clearance,j.permitted)){terminal(j,CapabilityProcess.State.BLOCKED,"INVALIDATED");continue;}
      var p=progress.get(id);
      if(p==null){
        if(!j.estimate.isDone())continue;
@@ -130,7 +133,7 @@ final class MiningSession implements AutoCloseable {
        try {
        var beforeDrops=nearbyDrops(j.level,j.pos);
        var result=MiningExecution.run(j.actor,j.level,j.pos,j.original,
-         ()->claims.valid(j.claim,tick)&&valid(j.actor,j.level,j.pos,j.original,j.support,j.permitted)&&(j.slot<0||j.actor.inventory().sameTool(j.slot,j.tool)),
+         ()->claims.valid(j.claim,tick)&&valid(j.actor,j.level,j.pos,j.original,j.support,j.clearance,j.permitted)&&(j.slot<0||j.actor.inventory().sameTool(j.slot,j.tool)),
          ()->{
            var drops=j.slot<0?java.util.List.<net.minecraft.world.item.ItemStack>of():net.minecraft.world.level.block.Block.getDrops(j.original,j.level,j.pos,null,j.actor,j.tool);
            boolean accepted=j.level.destroyBlock(j.pos,j.slot<0,j.actor);

@@ -51,7 +51,7 @@ def create_fixture(plan,folder,jar):
 
 def evidence_bundle(out):
     # Explicit allowlist; do not archive world data, copied libraries, or configuration secrets.
-    files=[out/"suite-plan.json",out/"suite-results.json",out/"build.log"]
+    files=[out/"suite-plan.json",out/"suite-results.json",out/"build.log",out/"build-receipt.json"]
     for folder in (out/"runs").glob("*/*"):
         if folder.is_dir():
             files.extend(folder/name for name in ("manifest.json","summary.json","measurement.log","server.log","playability.json","state.jsonl"))
@@ -74,9 +74,11 @@ def main():
     ap.add_argument("--port",type=int,default=25575)
     ap.add_argument("--repeats",type=int,default=1)
     ap.add_argument("--execute-disposable-worlds",action="store_true")
-    ap.add_argument("--actor-counts",choices=("all","4,16","4","16"),default="all",help="Run selected normal-world scales; default retains 1/4/16")
+    ap.add_argument("--actor-counts",choices=("all","1","4,16","4","16"),default="all",help="Run selected normal-world scales; default retains 1/4/16")
+    ap.add_argument("--require-clean-source",action="store_true",help="Require source-locked rebuild")
     a=ap.parse_args()
     try:
+        if a.require_clean_source and a.use_built_jar:raise ValueError("Recovery gate cannot reuse an unbound JAR")
         plan=preflight(a.template,a.output,a.seed,a.ticks,a.heap_gb,a.port,a.repeats,a.x,a.z)
         if a.actor_counts!="all":
             selected={int(x) for x in a.actor_counts.split(",")}
@@ -87,7 +89,8 @@ def main():
         plan["java_version"]=subprocess.run([java,"-version"],capture_output=True,text=True,check=True).stderr
         out=pathlib.Path(plan["output"]);out.mkdir(parents=True,exist_ok=False)
         (out/"suite-plan.json").write_text(json.dumps(plan,indent=2),encoding="utf-8")
-        cmd=[sys.executable,str(ROOT/"tools/build_gate.py")]
+        cmd=[sys.executable,str(ROOT/"tools/build_gate.py"),"--receipt",str(out/"build-receipt.json")]
+        if a.require_clean_source:cmd.append("--require-clean-source")
         if a.use_built_jar:cmd.append("--verify-only")
         else:cmd+=["--gradle",a.gradle]+(["--offline"] if a.offline else [])
         with (out/"build.log").open("w",encoding="utf-8") as log:

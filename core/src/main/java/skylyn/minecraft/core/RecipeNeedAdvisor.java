@@ -83,6 +83,14 @@ public final class RecipeNeedAdvisor {
    }
    return Collections.unmodifiableMap(hints);
   }
+  /** Immediate native recipe ingredient evidence, including a currently
+   * unavailable station. This is only a relevance hint, never executable. */
+  public Set<String> inputs(String output){
+   var keys=new TreeSet<String>();
+   for(var recipe:byOutput.getOrDefault(output,List.of()))
+     for(var in:recipe.inputs())keys.addAll(in.alternatives());
+   return Collections.unmodifiableSet(keys);
+  }
   public int overlap(String output,Set<String> present){
    int best=0;for(var r:byOutput.getOrDefault(output,List.of())){
     int v=0;for(var in:r.inputs())if(in.alternatives().stream().anyMatch(present::contains))v++;
@@ -126,6 +134,33 @@ public final class RecipeNeedAdvisor {
   var trace=CapabilitySequence.verify(actions,stock,facts);
   if(!trace.feasible()||previous.status()==Status.FOUND&&trace.stock().getOrDefault(previous.root().item(),0)<previous.root().count())return Optional.empty();
   return Optional.of(new Advice(previous.revision(),previous.root(),previous.status(),previous.steps(),previous.missing(),previous.explored(),trace.heldRequired()));
+ }
+ /** Replace depleted/missing acquisition source identities by current
+  * equivalent observed sources. Counts remain bounded by each source;
+  * this is a candidate repair, never a reservation or an execution. */
+ public static Optional<Advice> repairSources(Index index,Advice previous,Map<String,Integer> stock,List<Source> sources,boolean table,boolean furnace){
+  if(!index.revision().equals(previous.revision())||previous.steps().isEmpty()||previous.steps().size()>64||sources.size()>64)return Optional.empty();
+  var left=new LinkedHashMap<String,Source>();
+  for(var src:sources)if(left.putIfAbsent(src.id(),src)!=null)return Optional.empty();
+  var steps=new ArrayList<Step>();
+  for(var step:previous.steps()){
+   if(step.mode()!=Mode.ACQUIRE){steps.add(step);continue;}
+   var src=left.get(step.reference());
+   if(src==null||!src.item().equals(step.item())||src.count()<step.quantity())
+     src=left.values().stream().filter(x->x.item().equals(step.item())&&x.count()>=step.quantity()).findFirst().orElse(null);
+   if(src==null)return Optional.empty();
+   left.remove(src.id());
+   if(src.count()>step.quantity())left.put(src.id(),new Source(src.id(),src.item(),src.count()-step.quantity()));
+   steps.add(new Step(Mode.ACQUIRE,step.item(),step.quantity(),src.id(),false));
+  }
+  return revalidate(index,new Advice(previous.revision(),previous.root(),previous.status(),steps,previous.missing(),previous.explored(),previous.heldRequired()),stock,sources,table,furnace);
+ }
+ /** Only the already selected first step; PARTIAL says nothing about the
+  * remainder being achievable. No unknown rule or station is assumed. */
+ public static Optional<Advice> readyPrefix(Index index,Advice previous,Map<String,Integer> stock,List<Source> sources,boolean table,boolean furnace){
+  if(previous.status()!=Status.FOUND&&previous.status()!=Status.PARTIAL||previous.first().isEmpty())return Optional.empty();
+  var prefix=new Advice(previous.revision(),previous.root(),Status.PARTIAL,List.of(previous.first().orElseThrow()),previous.missing(),previous.explored(),Map.of());
+  return repairSources(index,prefix,stock,sources,table,furnace);
  }
  /** Expand the selected homogeneous alternatives back to the native captured layout order. */
  public static Optional<List<String>> bindCraft(RuleCatalog.Recipe recipe,Step step){

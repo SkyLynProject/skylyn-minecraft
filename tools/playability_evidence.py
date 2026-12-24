@@ -6,6 +6,7 @@ from server_research import EVENT, PERF, experiment_gate, VERSION
 from state_evidence import summarize, stock, position, integer, number
 from longitudinal import analyze_run
 from movement_evidence import analyze as movement
+from perception_evidence import analyze as perception_evidence
 from settlement_evidence import analyze as settlement_evidence
 PREFIX="SKYLYN_EFFECT "
 KINDS=("movement","gathering","mining","tilling","planting","renewal","crafting","smelting","combat_damage","combat_defeat","storage_deposit","resume","replanting","animal_feed","road_placement","facility_placement","ranged_launch","ranged_damage","shelter_placement","water_pickup","water_placement")
@@ -191,7 +192,8 @@ def analyze_folder(folder):
     lines=(folder/"measurement.log").read_text(encoding="utf-8").splitlines()
     gate=experiment_gate(lines,m["actors"],m["profile"],m["planned_ticks"],summary["reason"],summary["exit_code"],summary["startup_observed"])
     return {"version":VERSION,"actors":m["actors"],"manifest":m,"longitudinal":longitudinal,"evidence":screen(lines,gate,m["profile"],longitudinal["qualified_for_comparison"]),
-            "settlement_evidence":settlement_evidence(lines)}
+            "settlement_evidence":settlement_evidence(lines),
+            "perception_evidence":perception_evidence(window_lines(lines,gate["start_server_tick"],gate["end_server_tick"]),gate["registered"]) if gate["start_server_tick"] is not None and gate["end_server_tick"] is not None else perception_evidence([],gate["registered"])}
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("run_dir",type=pathlib.Path);a=p.parse_args()
     try:

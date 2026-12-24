@@ -4,19 +4,34 @@ import argparse, hashlib, pathlib, re, shutil, subprocess, sys, tempfile, zipfil
 from server_research import VERSION
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 HOST = ROOT / "neoforge-1.21.1"
+def source_identity(root=ROOT):
+    """Git evidence of the checked-out tree, not an attestation of a JAR."""
+    def read(*args):
+        return subprocess.run(["git","-C",str(root),*args],check=True,capture_output=True,text=True).stdout.strip()
+    try:
+        if pathlib.Path(read("rev-parse","--show-toplevel")).resolve()!=root.resolve():
+            return {"status":"UNAVAILABLE"}
+        return {"status":"OBSERVED","commit":read("rev-parse","HEAD"),
+                "tree":read("rev-parse","HEAD^{tree}"),
+                "clean":not bool(read("status","--porcelain","--untracked-files=normal"))}
+    except (OSError,subprocess.CalledProcessError):
+        return {"status":"UNAVAILABLE"}
+def require_clean(identity):
+    if identity.get("status")!="OBSERVED" or identity.get("clean") is not True:
+        raise ValueError("Recovery build requires a clean, identified Git worktree")
 def check_versions(root=ROOT):
     host=root/"neoforge-1.21.1"
     files={
         host/"build.gradle":r"(?m)^version\s*=\s*'([^']+)'",
         host/"src/main/resources/META-INF/neoforge.mods.toml":r'(?m)^version="([^"]+)"',
-        host/"src/main/java/skylyn/minecraft/host/SkyLynMod.java":r"SkyLyn AR2-09f / ([^;]+);",
+        host/"src/main/java/skylyn/minecraft/host/SkyLynMod.java":r"SkyLyn AR3-06 / ([^;]+);",
     }
     for path,pattern in files.items():
         match=re.search(pattern,path.read_text(encoding="utf-8"))
         if not match or match.group(1)!=VERSION:
             raise ValueError(f"Version mismatch: {path}")
 REQUIRED_CLASSES=(
-    "core/RecipeNeedAdvisor","core/CapabilityRegistry","core/CapabilityProcess",
+    "core/DirectionalPerception","core/TreeWorkEvidence","core/RecipeNeedAdvisor","core/CapabilityRegistry","core/CapabilityProcess",
     "core/CapabilitySequence","core/LocalProductionPlan","core/CollectiveWorkAdvisor",
     "core/SettlementSpaceAdvisor","core/MissionProgressBudget","core/ForestMemory","core/HusbandryAdvisor","core/EngineeringProject","core/EquipmentAdvisor","core/ResourceRecovery","core/ReturnJourney","core/BreedingPlan","core/MaterialDemandBoard","core/RangedEvidence","core/FacilitySitePlan","core/ExpeditionHints","core/MineSitePlan","core/ProductionDistricts","core/IdleWorkAdvisor","core/PlacementInteraction","core/FacilityCommitment","core/FacilityIntent","core/ReachAdvisor","core/SupportMaterialAdvisor","core/OrganizationKnowledge","core/MissionIntent","core/OrganizationArchive","core/AdviceRuntime","core/SurvivalDevelopment","core/WorkshopShelter","core/PreparationContinuity","core/OpportunityWindow",
     "host/SettlementSession","host/TablePlacementPort","host/RestrictedActorPlacement","host/OrganizationCheckpoint","host/NutritionCapability","host/MoveSession",
@@ -81,10 +96,15 @@ def main():
     g.add_argument("--verify-only",action="store_true")
     g.add_argument("--core-only",action="store_true")
     p.add_argument("--receipt",type=pathlib.Path,help="Write machine-readable build evidence")
+    p.add_argument("--require-clean-source",action="store_true",help="Require unchanged clean Git identity around actual rebuild")
     a=p.parse_args()
     receipt={"version":VERSION,"core":"UNTESTED","python":"UNTESTED","host_build":"UNTESTED","jar":"UNTESTED","c2":"UNTESTED","e1":"UNTESTED"}
     try:
         check_versions()
+        receipt["source_before"]=source_identity()
+        if a.require_clean_source:
+            if a.verify_only or a.core_only:raise ValueError("Clean-source recovery gate requires a real rebuild")
+            require_clean(receipt["source_before"])
         if not a.verify_only:
             core_tests();receipt["core"]="PASS"
             subprocess.run([sys.executable,"-m","unittest","discover","-s",str(ROOT/"tools"),"-p","test_*.py"],check=True);receipt["python"]="PASS"
@@ -98,6 +118,10 @@ def main():
             except subprocess.CalledProcessError:
                 receipt["host_build"]="NOT_PASSED";raise
             receipt["host_build"]="PASS"
+        receipt["source_after"]=source_identity()
+        if a.require_clean_source:
+            require_clean(receipt["source_after"])
+            if receipt["source_after"]!=receipt["source_before"]:raise ValueError("Git identity changed during build")
         jar=verify_jar(HOST/"build/libs")
         receipt["jar"]="PASS";receipt["jar_sha256"]=hashlib.sha256(jar.read_bytes()).hexdigest()
         receipt["jar_path"]=str(jar);receipt["rebuilt"]=not a.verify_only
