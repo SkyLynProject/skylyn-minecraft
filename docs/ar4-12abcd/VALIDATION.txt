@@ -1,0 +1,10 @@
+AR4-12abcd / 0.4.0-alpha.13 development candidate
+Core: 158/158 Java assertion entry points executed successfully.
+Compile method: JDK compiler module (-source 17 -target 17) against installed JDK APIs.
+This is not --release 17 API compatibility or a full NeoForge host type build.
+Tools: 137/137 Python unittest tests passed.
+Java syntax: 375 core + host source/test files parsed, no syntax errors.
+Version consistency: checked.
+Full host build: BLOCKED, offline Gradle wrapper distribution unavailable.
+Game JAR, real game run, protected area effects and 16-member performance comparison:
+NOT TESTED in this environment. AR4-10 log diagnostics are historical, not AR4-12 validation.

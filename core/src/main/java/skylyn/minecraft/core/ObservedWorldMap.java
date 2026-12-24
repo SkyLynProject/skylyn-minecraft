@@ -46,6 +46,16 @@ public final class ObservedWorldMap {
    return new Observation(old==null,newSector,discovered);
  }
  public Optional<Fact> fact(Cell p){return Optional.ofNullable(facts.get(p));}
+ public List<CellFact> localFacts(Cell origin,long now,long age,int radius,int limit,java.util.function.Predicate<String> kind){
+   if(radius<0||radius>4||age<0||limit<1||limit>64)throw new IllegalArgumentException();
+   var result=new ArrayList<CellFact>();
+   for(int x=-radius;x<=radius;x++)for(int y=-radius;y<=radius;y++)for(int z=-radius;z<=radius;z++){
+     if(x*x+y*y+z*z>radius*radius)continue;
+     var p=origin.offset(x,y,z);var f=facts.get(p);
+     if(f!=null&&now>=f.tick()&&now-f.tick()<=age&&kind.test(f.block()))result.add(new CellFact(p,f));
+   }
+   return result.stream().sorted(Comparator.comparingDouble((CellFact e)->distance2(e.cell(),origin)).thenComparing(e->e.fact().block())).limit(limit).toList();
+ }
  public int size(){return facts.size();}
  public int historicalSize(){return historical.size();}
  public long peerReobservations(){return peerReobservations;}

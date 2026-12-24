@@ -26,7 +26,8 @@ final class TemporarySupportSession {
  }
  static void clearReservations(){reserved.clear();}
  static boolean material(BlockState s){
-   return s.is(Blocks.DIRT)||s.is(Blocks.COBBLESTONE);
+   return !s.hasBlockEntity()&&!(s.getBlock() instanceof FallingBlock)&&s.getFluidState().isEmpty()
+     &&SupportMaterialAdvisor.supported(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString());
  }
  private static boolean reserve(ServerLevel l,BlockPos p,UUID actor){
    var map=reserved.computeIfAbsent(l,k->new HashMap<>());
@@ -67,7 +68,7 @@ final class TemporarySupportSession {
    return known(l,base)&&known(l,base.above())&&known(l,base.below())&&!reserved(l,base.below())
      &&MoveSession.stand(l,base)&&advice(a,l,base,target,land,clear,retention).status()==SupportMaterialAdvisor.Status.READY;
  }
- private static Item resolve(String key){return key.equals(SupportMaterialAdvisor.DIRT)?Items.DIRT:Items.COBBLESTONE;}
+ private static Item resolve(String key){return net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(key));}
  private static int held(SkyLynMod.Actor a,Item item){
    var inv=a.inventory().stage();int n=0;
    for(int i=0;i<inv.getContainerSize();i++){var st=inv.getItem(i);if(st.is(item)&&st.getComponentsPatch().isEmpty())n+=st.getCount();}
@@ -82,9 +83,9 @@ final class TemporarySupportSession {
    var plan=VerticalAccessAdvisor.plan(cell(base),cell(target),a.getEyePosition().y-a.getY(),3,
      VerticalAccessAdvisor.MAX_COLUMN,VerticalAccessAdvisor.MAX_COLUMN,c->clear.test(pos(c)),c->land.test(pos(c))&&!reserved(l,pos(c)));
    var stock=new ArrayList<SupportMaterialAdvisor.Stock>();
-   for(var key:List.of(SupportMaterialAdvisor.DIRT,SupportMaterialAdvisor.COBBLE)){
+   for(var key:SupportMaterialAdvisor.materials()){
      var item=resolve(key);var state=((BlockItem)item).getBlock().defaultBlockState();
-     stock.add(new SupportMaterialAdvisor.Stock(key,held(a,item),Math.max(0,retention.applyAsInt(item)),recoverable(a,state)));
+     stock.add(new SupportMaterialAdvisor.Stock(key,held(a,item),Math.max(0,retention.applyAsInt(item)),material(state)&&recoverable(a,state)));
    }
    return SupportMaterialAdvisor.advise(plan,stock);
  }

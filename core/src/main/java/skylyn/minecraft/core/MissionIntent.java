@@ -4,7 +4,7 @@ import java.util.*;
  * Host-specific admissibility and verified effects are inputs, never inferred here. */
 public final class MissionIntent {
  public enum Form { OPEN, EXACT }
- public enum Effect { TEMPORARY_TERRAIN }
+ public enum Effect { TEMPORARY_TERRAIN, TERRAIN_MODIFICATION }
  public enum Relation { DEPENDENCY, TARGET, OTHER }
  public enum State { READY, RUNNING, BLOCKED, INTERRUPTED, UNCERTAIN, SATISFIED, CLOSED }
  public enum Feedback { OBSERVED, BLOCKED, INTERRUPTED, UNKNOWN }

@@ -17,7 +17,20 @@ final class MiningResources {
   if(s.is(Blocks.LAPIS_ORE)||s.is(Blocks.DEEPSLATE_LAPIS_ORE))return "minecraft:lapis_lazuli";
   return null;
  }
- static boolean excavation(BlockState s){return !s.hasBlockEntity()&&(s.is(Blocks.GRASS_BLOCK)||s.is(Blocks.DIRT)||s.is(Blocks.STONE)||s.is(Blocks.DEEPSLATE)||clearance(s));}
+ static boolean escapeRock(BlockState s){
+   return !s.hasBlockEntity()&&s.getFluidState().isEmpty()&&(s.is(Blocks.STONE)||s.is(Blocks.DEEPSLATE)||s.is(Blocks.NETHERRACK)||s.is(Blocks.END_STONE));
+ }
+ static String terrain(BlockState s){
+   if(s.hasBlockEntity()||!s.getFluidState().isEmpty())return null;
+   if(s.is(Blocks.GRASS_BLOCK)||s.is(Blocks.DIRT))return "minecraft:dirt";
+   if(s.is(Blocks.COARSE_DIRT))return "minecraft:coarse_dirt";
+   if(s.is(Blocks.NETHERRACK))return "minecraft:netherrack";
+   if(s.is(Blocks.END_STONE))return "minecraft:end_stone";
+   if(s.is(Blocks.STONE)||s.is(Blocks.COBBLESTONE))return "minecraft:cobblestone";
+   if(s.is(Blocks.DEEPSLATE)||s.is(Blocks.COBBLED_DEEPSLATE))return "minecraft:cobbled_deepslate";
+   return null;
+ }
+ static boolean excavation(BlockState s){return !s.hasBlockEntity()&&(terrain(s)!=null||clearance(s));}
  static boolean clearance(BlockState s){
   return !s.hasBlockEntity()&&BuiltInRegistries.BLOCK.getKey(s.getBlock()).getNamespace().equals("minecraft")&&
     (s.is(Blocks.DIRT)||s.is(BlockTags.LEAVES)&&s.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)&&!s.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT));

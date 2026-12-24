@@ -48,6 +48,10 @@ public final class RecipeNeedAdvisor {
   }
   public String revision(){return revision;}
   public Set<String> outputs(){return byOutput.keySet();}
+  /** Captured station compatibility only; does not assert recipe inputs or output. */
+  public boolean availableRecipe(String output,boolean table,boolean furnace){
+   return byOutput.getOrDefault(output,List.of()).stream().anyMatch(r->r.station().equals("furnace")?furnace:table||personal.contains(r.id()));
+  }
   /** Pure homogeneous-input conversion estimate over captured recipes and effect evidence. */
   public OptionalInt inputForEffect(String input,Map<String,Integer> effects,int effectNeeded){
    if(effectNeeded<=0)return OptionalInt.of(0);int best=Integer.MAX_VALUE;
@@ -189,6 +193,34 @@ public final class RecipeNeedAdvisor {
   }
   boolean spend(){if(remaining<=0||stopped()){limited=true;return false;}remaining--;used++;return true;}
   void missing(String key){if(missing.size()<64)missing.add(key);}
+  boolean stationReady(RuleCatalog.Recipe r){return r.station().equals("furnace")?furnace:table||index.personal.contains(r.id());}
+  int directRank(String key,int qty,State state){
+   int held=state.stock.getOrDefault(key,0)-floors.getOrDefault(key,0);
+   if(held>=qty)return 0;
+   long visible=sources.getOrDefault(key,List.of()).stream().mapToLong(src->state.left.getOrDefault(src.id(),0)).sum();
+   return held+visible>=qty?1:4;
+  }
+  // Native one-hop evidence prevents alphabetical inaccessible wood variants
+  // from exhausting a bounded search before the actually held/observed species.
+  int ingredientRank(String key,int qty,State state){
+   if(stopped())return 4;int direct=directRank(key,qty,state);if(direct<4)return direct;
+   int best=4;
+   for(var r:index.byOutput.getOrDefault(key,List.of()).stream().limit(12).toList()){
+    if(!stationReady(r))continue;
+    int rank=0;
+    for(var in:r.inputs()){
+     int need=in.count()*Math.max(1,(qty+r.count()-1)/r.count());
+     int available=in.alternatives().stream().mapToInt(k->directRank(k,need,state)).min().orElse(4);
+     rank=Math.max(rank,available);if(rank>=4)break;
+    }
+    if(rank<2)best=Math.min(best,rank+2);
+   }
+   return best;
+  }
+  int recipeRank(RuleCatalog.Recipe recipe,State state){
+   if(!stationReady(recipe))return 9;
+   return recipe.inputs().stream().mapToInt(in->in.alternatives().stream().mapToInt(k->ingredientRank(k,in.count(),state)).min().orElse(4)).max().orElse(4);
+  }
   boolean ensure(String key,int count,State state,Set<String> path,int depth){
    if(state.stock.getOrDefault(key,0)>=count)return true;
    if(!spend()||depth>=20||state.steps.size()>=64){limited=true;return false;}
@@ -205,7 +237,7 @@ public final class RecipeNeedAdvisor {
     }
     if(base.stock.getOrDefault(key,0)>=count){state.adopt(base);return true;}
     int deficit=count-base.stock.getOrDefault(key,0);
-    var recipes=index.byOutput.getOrDefault(key,List.of()).stream().sorted(Comparator.<RuleCatalog.Recipe>comparingInt(r->r.station().equals("furnace")?Math.abs(r.count()-deficit):0).thenComparing(RuleCatalog.Recipe::id)).toList();
+    var recipes=index.byOutput.getOrDefault(key,List.of()).stream().sorted(Comparator.<RuleCatalog.Recipe>comparingInt(r->recipeRank(r,base)).thenComparingInt(r->r.station().equals("furnace")?Math.abs(r.count()-deficit):0).thenComparing(RuleCatalog.Recipe::id)).toList();
     for(var r:recipes){
      if(!spend())return false;
      boolean heat=r.station().equals("furnace");
@@ -227,7 +259,7 @@ public final class RecipeNeedAdvisor {
    if(i==ins.size())return true;if(!spend())return false;
    var in=ins.get(i);
    // Favor already held, then actually observed sources, then other recipe dependencies.
-   var keys=in.alternatives().stream().sorted(Comparator.<String>comparingInt(k->state.stock.getOrDefault(k,0)>=in.count()?0:sources.containsKey(k)?1:2).thenComparing(k->k)).toList();
+   var keys=in.alternatives().stream().sorted(Comparator.<String>comparingInt(k->ingredientRank(k,in.count(),state)).thenComparing(k->k)).toList();
    for(var k:keys){
     if(!spend())return false;
     var n=state.copy();int floor=floors.getOrDefault(k,0);
