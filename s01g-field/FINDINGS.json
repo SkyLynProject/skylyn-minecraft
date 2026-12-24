@@ -1,0 +1,89 @@
+{
+  "run_id": "S01-G-0.4.0-alpha.23-16full-24000t-worldspawn",
+  "version": "0.4.0-alpha.23",
+  "baseline_version": "0.4.0-alpha.22 (S01-F, non-controlled)",
+  "config": {
+    "actors": 16, "profile": "FULL", "radius": 24, "ticks_measured": 24000,
+    "seed": 19970823, "origin_mode": "world_spawn", "world_spawn": [0, 64, 288],
+    "snapshot": true, "java": "dragonwell-21", "neoforge": "21.1.251", "errors": 0,
+    "ticks_observed": [111, 24200], "actors_alive_end": "15/16 (1 lease_revoked)"
+  },
+  "findings": [
+    {
+      "claim": "生存机制：饥饿保留2HP，全程无饥饿死亡",
+      "status": "PASS",
+      "qualitative": "进化（核心）",
+      "evidence": {"deaths": 0, "respawns": 0, "last_health_all": 2.0, "last_hunger_all": 0, "spawn": "16/16"},
+      "evidence_path": "s01g-field/s01g-run/server.log",
+      "source_entry": "ACTOR_DEATH=0; SKYLYN_RESPAWN=0; SKYLYN_STATE actors[].health/hunger",
+      "confidence": "high",
+      "note": "S01-F 有饥饿死亡/复活；S01-G 全程无死亡。复活链未触发 UNTESTED"
+    },
+    {
+      "claim": "伐木：实际取得原木",
+      "status": "PASS",
+      "qualitative": "进化",
+      "evidence": {"wood_mined_events": 105, "craft_gains": {"birch_planks":72,"spruce_planks":80,"stick":44,"wooden_pickaxe":9}},
+      "evidence_path": "s01g-field/s01g-run/server.log",
+      "source_entry": "SKYLYN_MINE_RESULT block=log; observed_craft_gains",
+      "confidence": "high"
+    },
+    {
+      "claim": "挖矿/石材：海边自挖受限",
+      "status": "PASS",
+      "qualitative": "进化（受限）",
+      "evidence": {"cobblestone_adopted": 67, "stone_ore_mined_events": 1, "mine_condition_blocked": 5},
+      "evidence_path": "s01g-field/s01g-run/server.log",
+      "source_entry": "MINE_CONDITION_BLOCKED reason=native_geometry_or_material surface=air own_floor=false; RESOURCE_SOURCE_ADOPTED item=cobblestone",
+      "confidence": "medium",
+      "note": "海边 surface=air/无地板/邻接水，自挖入口受限；非退化"
+    },
+    {
+      "claim": "探索：≥2 处新资源区域实际被利用",
+      "status": "PASS",
+      "qualitative": "进化",
+      "evidence": {"survey_discovery": 65, "resource_source_adopted": 122},
+      "evidence_path": "s01g-field/s01g-run/server.log",
+      "source_entry": "SURVEY_RESOURCE_DISCOVERY; RESOURCE_SOURCE_ADOPTED",
+      "confidence": "high"
+    },
+    {
+      "claim": "基地与仓储：公共仓库+跨Actor存取",
+      "status": "PASS",
+      "qualitative": "进化",
+      "evidence": {"confirmed_shared_materials": 138, "confirmed_shared_general": 45, "transfer_effect": 779, "facilities": 3, "warehouses": 2},
+      "evidence_path": "s01g-field/s01g-run/server.log; state.jsonl",
+      "source_entry": "SKYLYN_STATE groups[].confirmed_shared; SKYLYN_EFFECT TRANSFER_OBSERVED",
+      "confidence": "high"
+    },
+    {
+      "claim": "稳定性：有效工作≥85%",
+      "status": "FAIL",
+      "qualitative": "进化但未达标",
+      "evidence": {"effective_pct": 56.8, "idle_pct": 42.8, "scope_mismatch_ticks": 11114978, "no_local_offer_ticks": 7316383, "active_task_ticks": 21572435},
+      "evidence_path": "s01g-field/s01g-run/state.jsonl",
+      "source_entry": "SKYLYN_STATE actors[].work_time; IDLE_SCOPE_DETAIL offers=scopes={}",
+      "confidence": "medium",
+      "note": "SCOPE_MISMATCH 25.4%+NO_LOCAL_OFFER 16.7%主导；IDLE_SCOPE_DETAIL 显示无使命Actor有ACQUIRE候选但scopes={}"
+    },
+    {
+      "claim": "运行时健康：0错误、TPS稳定、mod开销低",
+      "status": "PASS",
+      "qualitative": "保持",
+      "evidence": {"errors": 0, "interval_ms_med": 50.0, "mod_avg_ms_med": 2.47, "last_alive": "15/16"},
+      "evidence_path": "s01g-field/s01g-run/server.log",
+      "source_entry": "SKYLYN_PERF interval_ms/mod_avg_ms",
+      "confidence": "high"
+    }
+  ],
+  "tool_notes": [
+    "field-review respawn_events(15条)为工具对状态采样的误读，原始日志0复活，以原始日志为准",
+    "suite进程在tick22390中断但服务器跑满24000ticks，原始server.log完整",
+    "s01_field_review.py 用切出的F单次运行副本(server-trimmed.log)作基线"
+  ],
+  "comparison": {
+    "baseline": "S01-F 0.4.0-alpha.22",
+    "controlled": false,
+    "note": "不同seed/地形/运行长度，非受控；进化/退化判定为观察趋势"
+  }
+}

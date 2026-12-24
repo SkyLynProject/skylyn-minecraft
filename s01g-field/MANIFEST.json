@@ -1,0 +1,29 @@
+{
+  "task": "SkyLyn-Minecraft S01-G 实机研究",
+  "generated": "2026-12-25",
+  "version_under_test": "0.4.0-alpha.23 (S01-G)",
+  "baseline": "0.4.0-alpha.22 (S01-F, non-controlled)",
+  "build": {
+    "gate": "PASS (core 179/179, host_build PASS, jar PASS)",
+    "jar_sha256": "70f6da38744176474333756b43a34e2f7d1e3bca4f4e58c411b262f8d37d1cfb",
+    "receipt": "s01g-field/build-receipt.json"
+  },
+  "run": {
+    "mode": "playability_suite disposable (16 FULL, 24000 ticks)",
+    "seed": 19970823, "origin_mode": "world_spawn", "world_spawn": [0, 64, 288],
+    "ticks_observed": [111, 24200], "actors_alive_end": "15/16 (1 lease_revoked)", "errors": 0,
+    "server_log": "s01g-field/s01g-run/server.log"
+  },
+  "archive": [
+    "s01g-field/REPORT.zh.md", "s01g-field/FINDINGS.json", "s01g-field/MANIFEST.json",
+    "s01g-field/SHA256SUMS.txt", "s01g-field/build-receipt.json", "s01g-field/field-review.json",
+    "s01g-field/s01g-run/server.log", "s01g-field/s01g-run/state.jsonl", "s01g-field/s01g-run/effects.jsonl",
+    "s01g-field/suite/"
+  ],
+  "notes": [
+    "固定seed19970823+world_spawn，16 FULL，24000 measured ticks",
+    "0死亡/0复活，饥饿2HP下限生效（末态全2.0HP）",
+    "field-review respawn_events为工具误读，原始日志0复活",
+    "suite进程中断但服务器跑满24000ticks"
+  ]
+}

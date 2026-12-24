@@ -8,7 +8,7 @@ class ReleaseTest(unittest.TestCase):
         self.assertIsNone(r["autonomy_pass"])
         self.assertEqual(r["longest_matched_ticks"],0)
     def test_marker_without_population(self):
-        r=observe([f"SKYLYN_FIELD_START stage=S01-F version={VERSION} requested=16 profile=FULL radius=24 origin=0,0,0 snapshot=true"])
+        r=observe([f"SKYLYN_FIELD_START stage=S01-G version={VERSION} requested=16 profile=FULL radius=24 origin=0,0,0 snapshot=true"])
         self.assertEqual(r["status"],"REVIEW_REQUIRED")
         self.assertEqual(r["registered"],0)
         self.assertTrue(any("16 distinct" in x for x in r["review"]))

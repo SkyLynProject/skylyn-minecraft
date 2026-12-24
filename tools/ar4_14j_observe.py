@@ -49,6 +49,10 @@ def observe(lines):
             previous=tick;matching+=1
             if tick-start>longest:longest=tick-start;end=tick
         else:previous=None
+    deaths=collections.Counter()
+    for line in lines:
+        match=EVENT.search(line)
+        if match and match.group(5)=="ACTOR_DEATH":deaths[match.group(2)]+=1
     counts=collections.Counter()
     for row in effects:
         if row["actor"] in expected:counts.update(classify(row))
@@ -61,6 +65,7 @@ def observe(lines):
     if audit["status"]!="OBSERVED":review.append("integration receipt audit needs review")
     return {"version":VERSION,"mode":"MANUAL_OBSERVATION_ONLY","start_markers":markers,
       "registered":len(expected),"matching_samples":matching,"longest_matched_ticks":longest,"matched_end_tick":end,
+      "death_events":dict(deaths),"death_free":not deaths,
       "effect_records":len(effects),"classified_observations":dict(counts),"evidence_errors":invalid,
       "integration_audit":audit,"review":review,"status":"REVIEW_REQUIRED" if review else "OBSERVATION_READY",
       "autonomy_pass":None,"non_regression_pass":None,

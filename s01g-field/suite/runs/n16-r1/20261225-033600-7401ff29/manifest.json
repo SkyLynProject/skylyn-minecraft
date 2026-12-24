@@ -1,0 +1,42 @@
+{
+  "version": "0.4.0-alpha.23",
+  "server": "E:\\Projects\\skylyn-minecraft\\s01g-field\\suite\\fixtures\\n16-r1",
+  "java": "G:\\Tools\\Installer\\Runtime\\Java\\dragonwell-21.0.8.0.8+9-GA\\bin\\java.exe",
+  "native_args": "E:\\Projects\\skylyn-minecraft\\s01g-field\\suite\\fixtures\\n16-r1\\libraries\\net\\neoforged\\neoforge\\21.1.251\\win_args.txt",
+  "mods": [
+    {
+      "name": "skylyn-minecraft-neoforge-0.4.0-alpha.23.jar",
+      "sha256": "719a7bdb14e8cdca4fb2f422e58c8ed34ccefb66ebba182ffeac241d0044ab88",
+      "skylyn": true,
+      "correct_version": true
+    }
+  ],
+  "planned_ticks": 24000,
+  "actors": 16,
+  "profile": "full",
+  "origin": [
+    0,
+    288
+  ],
+  "sample_interval_ticks": 100,
+  "snapshot_enabled": true,
+  "platform": "Windows-11-10.0.26300-SP0",
+  "machine": "AMD64",
+  "cpu_count": 32,
+  "native_args_sha256": "ed6770c51ccff1ab5c2cde47297c1c471aa6c75a42e4d445f855d432cd1f4ea2",
+  "jvm_args_sha256": "20c6c48f024459560409cc2611cd0a357bc6d97bb55603181ea96968fd9d7d07",
+  "server_properties_sha256": "ed259d8f8ad70f4459f25732cc4eeb403a9d52f3fb95cff258ec65dde496d042",
+  "world_settings": [
+    "level-name=world",
+    "level-seed=19970823",
+    "level-type=minecraft:normal",
+    "gamemode=survival",
+    "difficulty=normal"
+  ],
+  "origin_mode": "world_spawn",
+  "world_spawn": [
+    0,
+    64,
+    288
+  ]
+}

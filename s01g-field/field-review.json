@@ -1,0 +1,5124 @@
+{
+  "mode": "S01_TRIAGE_NOT_ACCEPTANCE",
+  "candidate": {
+    "source": "s01g-field\\s01g-run\\server.log",
+    "sha256": "828e269043609881a20c1d812db1aae473485762d96a0e2f82f94645fa956d76",
+    "marker": {
+      "stage": "S01-G",
+      "version": "0.4.0-alpha.23",
+      "requested": "16",
+      "profile": "FULL",
+      "radius": "24",
+      "origin": "0,",
+      "dimension": "minecraft:overworld",
+      "server_tick": "111",
+      "snapshot": "true"
+    },
+    "requested_prefix_ticks": 24000,
+    "elapsed_available_ticks": 24089,
+    "event_counts": {
+      "REGISTER": 16,
+      "OA_ASSETS_OBSERVED": 3410,
+      "OBSERVE": 3636,
+      "WORK_TIME": 3636,
+      "BASE_SELECTED": 1,
+      "L2_BASE_TEMPLATE_SELECTED": 1,
+      "BASE_LAYOUT": 4,
+      "L1_STOCK_STATE": 5,
+      "L1_RELAY_POLICY": 1,
+      "L1_GOALS": 198,
+      "PORTFOLIO_PUBLISHED": 198,
+      "L2_FACILITY_SITE": 4,
+      "ORG_TASK_CREATED": 1,
+      "L2_WORKLOAD": 226,
+      "L3_INTENT_CREATED": 1087,
+      "MISSION_ASSIGNED": 1087,
+      "L2_WORK_ASSIGNED": 1087,
+      "L3_TARGET_CLAIM": 537,
+      "SHARED_RESOURCE_ADMITTED": 66,
+      "L3_INTENT_EXECUTION": 2562,
+      "DECISION": 2562,
+      "RESOURCE_SOURCE_ADOPTED": 122,
+      "FORESTRY_PROJECT_BEGIN": 35,
+      "REACH_CANDIDATE": 586,
+      "RECIPE_DECISION_GRACE": 1433,
+      "ORG_TASK_ATTACHED": 1,
+      "INTENT_CONDITION": 2,
+      "L0_DEPENDENCY": 1440,
+      "MISSION_ATTENTION": 433,
+      "EXPEDITION_DEPART": 344,
+      "TRAVEL_PURPOSE": 482,
+      "IDLE_REASON": 1752,
+      "L1_BOTTLENECK": 1,
+      "L0_QUERY_RESULT": 4959,
+      "L0_ROOT_RESULT": 3588,
+      "TREE_STEM_TARGET": 39,
+      "RESOURCE_PROCESS_BEGIN": 40,
+      "SURVEY_RESOURCE_DISCOVERY": 65,
+      "L2_DISTRICT": 17,
+      "SURVEY_RESULT": 251,
+      "L4_PROCESS_RESULT": 2821,
+      "SHARED_SURVEY_PUBLISHED": 251,
+      "EFFECT_OBSERVED": 1690,
+      "L3_INTENT_FEEDBACK": 2556,
+      "MISSION_PROGRESS": 2555,
+      "L3_INTENT_CLOSED": 1077,
+      "MISSION_ACCEPTED": 544,
+      "EXPEDITION_RESOURCE_RECHECK": 30,
+      "MISSION_APPROACH_EVIDENCE": 499,
+      "RESOURCE_LEAD_RECHECKED": 29,
+      "EXPEDITION_RESULT": 339,
+      "SHARED_TRAVEL_EXPERIENCE": 451,
+      "TREE_CLEARANCE_BEGIN": 23,
+      "FOREST_STEM_RESULT": 29,
+      "TREE_STEM_RESULT": 55,
+      "TASK_BLOCKED": 866,
+      "FORESTRY_PROJECT_RESULT": 48,
+      "FORESTRY_PROJECT_REATTACHED": 13,
+      "FOREST_STUMP": 22,
+      "FORESTRY_REMOVAL_SETTLED": 119,
+      "BLOCK_OBSERVED": 235,
+      "RESOURCE_PROCESS_CONTINUE": 71,
+      "OPPORTUNITY_OBSERVED": 165,
+      "DIRECTED_LEAD_DEFERRED": 46,
+      "TREE_CLEARANCE_OBSERVED": 16,
+      "ENGINEERING_ASSET_REVALIDATED": 973,
+      "RESOURCE_RECOVERY_BEGIN": 191,
+      "FORESTRY_PICKUP_SETTLED": 60,
+      "RESOURCE_RECOVERY_RESULT": 190,
+      "RESOURCE_RECOVERY_DEFERRED": 30,
+      "BLOCKED": 1685,
+      "RESOURCE_BATCH_PARTIAL": 9,
+      "SHARED_RESOURCE_RESULT": 12,
+      "REACH_BLOCKED": 112,
+      "REACH_SUPPORT_BLOCKED": 95,
+      "L1_MISSION_RETAINED": 4,
+      "ASSIST_REQUEST": 1100,
+      "L2_ASSIST_EXISTING": 145,
+      "L2_ASSIST_ASSIGNED": 146,
+      "SHELTER_PLANNED": 1,
+      "LIGHTING_PLANNED": 10,
+      "IDLE_SCOPE_DETAIL": 875,
+      "L3_PLAN_SELECTED": 428,
+      "L3_PLAN_ADVANCED": 471,
+      "MISSION_CONDITION_PROGRESS": 451,
+      "FACILITY_PREPARATION_BOUND": 3,
+      "FACILITY_POSE_DEPART": 3,
+      "DISTRICT_TRIP_DEPART": 431,
+      "DISTRICT_TRIP_RESULT": 430,
+      "HOST_PLACE_PROPOSED": 1,
+      "HOST_PLACE_RECEIPT": 1,
+      "ORG_TASK_ACCEPTED": 1,
+      "FACILITY_SHARED": 3,
+      "HOST_PLACE_REGISTERED": 1,
+      "L2_SUPPORT_EFFECT": 1,
+      "L1_BOTTLENECK_CLEARED": 1,
+      "FACILITY_PREPARATION_CHANGED": 3,
+      "L2_SUPPORT_RECHECK": 1,
+      "L1_REVIEW_REQUIRED": 6,
+      "L3_DEPENDENCY_APPROACH": 18,
+      "TERRAIN_STOCK_OBSERVED": 72,
+      "L2_MINE_PLANNED": 16,
+      "MINE_GEOMETRY_OBSERVED": 52,
+      "RESOURCE_RECOVERY_RETRY": 1,
+      "MISSION_PAUSED": 532,
+      "WAREHOUSE_CAPACITY": 781,
+      "STOCK_DELTA": 779,
+      "MINE_CELL_REMOVED": 57,
+      "MINE_RETURN_GEOMETRY": 32,
+      "L3_INTENT_BLOCKED": 385,
+      "L2_RECONCILE": 390,
+      "STOCK_RESERVED": 386,
+      "EXECUTION_INVALIDATED": 5,
+      "L2_ASSIST_PENDING": 1,
+      "TERRAIN_TRANSIT_BEGIN": 199,
+      "L2_SURVEY_YIELD": 46,
+      "TERRAIN_STEP_OBSERVED": 195,
+      "MATERIAL_DEMAND": 4,
+      "DIRECTED_LEAD_WAIT": 243,
+      "MATERIAL_DEPOSIT_OBSERVED": 4,
+      "MINE_PROJECT_TERMINAL": 16,
+      "ENGINEERING_PLANNED": 1,
+      "DROP_RETRY_DEFERRED": 90,
+      "ENGINEERING_ACTION_COST": 34,
+      "SHELTER_BLOCK_OBSERVED": 28,
+      "CONTEXT_OBSERVED": 135,
+      "TERRAIN_CLEAR_BEGIN": 9,
+      "TERRAIN_CLEAR_OBSERVED": 8,
+      "L3_PLAN_RECHECK": 11,
+      "FACILITY_SERVICE_READY": 1,
+      "MATERIAL_RECEIPT_OBSERVED": 2,
+      "SUPPORT_BASE_APPROACH": 10,
+      "SUPPORT_PLAN": 7,
+      "SUPPORT_ASCENDED": 7,
+      "SUPPORT_RETAINED": 4,
+      "SUPPORT_RETURNED": 2,
+      "SUPPORT_RECLAIM_RESULT": 2,
+      "DEPENDENCY_OBSOLETE": 6,
+      "ACTOR_CONTROL_LOST": 1,
+      "MISSION_REVOKED": 1,
+      "REVOKED": 1,
+      "MINE_SERVICE_APPROACH": 6,
+      "FORESTRY_PROJECT_ATTACH_DEFERRED": 9,
+      "LIGHTING_OPPORTUNITY_EXPIRED": 9,
+      "RESOURCE_RETURN_BEGIN": 1,
+      "ESCAPE_CLEARANCE_BEGIN": 1,
+      "ESCAPE_CLEARANCE_BLOCKED": 1,
+      "TERRAIN_DISTRESS": 2,
+      "ESCAPE_MISSION_BEGIN": 1,
+      "MINE_CONDITION_BLOCKED": 5,
+      "TERRAIN_GAP_FILLED": 3,
+      "ENGINEERING_ROAD_USER": 12,
+      "FORESTRY_INSPECT_APPROACH": 2,
+      "WAREHOUSE_OBSERVED": 1,
+      "TRAVEL_HINT_USED": 1,
+      "SHELTER_OPPORTUNITY_EXPIRED": 1
+    },
+    "failure_counts": [
+      [
+        "EXPEDITION_INSUFFICIENT_EVIDENCE",
+        265
+      ],
+      [
+        "INSUFFICIENT_EVIDENCE",
+        212
+      ],
+      [
+        "SURVEY_MAP_ONLY",
+        114
+      ],
+      [
+        "PICKUP_BLOCKED NO_REACHABLE_DROP",
+        95
+      ],
+      [
+        "NO_RESOURCE_APPROACH",
+        40
+      ],
+      [
+        "SURVEY_NO_NEW_EVIDENCE",
+        31
+      ],
+      [
+        "APPROACH_INSUFFICIENT_EVIDENCE",
+        30
+      ],
+      [
+        "BLOCKED_RETRY_LIMIT",
+        17
+      ],
+      [
+        "APPROACH_BLOCKED_RETRY_LIMIT",
+        14
+      ],
+      [
+        "WAREHOUSE_APPROACH_FAILED",
+        9
+      ],
+      [
+        "SHELTER_STALE",
+        6
+      ],
+      [
+        "INTENT_AUTHORITY_CHANGED",
+        5
+      ],
+      [
+        "INVALIDATED",
+        5
+      ],
+      [
+        "SUPPORT_DESCENT_BLOCKED",
+        4
+      ],
+      [
+        "EXPEDITION_BLOCKED_RETRY_LIMIT",
+        4
+      ],
+      [
+        "MINE_PROJECT_APPROACH_FAILED",
+        3
+      ],
+      [
+        "TREE_CLEARANCE_BLOCKED",
+        1
+      ],
+      [
+        "TERRAIN_CLEAR_ROUTE_BLOCKED",
+        1
+      ],
+      [
+        "LEASE_REVOKED",
+        1
+      ],
+      [
+        "PICKUP_BLOCKED NO_REACHABLE_DROP return=BLOCKED",
+        1
+      ],
+      [
+        "ESCAPE return=BLOCKED",
+        1
+      ],
+      [
+        "DISTRICT_DESTINATION_CHANGED",
+        1
+      ],
+      [
+        "BLOCK_REMOVED_NO_ATTRIBUTABLE_DROP support_reclaim=COMPLETED",
+        1
+      ],
+      [
+        "TASK_TIMEOUT",
+        1
+      ],
+      [
+        "MINE_PROJECT_CONDITION_CHANGED",
+        1
+      ],
+      [
+        "SUPPORT_DRIFT",
+        1
+      ],
+      [
+        "TERRAIN_CLEAR_BLOCKED",
+        1
+      ],
+      [
+        "PICKUP_BLOCKED APPROACH_TIMEOUT",
+        1
+      ]
+    ],
+    "repeated_failure_leads": [
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "kind": "SCOUT",
+        "target": "district-trip:DELIVER:general:-1099510435777:-1924144148417",
+        "reason": "EXPEDITION_INSUFFICIENT_EVIDENCE",
+        "count": 90,
+        "occurrences": [
+          [
+            1897,
+            10199
+          ],
+          [
+            2366,
+            12518
+          ],
+          [
+            2631,
+            13680
+          ],
+          [
+            2843,
+            14472
+          ],
+          [
+            3048,
+            15226
+          ],
+          [
+            3358,
+            16396
+          ],
+          [
+            3582,
+            17161
+          ],
+          [
+            3880,
+            18424
+          ],
+          [
+            4077,
+            19093
+          ],
+          [
+            4415,
+            20195
+          ],
+          [
+            4651,
+            20955
+          ],
+          [
+            4930,
+            21768
+          ],
+          [
+            5133,
+            22335
+          ],
+          [
+            5447,
+            23311
+          ],
+          [
+            5780,
+            24361
+          ],
+          [
+            5981,
+            24984
+          ],
+          [
+            6321,
+            26023
+          ],
+          [
+            6534,
+            26400
+          ],
+          [
+            6853,
+            27341
+          ],
+          [
+            7056,
+            28046
+          ],
+          [
+            7541,
+            29153
+          ],
+          [
+            7743,
+            29769
+          ],
+          [
+            8055,
+            30757
+          ],
+          [
+            8255,
+            31379
+          ],
+          [
+            8466,
+            32178
+          ],
+          [
+            8684,
+            32799
+          ],
+          [
+            8955,
+            33588
+          ],
+          [
+            9172,
+            34176
+          ],
+          [
+            9385,
+            34902
+          ],
+          [
+            9601,
+            35541
+          ],
+          [
+            9830,
+            36139
+          ],
+          [
+            10045,
+            36746
+          ],
+          [
+            10257,
+            37708
+          ],
+          [
+            10514,
+            38636
+          ],
+          [
+            10718,
+            39248
+          ],
+          [
+            11041,
+            40052
+          ],
+          [
+            11244,
+            40615
+          ],
+          [
+            11636,
+            41785
+          ],
+          [
+            11866,
+            42432
+          ],
+          [
+            12163,
+            43311
+          ],
+          [
+            12402,
+            43956
+          ],
+          [
+            12693,
+            44961
+          ],
+          [
+            12898,
+            45545
+          ],
+          [
+            13258,
+            46236
+          ],
+          [
+            13531,
+            47036
+          ],
+          [
+            13743,
+            47677
+          ],
+          [
+            13946,
+            48340
+          ],
+          [
+            14375,
+            49743
+          ],
+          [
+            14616,
+            50302
+          ],
+          [
+            14839,
+            50933
+          ],
+          [
+            15102,
+            51762
+          ],
+          [
+            15330,
+            52189
+          ],
+          [
+            15532,
+            52538
+          ],
+          [
+            15859,
+            53288
+          ],
+          [
+            16062,
+            53775
+          ],
+          [
+            16371,
+            54507
+          ],
+          [
+            16574,
+            54987
+          ],
+          [
+            16789,
+            55443
+          ],
+          [
+            16998,
+            55996
+          ],
+          [
+            17215,
+            56692
+          ],
+          [
+            17429,
+            57340
+          ],
+          [
+            17820,
+            58507
+          ],
+          [
+            18087,
+            59131
+          ],
+          [
+            18387,
+            59800
+          ],
+          [
+            18602,
+            60376
+          ],
+          [
+            18816,
+            60829
+          ],
+          [
+            19031,
+            61313
+          ],
+          [
+            19245,
+            61717
+          ],
+          [
+            19459,
+            62193
+          ],
+          [
+            19672,
+            62671
+          ],
+          [
+            19885,
+            63214
+          ],
+          [
+            20091,
+            63769
+          ],
+          [
+            20303,
+            64291
+          ],
+          [
+            20516,
+            64800
+          ],
+          [
+            20732,
+            65262
+          ],
+          [
+            20944,
+            65701
+          ],
+          [
+            21157,
+            66099
+          ],
+          [
+            21365,
+            66521
+          ],
+          [
+            21580,
+            66956
+          ],
+          [
+            21792,
+            67453
+          ],
+          [
+            22005,
+            67950
+          ],
+          [
+            22218,
+            68460
+          ],
+          [
+            22434,
+            68965
+          ],
+          [
+            22648,
+            69445
+          ],
+          [
+            22861,
+            69994
+          ],
+          [
+            23079,
+            70531
+          ],
+          [
+            23290,
+            71024
+          ],
+          [
+            23501,
+            71525
+          ],
+          [
+            23714,
+            72128
+          ],
+          [
+            23931,
+            72824
+          ]
+        ]
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "kind": "SCOUT",
+        "target": "district-trip:DELIVER:materials:-274876727232:-1924144148417",
+        "reason": "EXPEDITION_INSUFFICIENT_EVIDENCE",
+        "count": 82,
+        "occurrences": [
+          [
+            1869,
+            9973
+          ],
+          [
+            2327,
+            12371
+          ],
+          [
+            2523,
+            13212
+          ],
+          [
+            2879,
+            14546
+          ],
+          [
+            3394,
+            16583
+          ],
+          [
+            3920,
+            18595
+          ],
+          [
+            4575,
+            20745
+          ],
+          [
+            4967,
+            21824
+          ],
+          [
+            5235,
+            22718
+          ],
+          [
+            5474,
+            23434
+          ],
+          [
+            5816,
+            24519
+          ],
+          [
+            6017,
+            25154
+          ],
+          [
+            6498,
+            26311
+          ],
+          [
+            7020,
+            27957
+          ],
+          [
+            7224,
+            28418
+          ],
+          [
+            7577,
+            29214
+          ],
+          [
+            7850,
+            30181
+          ],
+          [
+            8091,
+            30841
+          ],
+          [
+            8358,
+            31619
+          ],
+          [
+            8576,
+            32522
+          ],
+          [
+            8786,
+            33251
+          ],
+          [
+            9062,
+            33952
+          ],
+          [
+            9278,
+            34621
+          ],
+          [
+            9493,
+            35180
+          ],
+          [
+            9703,
+            35777
+          ],
+          [
+            9938,
+            36340
+          ],
+          [
+            10153,
+            37297
+          ],
+          [
+            10551,
+            38717
+          ],
+          [
+            10825,
+            39465
+          ],
+          [
+            11078,
+            40106
+          ],
+          [
+            11673,
+            41975
+          ],
+          [
+            12226,
+            43561
+          ],
+          [
+            12506,
+            44346
+          ],
+          [
+            12732,
+            45168
+          ],
+          [
+            13004,
+            45806
+          ],
+          [
+            13222,
+            46187
+          ],
+          [
+            13424,
+            46680
+          ],
+          [
+            13779,
+            47786
+          ],
+          [
+            14056,
+            48628
+          ],
+          [
+            14272,
+            49455
+          ],
+          [
+            14523,
+            50080
+          ],
+          [
+            14803,
+            50867
+          ],
+          [
+            15005,
+            51454
+          ],
+          [
+            15366,
+            52238
+          ],
+          [
+            15641,
+            52815
+          ],
+          [
+            15895,
+            53351
+          ],
+          [
+            16168,
+            53947
+          ],
+          [
+            16407,
+            54589
+          ],
+          [
+            16682,
+            55210
+          ],
+          [
+            16896,
+            55720
+          ],
+          [
+            17107,
+            56456
+          ],
+          [
+            17322,
+            57132
+          ],
+          [
+            17568,
+            57832
+          ],
+          [
+            17784,
+            58398
+          ],
+          [
+            17989,
+            58818
+          ],
+          [
+            18200,
+            59371
+          ],
+          [
+            18495,
+            59996
+          ],
+          [
+            18709,
+            60545
+          ],
+          [
+            18923,
+            61011
+          ],
+          [
+            19139,
+            61500
+          ],
+          [
+            19351,
+            61982
+          ],
+          [
+            19565,
+            62487
+          ],
+          [
+            19778,
+            63021
+          ],
+          [
+            19985,
+            63584
+          ],
+          [
+            20197,
+            63964
+          ],
+          [
+            20410,
+            64466
+          ],
+          [
+            20623,
+            64973
+          ],
+          [
+            20838,
+            65539
+          ],
+          [
+            21050,
+            65904
+          ],
+          [
+            21269,
+            66296
+          ],
+          [
+            21474,
+            66787
+          ],
+          [
+            21686,
+            67301
+          ],
+          [
+            21898,
+            67747
+          ],
+          [
+            22112,
+            68290
+          ],
+          [
+            22327,
+            68676
+          ],
+          [
+            22540,
+            69228
+          ],
+          [
+            22754,
+            69833
+          ],
+          [
+            22970,
+            70309
+          ],
+          [
+            23191,
+            70730
+          ],
+          [
+            23398,
+            71199
+          ],
+          [
+            23608,
+            71782
+          ],
+          [
+            23823,
+            72537
+          ]
+        ]
+      },
+      {
+        "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+        "kind": "PICKUP",
+        "target": "06bf48d7-1969-4053-a2fb-26bb9ec38416",
+        "reason": "PICKUP_BLOCKED NO_REACHABLE_DROP",
+        "count": 13,
+        "occurrences": [
+          [
+            2577,
+            13368
+          ],
+          [
+            3055,
+            15247
+          ],
+          [
+            3533,
+            16982
+          ],
+          [
+            4012,
+            18920
+          ],
+          [
+            4490,
+            20357
+          ],
+          [
+            4968,
+            21838
+          ],
+          [
+            5445,
+            23299
+          ],
+          [
+            5922,
+            24753
+          ],
+          [
+            6398,
+            26136
+          ],
+          [
+            6878,
+            27444
+          ],
+          [
+            7354,
+            28669
+          ],
+          [
+            7832,
+            30085
+          ],
+          [
+            8310,
+            31498
+          ]
+        ]
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "kind": "PICKUP",
+        "target": "b3e4f789-1cef-41f0-a067-0b4b326b9191",
+        "reason": "PICKUP_BLOCKED NO_REACHABLE_DROP",
+        "count": 12,
+        "occurrences": [
+          [
+            2291,
+            12214
+          ],
+          [
+            2806,
+            14350
+          ],
+          [
+            3321,
+            16155
+          ],
+          [
+            3844,
+            18267
+          ],
+          [
+            4378,
+            20052
+          ],
+          [
+            4894,
+            21654
+          ],
+          [
+            5406,
+            23164
+          ],
+          [
+            5940,
+            24826
+          ],
+          [
+            6457,
+            26236
+          ],
+          [
+            6978,
+            27780
+          ],
+          [
+            7499,
+            29021
+          ],
+          [
+            8014,
+            30666
+          ]
+        ]
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "kind": "PICKUP",
+        "target": "fbb88d13-83d5-4435-905f-ee27dbbec339",
+        "reason": "PICKUP_BLOCKED NO_REACHABLE_DROP",
+        "count": 12,
+        "occurrences": [
+          [
+            10472,
+            38498
+          ],
+          [
+            11000,
+            39935
+          ],
+          [
+            11591,
+            41642
+          ],
+          [
+            12126,
+            43131
+          ],
+          [
+            12652,
+            44793
+          ],
+          [
+            13181,
+            46091
+          ],
+          [
+            13702,
+            47497
+          ],
+          [
+            14231,
+            49247
+          ],
+          [
+            14762,
+            50704
+          ],
+          [
+            15289,
+            52058
+          ],
+          [
+            15817,
+            53164
+          ],
+          [
+            16327,
+            54390
+          ]
+        ]
+      },
+      {
+        "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+        "kind": "PICKUP",
+        "target": "d18f1504-4933-4b50-8f3f-5380706a3d42",
+        "reason": "PICKUP_BLOCKED NO_REACHABLE_DROP",
+        "count": 12,
+        "occurrences": [
+          [
+            14152,
+            48883
+          ],
+          [
+            14675,
+            50540
+          ],
+          [
+            15197,
+            51908
+          ],
+          [
+            15718,
+            52987
+          ],
+          [
+            16238,
+            54153
+          ],
+          [
+            16761,
+            55321
+          ],
+          [
+            17283,
+            56983
+          ],
+          [
+            17803,
+            58460
+          ],
+          [
+            18326,
+            59684
+          ],
+          [
+            18847,
+            60854
+          ],
+          [
+            19370,
+            62018
+          ],
+          [
+            19893,
+            63252
+          ]
+        ]
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "kind": "PICKUP",
+        "target": "d55c91b0-d098-4d21-aa06-1d8ca9c7d038",
+        "reason": "PICKUP_BLOCKED NO_REACHABLE_DROP",
+        "count": 8,
+        "occurrences": [
+          [
+            2165,
+            11712
+          ],
+          [
+            3186,
+            15688
+          ],
+          [
+            3719,
+            17698
+          ],
+          [
+            4254,
+            19504
+          ],
+          [
+            5739,
+            24244
+          ],
+          [
+            6280,
+            25892
+          ],
+          [
+            6812,
+            27284
+          ],
+          [
+            7364,
+            28686
+          ]
+        ]
+      },
+      {
+        "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+        "kind": "SCOUT",
+        "target": "-19, 63, 303",
+        "reason": "INSUFFICIENT_EVIDENCE",
+        "count": 7,
+        "occurrences": [
+          [
+            7979,
+            30591
+          ],
+          [
+            8190,
+            31171
+          ],
+          [
+            8527,
+            32383
+          ],
+          [
+            9515,
+            35333
+          ],
+          [
+            13802,
+            47878
+          ],
+          [
+            14196,
+            49157
+          ],
+          [
+            14529,
+            50091
+          ]
+        ]
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "kind": "SCOUT",
+        "target": "district-trip:DELIVER:general:-1099510435777:-2199022059457",
+        "reason": "EXPEDITION_INSUFFICIENT_EVIDENCE",
+        "count": 6,
+        "occurrences": [
+          [
+            4426,
+            20228
+          ],
+          [
+            4677,
+            21016
+          ],
+          [
+            5169,
+            22493
+          ],
+          [
+            9614,
+            35591
+          ],
+          [
+            12189,
+            43395
+          ],
+          [
+            12418,
+            43989
+          ]
+        ]
+      },
+      {
+        "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+        "kind": "SCOUT",
+        "target": "-18, 63, 304",
+        "reason": "INSUFFICIENT_EVIDENCE",
+        "count": 6,
+        "occurrences": [
+          [
+            6168,
+            25562
+          ],
+          [
+            13285,
+            46299
+          ],
+          [
+            13786,
+            47809
+          ],
+          [
+            16525,
+            54798
+          ],
+          [
+            16793,
+            55476
+          ],
+          [
+            17314,
+            57102
+          ]
+        ]
+      },
+      {
+        "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+        "kind": "SCOUT",
+        "target": "-16, 63, 295",
+        "reason": "INSUFFICIENT_EVIDENCE",
+        "count": 6,
+        "occurrences": [
+          [
+            7170,
+            28271
+          ],
+          [
+            8686,
+            32805
+          ],
+          [
+            9899,
+            36241
+          ],
+          [
+            11111,
+            40182
+          ],
+          [
+            12323,
+            43763
+          ],
+          [
+            13564,
+            47118
+          ]
+        ]
+      },
+      {
+        "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+        "kind": "SCOUT",
+        "target": "-18, 62, 302",
+        "reason": "INSUFFICIENT_EVIDENCE",
+        "count": 6,
+        "occurrences": [
+          [
+            9945,
+            36354
+          ],
+          [
+            10160,
+            37317
+          ],
+          [
+            10586,
+            38794
+          ],
+          [
+            13918,
+            48209
+          ],
+          [
+            14185,
+            49102
+          ],
+          [
+            17325,
+            57141
+          ]
+        ]
+      },
+      {
+        "actor": "04efa9d2-1e1e-4c5f-a081-3c3b15534818",
+        "kind": "HAUL",
+        "target": "general:minecraft:dirt",
+        "reason": "WAREHOUSE_APPROACH_FAILED",
+        "count": 6,
+        "occurrences": [
+          [
+            12390,
+            43892
+          ],
+          [
+            12570,
+            44506
+          ],
+          [
+            12753,
+            45242
+          ],
+          [
+            12933,
+            45631
+          ],
+          [
+            13117,
+            46009
+          ],
+          [
+            13298,
+            46391
+          ]
+        ]
+      },
+      {
+        "actor": "f4331552-815a-4db4-9ce0-cbfdcdc9016c",
+        "kind": "PICKUP",
+        "target": "f71e8a8a-2ac3-4515-a057-8acfd5d8558e",
+        "reason": "PICKUP_BLOCKED NO_REACHABLE_DROP",
+        "count": 5,
+        "occurrences": [
+          [
+            1058,
+            5632
+          ],
+          [
+            1538,
+            8447
+          ],
+          [
+            2015,
+            10944
+          ],
+          [
+            2491,
+            13060
+          ],
+          [
+            2970,
+            14786
+          ]
+        ]
+      },
+      {
+        "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+        "kind": "SCOUT",
+        "target": "-22, 64, 299",
+        "reason": "INSUFFICIENT_EVIDENCE",
+        "count": 5,
+        "occurrences": [
+          [
+            2679,
+            13870
+          ],
+          [
+            2892,
+            14586
+          ],
+          [
+            3330,
+            16208
+          ],
+          [
+            10128,
+            37201
+          ],
+          [
+            10341,
+            37942
+          ]
+        ]
+      },
+      {
+        "actor": "73802fe6-468e-4afc-80ad-612c6a0d166b",
+        "kind": "PICKUP",
+        "target": "9a1ac4ba-6a4e-4e8a-86c0-1800c73378eb",
+        "reason": "PICKUP_BLOCKED NO_REACHABLE_DROP",
+        "count": 5,
+        "occurrences": [
+          [
+            5387,
+            23064
+          ],
+          [
+            6671,
+            26855
+          ],
+          [
+            7382,
+            28726
+          ],
+          [
+            8134,
+            30956
+          ],
+          [
+            8732,
+            33117
+          ]
+        ]
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "kind": "SCOUT",
+        "target": "district-trip:DELIVER:materials:-274876727232:-2199022059457",
+        "reason": "EXPEDITION_INSUFFICIENT_EVIDENCE",
+        "count": 4,
+        "occurrences": [
+          [
+            3545,
+            17014
+          ],
+          [
+            10200,
+            37469
+          ],
+          [
+            11829,
+            42326
+          ],
+          [
+            14298,
+            49534
+          ]
+        ]
+      },
+      {
+        "actor": "05f62893-a494-4a29-9375-848bf0ec411e",
+        "kind": "SCOUT",
+        "target": "8, 59, 303",
+        "reason": "INSUFFICIENT_EVIDENCE",
+        "count": 4,
+        "occurrences": [
+          [
+            4698,
+            21048
+          ],
+          [
+            5824,
+            24528
+          ],
+          [
+            17523,
+            57724
+          ],
+          [
+            19146,
+            61512
+          ]
+        ]
+      },
+      {
+        "actor": "05f62893-a494-4a29-9375-848bf0ec411e",
+        "kind": "SCOUT",
+        "target": "6, 60, 305",
+        "reason": "INSUFFICIENT_EVIDENCE",
+        "count": 4,
+        "occurrences": [
+          [
+            4864,
+            21608
+          ],
+          [
+            5893,
+            24657
+          ],
+          [
+            6812,
+            27278
+          ],
+          [
+            18701,
+            60528
+          ]
+        ]
+      },
+      {
+        "actor": "a6468e6f-3ae8-442d-a7b6-166acd19596b",
+        "kind": "ACQUIRE",
+        "target": "6, 58, 313",
+        "reason": "APPROACH_BLOCKED_RETRY_LIMIT",
+        "count": 4,
+        "occurrences": [
+          [
+            5450,
+            23327
+          ],
+          [
+            9533,
+            35386
+          ],
+          [
+            14470,
+            49945
+          ],
+          [
+            19012,
+            61256
+          ]
+        ]
+      },
+      {
+        "actor": "f4331552-815a-4db4-9ce0-cbfdcdc9016c",
+        "kind": "SCOUT",
+        "target": "8, 59, 303",
+        "reason": "INSUFFICIENT_EVIDENCE",
+        "count": 4,
+        "occurrences": [
+          [
+            10094,
+            36948
+          ],
+          [
+            12012,
+            42923
+          ],
+          [
+            20652,
+            64998
+          ],
+          [
+            21944,
+            67832
+          ]
+        ]
+      },
+      {
+        "actor": "6f850ab4-9c50-4034-8754-d79878e4aed1",
+        "kind": "PICKUP",
+        "target": "47819ba3-82f3-4668-97ae-62aa933139eb",
+        "reason": "PICKUP_BLOCKED NO_REACHABLE_DROP",
+        "count": 4,
+        "occurrences": [
+          [
+            14363,
+            49713
+          ],
+          [
+            14839,
+            50927
+          ],
+          [
+            15315,
+            52148
+          ],
+          [
+            15792,
+            53112
+          ]
+        ]
+      },
+      {
+        "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+        "kind": "SCOUT",
+        "target": "-9, 61, 296",
+        "reason": "INSUFFICIENT_EVIDENCE",
+        "count": 3,
+        "occurrences": [
+          [
+            2690,
+            13892
+          ],
+          [
+            2903,
+            14656
+          ],
+          [
+            3238,
+            15813
+          ]
+        ]
+      },
+      {
+        "actor": "eca85fff-aabb-4796-83f2-347354dab794",
+        "kind": "SCOUT",
+        "target": "8, 59, 303",
+        "reason": "INSUFFICIENT_EVIDENCE",
+        "count": 3,
+        "occurrences": [
+          [
+            3096,
+            15388
+          ],
+          [
+            3779,
+            17899
+          ],
+          [
+            13488,
+            46768
+          ]
+        ]
+      },
+      {
+        "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+        "kind": "SCOUT",
+        "target": "-17, 63, 295",
+        "reason": "INSUFFICIENT_EVIDENCE",
+        "count": 3,
+        "occurrences": [
+          [
+            4344,
+            19973
+          ],
+          [
+            4767,
+            21275
+          ],
+          [
+            5476,
+            23459
+          ]
+        ]
+      },
+      {
+        "actor": "05f62893-a494-4a29-9375-848bf0ec411e",
+        "kind": "SCOUT",
+        "target": "8, 58, 304",
+        "reason": "INSUFFICIENT_EVIDENCE",
+        "count": 3,
+        "occurrences": [
+          [
+            5195,
+            22592
+          ],
+          [
+            6195,
+            25631
+          ],
+          [
+            22596,
+            69320
+          ]
+        ]
+      },
+      {
+        "actor": "05f62893-a494-4a29-9375-848bf0ec411e",
+        "kind": "SCOUT",
+        "target": "9, 58, 303",
+        "reason": "INSUFFICIENT_EVIDENCE",
+        "count": 3,
+        "occurrences": [
+          [
+            5448,
+            23317
+          ],
+          [
+            18575,
+            60288
+          ],
+          [
+            23025,
+            70451
+          ]
+        ]
+      },
+      {
+        "actor": "1fb72b53-6e44-4dfb-8b5c-2d820e4526cb",
+        "kind": "ACQUIRE",
+        "target": "9, 58, 307",
+        "reason": "APPROACH_INSUFFICIENT_EVIDENCE",
+        "count": 3,
+        "occurrences": [
+          [
+            5551,
+            23718
+          ],
+          [
+            6955,
+            27688
+          ],
+          [
+            10830,
+            39473
+          ]
+        ]
+      },
+      {
+        "actor": "eca85fff-aabb-4796-83f2-347354dab794",
+        "kind": "ACQUIRE",
+        "target": "10, 57, 306",
+        "reason": "NO_RESOURCE_APPROACH",
+        "count": 3,
+        "occurrences": [
+          [
+            5864,
+            24608
+          ],
+          [
+            8825,
+            33338
+          ],
+          [
+            12531,
+            44411
+          ]
+        ]
+      },
+      {
+        "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+        "kind": "SCOUT",
+        "target": "-21, 62, 298",
+        "reason": "INSUFFICIENT_EVIDENCE",
+        "count": 3,
+        "occurrences": [
+          [
+            6920,
+            27610
+          ],
+          [
+            9701,
+            35763
+          ],
+          [
+            12484,
+            44224
+          ]
+        ]
+      }
+    ],
+    "work_time": {
+      "DECISION_QUEUE": 4192,
+      "NO_LOCAL_OFFER": 73364,
+      "RECIPE_PENDING": 8296,
+      "UNSUPPORTED_STANCE": 107,
+      "ACTIVE_TASK": 163673,
+      "SUPPORT_PENDING": 14616,
+      "SCOPE_MISMATCH": 94474,
+      "CANDIDATE_COOLDOWN": 1276,
+      "NO_MISSION": 1957,
+      "MATERIAL_PENDING": 45
+    },
+    "work_time_actor_coverage": 16,
+    "death_events": {},
+    "respawn_events": {},
+    "death_free": true,
+    "work_time_first_last": {
+      "1d610568-6d8e-4e1d-bd94-c95d1e42f33e": [
+        0,
+        24000
+      ],
+      "b7e8c35d-b603-45fb-9132-662de366eea4": [
+        0,
+        24000
+      ],
+      "e5c8943d-1c02-4b8e-8f89-10dec5ad43ca": [
+        0,
+        24000
+      ],
+      "f4331552-815a-4db4-9ce0-cbfdcdc9016c": [
+        0,
+        24000
+      ],
+      "04efa9d2-1e1e-4c5f-a081-3c3b15534818": [
+        0,
+        24000
+      ],
+      "6f850ab4-9c50-4034-8754-d79878e4aed1": [
+        0,
+        24000
+      ],
+      "9dd5edc8-ccad-466d-90be-212ecab3a554": [
+        0,
+        24000
+      ],
+      "a6468e6f-3ae8-442d-a7b6-166acd19596b": [
+        0,
+        24000
+      ],
+      "73802fe6-468e-4afc-80ad-612c6a0d166b": [
+        0,
+        24000
+      ],
+      "ba093e7c-e10a-4f58-88c3-d3acb462112e": [
+        0,
+        24000
+      ],
+      "eca85fff-aabb-4796-83f2-347354dab794": [
+        0,
+        24000
+      ],
+      "05f62893-a494-4a29-9375-848bf0ec411e": [
+        0,
+        24000
+      ],
+      "d3325d08-47d5-46ea-8486-70ba1c57a5a4": [
+        0,
+        24000
+      ],
+      "c594e913-1a5a-458c-ac00-8910d09b6313": [
+        0,
+        24000
+      ],
+      "1fb72b53-6e44-4dfb-8b5c-2d820e4526cb": [
+        0,
+        24000
+      ],
+      "6441a335-ee93-4fb8-a104-671e8662073a": [
+        0,
+        2000
+      ]
+    },
+    "work_time_reset": [],
+    "native_effect_records": 2556,
+    "native_effect_class_counts": {
+      "gathering": 29,
+      "crafting": 99,
+      "facility_placement": 3,
+      "shelter_placement": 28
+    },
+    "observed_acquisition_gain_lower_bound": {
+      "log_gain": 90,
+      "stone_gain": 0
+    },
+    "observed_craft_gains": {
+      "minecraft:oak_planks": 180,
+      "minecraft:crafting_table": 1,
+      "minecraft:stick": 48,
+      "minecraft:wooden_pickaxe": 13,
+      "minecraft:wooden_sword": 4,
+      "minecraft:chest": 2,
+      "minecraft:birch_planks": 84,
+      "minecraft:birch_wood": 3
+    },
+    "transfer_event_count": 779,
+    "transfer_examples": [
+      {
+        "line": 3887,
+        "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+        "task": "068c2b38-f2e9-425e-9196-65951c2eb9b1",
+        "detail": "-3, 63, 290 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+      },
+      {
+        "line": 4074,
+        "actor": "6441a335-ee93-4fb8-a104-671e8662073a",
+        "task": "a7fed016-f04e-44b5-ad96-8c587a3c207f",
+        "detail": "-3, 64, 287 TRANSFER_OBSERVED kind=HAUL target=take:materials:minecraft:oak_log"
+      },
+      {
+        "line": 4197,
+        "actor": "05f62893-a494-4a29-9375-848bf0ec411e",
+        "task": "17bd501a-1ce2-4bae-bf23-7f2c350b28da",
+        "detail": "1, 63, 290 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+      },
+      {
+        "line": 4210,
+        "actor": "05f62893-a494-4a29-9375-848bf0ec411e",
+        "task": "3ed44089-b5ae-428c-97d1-c3e3164ae0c0",
+        "detail": "1, 63, 290 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_planks"
+      },
+      {
+        "line": 4350,
+        "actor": "04efa9d2-1e1e-4c5f-a081-3c3b15534818",
+        "task": "056a63a7-5ff9-489d-ac9b-2730f982c33e",
+        "detail": "0, 63, 290 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+      },
+      {
+        "line": 4381,
+        "actor": "05f62893-a494-4a29-9375-848bf0ec411e",
+        "task": "47bbf1c2-a48a-43e6-af20-b8eed7dac2b6",
+        "detail": "1, 63, 290 TRANSFER_OBSERVED kind=HAUL target=take:materials:minecraft:oak_planks"
+      },
+      {
+        "line": 4395,
+        "actor": "04efa9d2-1e1e-4c5f-a081-3c3b15534818",
+        "task": "6ce33590-21ce-40fa-95af-b01702d42cfb",
+        "detail": "0, 63, 290 TRANSFER_OBSERVED kind=HAUL target=take:materials:minecraft:oak_planks"
+      },
+      {
+        "line": 4761,
+        "actor": "a6468e6f-3ae8-442d-a7b6-166acd19596b",
+        "task": "9a381493-d426-412d-bc37-4a64157a835e",
+        "detail": "-3, 63, 289 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+      },
+      {
+        "line": 4965,
+        "actor": "9dd5edc8-ccad-466d-90be-212ecab3a554",
+        "task": "067983c1-6c10-4bb9-bccc-5bee3f5c129d",
+        "detail": "-3, 63, 288 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+      },
+      {
+        "line": 4985,
+        "actor": "05f62893-a494-4a29-9375-848bf0ec411e",
+        "task": "05d0085a-52f4-443c-9c7d-0e8a2fd5891a",
+        "detail": "-2, 64, 288 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+      },
+      {
+        "line": 5000,
+        "actor": "eca85fff-aabb-4796-83f2-347354dab794",
+        "task": "f5026c2a-1cf6-45e8-8c59-1a47658f558d",
+        "detail": "-2, 64, 287 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+      },
+      {
+        "line": 5016,
+        "actor": "1fb72b53-6e44-4dfb-8b5c-2d820e4526cb",
+        "task": "b89ee0c8-6708-40f0-9c7c-bf6ed6c0f43f",
+        "detail": "0, 64, 288 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:birch_log"
+      }
+    ],
+    "facility_and_stock_events": [
+      {
+        "line": 128,
+        "elapsed": 2,
+        "event": "L1_STOCK_STATE",
+        "detail": "-2, 63, 290 category=food state=ACQUIRE actual_deficit=64 acquisition_deficit=64 confirmed_free=0 inbound=0 observation_complete=true"
+      },
+      {
+        "line": 129,
+        "elapsed": 2,
+        "event": "L1_STOCK_STATE",
+        "detail": "-2, 63, 290 category=materials state=ACQUIRE actual_deficit=16 acquisition_deficit=16 confirmed_free=0 inbound=0 observation_complete=true"
+      },
+      {
+        "line": 130,
+        "elapsed": 2,
+        "event": "L1_STOCK_STATE",
+        "detail": "-2, 63, 290 category=minerals state=ACQUIRE actual_deficit=12 acquisition_deficit=12 confirmed_free=0 inbound=0 observation_complete=true"
+      },
+      {
+        "line": 1534,
+        "elapsed": 376,
+        "event": "L1_STOCK_STATE",
+        "detail": "-10, 64, 285 category=materials state=DELIVERY_PENDING actual_deficit=16 acquisition_deficit=0 confirmed_free=0 inbound=16 observation_complete=true"
+      },
+      {
+        "line": 2384,
+        "elapsed": 554,
+        "event": "FACILITY_SHARED",
+        "detail": "2, 63, 292 group=747fcf39-c548-484a-8341-3c3ee7687f43 role=table site=3, 63, 292"
+      },
+      {
+        "line": 3705,
+        "elapsed": 792,
+        "event": "FACILITY_SHARED",
+        "detail": "-1, 64, 289 group=747fcf39-c548-484a-8341-3c3ee7687f43 role=materials site=-1, 64, 288"
+      },
+      {
+        "line": 4766,
+        "elapsed": 922,
+        "event": "L1_STOCK_STATE",
+        "detail": "-3, 63, 289 category=materials state=SATISFIED actual_deficit=0 acquisition_deficit=0 confirmed_free=13 inbound=26 observation_complete=true"
+      },
+      {
+        "line": 6603,
+        "elapsed": 1245,
+        "event": "FACILITY_SHARED",
+        "detail": "-2, 63, 291 group=747fcf39-c548-484a-8341-3c3ee7687f43 role=general site=-4, 63, 291"
+      }
+    ],
+    "state_samples": 240,
+    "full_live_state_samples": 20,
+    "perf_samples": 240,
+    "continuous_population_samples": false,
+    "state_matches_performance": false,
+    "mean_mod_ms": 2.5344875,
+    "evidence_errors": [],
+    "evidence_error_count": 0,
+    "verdict": null,
+    "note": "Triage only. Work-time counters use consecutive deltas and explicitly registered reset epochs; coverage gaps and unobserved intervals remain unknown, not exact effective work. Gain is strict task-boundary observation, not total yield; zero with coverage gaps is not proof of absence. Repeated failures are leads for review, not proof of identical conditions. World and server elapsed clocks anchored separately. No causal or acceptance pass."
+  },
+  "comparisons": [
+    {
+      "elapsed_ticks": 20986,
+      "candidate": {
+        "source": "s01g-field\\s01g-run\\server.log",
+        "sha256": "828e269043609881a20c1d812db1aae473485762d96a0e2f82f94645fa956d76",
+        "marker": {
+          "stage": "S01-G",
+          "version": "0.4.0-alpha.23",
+          "requested": "16",
+          "profile": "FULL",
+          "radius": "24",
+          "origin": "0,",
+          "dimension": "minecraft:overworld",
+          "server_tick": "111",
+          "snapshot": "true"
+        },
+        "requested_prefix_ticks": 20986,
+        "elapsed_available_ticks": 24089,
+        "event_counts": {
+          "REGISTER": 16,
+          "OA_ASSETS_OBSERVED": 2990,
+          "OBSERVE": 3171,
+          "WORK_TIME": 3171,
+          "BASE_SELECTED": 1,
+          "L2_BASE_TEMPLATE_SELECTED": 1,
+          "BASE_LAYOUT": 4,
+          "L1_STOCK_STATE": 5,
+          "L1_RELAY_POLICY": 1,
+          "L1_GOALS": 192,
+          "PORTFOLIO_PUBLISHED": 192,
+          "L2_FACILITY_SITE": 4,
+          "ORG_TASK_CREATED": 1,
+          "L2_WORKLOAD": 198,
+          "L3_INTENT_CREATED": 981,
+          "MISSION_ASSIGNED": 981,
+          "L2_WORK_ASSIGNED": 981,
+          "L3_TARGET_CLAIM": 516,
+          "SHARED_RESOURCE_ADMITTED": 64,
+          "L3_INTENT_EXECUTION": 2353,
+          "DECISION": 2353,
+          "RESOURCE_SOURCE_ADOPTED": 117,
+          "FORESTRY_PROJECT_BEGIN": 35,
+          "REACH_CANDIDATE": 553,
+          "RECIPE_DECISION_GRACE": 1269,
+          "ORG_TASK_ATTACHED": 1,
+          "INTENT_CONDITION": 2,
+          "L0_DEPENDENCY": 1310,
+          "MISSION_ATTENTION": 383,
+          "EXPEDITION_DEPART": 304,
+          "TRAVEL_PURPOSE": 461,
+          "IDLE_REASON": 1480,
+          "L1_BOTTLENECK": 1,
+          "L0_QUERY_RESULT": 4368,
+          "L0_ROOT_RESULT": 3193,
+          "TREE_STEM_TARGET": 39,
+          "RESOURCE_PROCESS_BEGIN": 40,
+          "SURVEY_RESOURCE_DISCOVERY": 65,
+          "L2_DISTRICT": 15,
+          "SURVEY_RESULT": 245,
+          "L4_PROCESS_RESULT": 2645,
+          "SHARED_SURVEY_PUBLISHED": 245,
+          "EFFECT_OBSERVED": 1558,
+          "L3_INTENT_FEEDBACK": 2348,
+          "MISSION_PROGRESS": 2347,
+          "L3_INTENT_CLOSED": 973,
+          "MISSION_ACCEPTED": 496,
+          "EXPEDITION_RESOURCE_RECHECK": 30,
+          "MISSION_APPROACH_EVIDENCE": 472,
+          "RESOURCE_LEAD_RECHECKED": 29,
+          "EXPEDITION_RESULT": 300,
+          "SHARED_TRAVEL_EXPERIENCE": 433,
+          "TREE_CLEARANCE_BEGIN": 23,
+          "FOREST_STEM_RESULT": 29,
+          "TREE_STEM_RESULT": 55,
+          "TASK_BLOCKED": 790,
+          "FORESTRY_PROJECT_RESULT": 48,
+          "FORESTRY_PROJECT_REATTACHED": 13,
+          "FOREST_STUMP": 22,
+          "FORESTRY_REMOVAL_SETTLED": 119,
+          "BLOCK_OBSERVED": 235,
+          "RESOURCE_PROCESS_CONTINUE": 71,
+          "OPPORTUNITY_OBSERVED": 155,
+          "DIRECTED_LEAD_DEFERRED": 41,
+          "TREE_CLEARANCE_OBSERVED": 16,
+          "ENGINEERING_ASSET_REVALIDATED": 828,
+          "RESOURCE_RECOVERY_BEGIN": 191,
+          "FORESTRY_PICKUP_SETTLED": 60,
+          "RESOURCE_RECOVERY_RESULT": 190,
+          "RESOURCE_RECOVERY_DEFERRED": 30,
+          "BLOCKED": 1484,
+          "RESOURCE_BATCH_PARTIAL": 9,
+          "SHARED_RESOURCE_RESULT": 12,
+          "REACH_BLOCKED": 106,
+          "REACH_SUPPORT_BLOCKED": 89,
+          "L1_MISSION_RETAINED": 4,
+          "ASSIST_REQUEST": 983,
+          "L2_ASSIST_EXISTING": 127,
+          "L2_ASSIST_ASSIGNED": 128,
+          "SHELTER_PLANNED": 1,
+          "LIGHTING_PLANNED": 8,
+          "IDLE_SCOPE_DETAIL": 756,
+          "L3_PLAN_SELECTED": 372,
+          "L3_PLAN_ADVANCED": 415,
+          "MISSION_CONDITION_PROGRESS": 398,
+          "FACILITY_PREPARATION_BOUND": 3,
+          "FACILITY_POSE_DEPART": 3,
+          "DISTRICT_TRIP_DEPART": 399,
+          "DISTRICT_TRIP_RESULT": 398,
+          "HOST_PLACE_PROPOSED": 1,
+          "HOST_PLACE_RECEIPT": 1,
+          "ORG_TASK_ACCEPTED": 1,
+          "FACILITY_SHARED": 3,
+          "HOST_PLACE_REGISTERED": 1,
+          "L2_SUPPORT_EFFECT": 1,
+          "L1_BOTTLENECK_CLEARED": 1,
+          "FACILITY_PREPARATION_CHANGED": 3,
+          "L2_SUPPORT_RECHECK": 1,
+          "L1_REVIEW_REQUIRED": 6,
+          "L3_DEPENDENCY_APPROACH": 18,
+          "TERRAIN_STOCK_OBSERVED": 71,
+          "L2_MINE_PLANNED": 16,
+          "MINE_GEOMETRY_OBSERVED": 52,
+          "RESOURCE_RECOVERY_RETRY": 1,
+          "MISSION_PAUSED": 476,
+          "WAREHOUSE_CAPACITY": 679,
+          "STOCK_DELTA": 677,
+          "MINE_CELL_REMOVED": 57,
+          "MINE_RETURN_GEOMETRY": 32,
+          "L3_INTENT_BLOCKED": 343,
+          "L2_RECONCILE": 348,
+          "STOCK_RESERVED": 331,
+          "EXECUTION_INVALIDATED": 5,
+          "L2_ASSIST_PENDING": 1,
+          "TERRAIN_TRANSIT_BEGIN": 178,
+          "L2_SURVEY_YIELD": 44,
+          "TERRAIN_STEP_OBSERVED": 176,
+          "MATERIAL_DEMAND": 4,
+          "DIRECTED_LEAD_WAIT": 212,
+          "MATERIAL_DEPOSIT_OBSERVED": 4,
+          "MINE_PROJECT_TERMINAL": 16,
+          "ENGINEERING_PLANNED": 1,
+          "DROP_RETRY_DEFERRED": 85,
+          "ENGINEERING_ACTION_COST": 34,
+          "SHELTER_BLOCK_OBSERVED": 28,
+          "CONTEXT_OBSERVED": 119,
+          "TERRAIN_CLEAR_BEGIN": 6,
+          "TERRAIN_CLEAR_OBSERVED": 5,
+          "L3_PLAN_RECHECK": 11,
+          "FACILITY_SERVICE_READY": 1,
+          "MATERIAL_RECEIPT_OBSERVED": 2,
+          "SUPPORT_BASE_APPROACH": 10,
+          "SUPPORT_PLAN": 7,
+          "SUPPORT_ASCENDED": 7,
+          "SUPPORT_RETAINED": 4,
+          "SUPPORT_RETURNED": 2,
+          "SUPPORT_RECLAIM_RESULT": 2,
+          "DEPENDENCY_OBSOLETE": 6,
+          "ACTOR_CONTROL_LOST": 1,
+          "MISSION_REVOKED": 1,
+          "REVOKED": 1,
+          "MINE_SERVICE_APPROACH": 6,
+          "FORESTRY_PROJECT_ATTACH_DEFERRED": 9,
+          "LIGHTING_OPPORTUNITY_EXPIRED": 8,
+          "RESOURCE_RETURN_BEGIN": 1,
+          "ESCAPE_CLEARANCE_BEGIN": 1,
+          "ESCAPE_CLEARANCE_BLOCKED": 1,
+          "TERRAIN_DISTRESS": 2,
+          "ESCAPE_MISSION_BEGIN": 1,
+          "MINE_CONDITION_BLOCKED": 5,
+          "TERRAIN_GAP_FILLED": 3,
+          "ENGINEERING_ROAD_USER": 11,
+          "FORESTRY_INSPECT_APPROACH": 2,
+          "WAREHOUSE_OBSERVED": 1,
+          "TRAVEL_HINT_USED": 1,
+          "SHELTER_OPPORTUNITY_EXPIRED": 1
+        },
+        "failure_counts": [
+          [
+            "EXPEDITION_INSUFFICIENT_EVIDENCE",
+            221
+          ],
+          [
+            "INSUFFICIENT_EVIDENCE",
+            201
+          ],
+          [
+            "SURVEY_MAP_ONLY",
+            109
+          ],
+          [
+            "PICKUP_BLOCKED NO_REACHABLE_DROP",
+            91
+          ],
+          [
+            "NO_RESOURCE_APPROACH",
+            37
+          ],
+          [
+            "SURVEY_NO_NEW_EVIDENCE",
+            30
+          ],
+          [
+            "APPROACH_INSUFFICIENT_EVIDENCE",
+            27
+          ],
+          [
+            "APPROACH_BLOCKED_RETRY_LIMIT",
+            14
+          ],
+          [
+            "BLOCKED_RETRY_LIMIT",
+            13
+          ],
+          [
+            "WAREHOUSE_APPROACH_FAILED",
+            9
+          ],
+          [
+            "SHELTER_STALE",
+            6
+          ],
+          [
+            "INTENT_AUTHORITY_CHANGED",
+            5
+          ],
+          [
+            "INVALIDATED",
+            5
+          ],
+          [
+            "SUPPORT_DESCENT_BLOCKED",
+            4
+          ],
+          [
+            "EXPEDITION_BLOCKED_RETRY_LIMIT",
+            4
+          ],
+          [
+            "MINE_PROJECT_APPROACH_FAILED",
+            3
+          ],
+          [
+            "TREE_CLEARANCE_BLOCKED",
+            1
+          ],
+          [
+            "TERRAIN_CLEAR_ROUTE_BLOCKED",
+            1
+          ],
+          [
+            "LEASE_REVOKED",
+            1
+          ],
+          [
+            "PICKUP_BLOCKED NO_REACHABLE_DROP return=BLOCKED",
+            1
+          ],
+          [
+            "ESCAPE return=BLOCKED",
+            1
+          ],
+          [
+            "DISTRICT_DESTINATION_CHANGED",
+            1
+          ],
+          [
+            "BLOCK_REMOVED_NO_ATTRIBUTABLE_DROP support_reclaim=COMPLETED",
+            1
+          ],
+          [
+            "TASK_TIMEOUT",
+            1
+          ],
+          [
+            "MINE_PROJECT_CONDITION_CHANGED",
+            1
+          ],
+          [
+            "SUPPORT_DRIFT",
+            1
+          ],
+          [
+            "TERRAIN_CLEAR_BLOCKED",
+            1
+          ]
+        ],
+        "repeated_failure_leads": [
+          {
+            "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+            "kind": "SCOUT",
+            "target": "district-trip:DELIVER:general:-1099510435777:-1924144148417",
+            "reason": "EXPEDITION_INSUFFICIENT_EVIDENCE",
+            "count": 76,
+            "occurrences": [
+              [
+                1897,
+                10199
+              ],
+              [
+                2366,
+                12518
+              ],
+              [
+                2631,
+                13680
+              ],
+              [
+                2843,
+                14472
+              ],
+              [
+                3048,
+                15226
+              ],
+              [
+                3358,
+                16396
+              ],
+              [
+                3582,
+                17161
+              ],
+              [
+                3880,
+                18424
+              ],
+              [
+                4077,
+                19093
+              ],
+              [
+                4415,
+                20195
+              ],
+              [
+                4651,
+                20955
+              ],
+              [
+                4930,
+                21768
+              ],
+              [
+                5133,
+                22335
+              ],
+              [
+                5447,
+                23311
+              ],
+              [
+                5780,
+                24361
+              ],
+              [
+                5981,
+                24984
+              ],
+              [
+                6321,
+                26023
+              ],
+              [
+                6534,
+                26400
+              ],
+              [
+                6853,
+                27341
+              ],
+              [
+                7056,
+                28046
+              ],
+              [
+                7541,
+                29153
+              ],
+              [
+                7743,
+                29769
+              ],
+              [
+                8055,
+                30757
+              ],
+              [
+                8255,
+                31379
+              ],
+              [
+                8466,
+                32178
+              ],
+              [
+                8684,
+                32799
+              ],
+              [
+                8955,
+                33588
+              ],
+              [
+                9172,
+                34176
+              ],
+              [
+                9385,
+                34902
+              ],
+              [
+                9601,
+                35541
+              ],
+              [
+                9830,
+                36139
+              ],
+              [
+                10045,
+                36746
+              ],
+              [
+                10257,
+                37708
+              ],
+              [
+                10514,
+                38636
+              ],
+              [
+                10718,
+                39248
+              ],
+              [
+                11041,
+                40052
+              ],
+              [
+                11244,
+                40615
+              ],
+              [
+                11636,
+                41785
+              ],
+              [
+                11866,
+                42432
+              ],
+              [
+                12163,
+                43311
+              ],
+              [
+                12402,
+                43956
+              ],
+              [
+                12693,
+                44961
+              ],
+              [
+                12898,
+                45545
+              ],
+              [
+                13258,
+                46236
+              ],
+              [
+                13531,
+                47036
+              ],
+              [
+                13743,
+                47677
+              ],
+              [
+                13946,
+                48340
+              ],
+              [
+                14375,
+                49743
+              ],
+              [
+                14616,
+                50302
+              ],
+              [
+                14839,
+                50933
+              ],
+              [
+                15102,
+                51762
+              ],
+              [
+                15330,
+                52189
+              ],
+              [
+                15532,
+                52538
+              ],
+              [
+                15859,
+                53288
+              ],
+              [
+                16062,
+                53775
+              ],
+              [
+                16371,
+                54507
+              ],
+              [
+                16574,
+                54987
+              ],
+              [
+                16789,
+                55443
+              ],
+              [
+                16998,
+                55996
+              ],
+              [
+                17215,
+                56692
+              ],
+              [
+                17429,
+                57340
+              ],
+              [
+                17820,
+                58507
+              ],
+              [
+                18087,
+                59131
+              ],
+              [
+                18387,
+                59800
+              ],
+              [
+                18602,
+                60376
+              ],
+              [
+                18816,
+                60829
+              ],
+              [
+                19031,
+                61313
+              ],
+              [
+                19245,
+                61717
+              ],
+              [
+                19459,
+                62193
+              ],
+              [
+                19672,
+                62671
+              ],
+              [
+                19885,
+                63214
+              ],
+              [
+                20091,
+                63769
+              ],
+              [
+                20303,
+                64291
+              ],
+              [
+                20516,
+                64800
+              ],
+              [
+                20732,
+                65262
+              ],
+              [
+                20944,
+                65701
+              ]
+            ]
+          },
+          {
+            "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+            "kind": "SCOUT",
+            "target": "district-trip:DELIVER:materials:-274876727232:-1924144148417",
+            "reason": "EXPEDITION_INSUFFICIENT_EVIDENCE",
+            "count": 68,
+            "occurrences": [
+              [
+                1869,
+                9973
+              ],
+              [
+                2327,
+                12371
+              ],
+              [
+                2523,
+                13212
+              ],
+              [
+                2879,
+                14546
+              ],
+              [
+                3394,
+                16583
+              ],
+              [
+                3920,
+                18595
+              ],
+              [
+                4575,
+                20745
+              ],
+              [
+                4967,
+                21824
+              ],
+              [
+                5235,
+                22718
+              ],
+              [
+                5474,
+                23434
+              ],
+              [
+                5816,
+                24519
+              ],
+              [
+                6017,
+                25154
+              ],
+              [
+                6498,
+                26311
+              ],
+              [
+                7020,
+                27957
+              ],
+              [
+                7224,
+                28418
+              ],
+              [
+                7577,
+                29214
+              ],
+              [
+                7850,
+                30181
+              ],
+              [
+                8091,
+                30841
+              ],
+              [
+                8358,
+                31619
+              ],
+              [
+                8576,
+                32522
+              ],
+              [
+                8786,
+                33251
+              ],
+              [
+                9062,
+                33952
+              ],
+              [
+                9278,
+                34621
+              ],
+              [
+                9493,
+                35180
+              ],
+              [
+                9703,
+                35777
+              ],
+              [
+                9938,
+                36340
+              ],
+              [
+                10153,
+                37297
+              ],
+              [
+                10551,
+                38717
+              ],
+              [
+                10825,
+                39465
+              ],
+              [
+                11078,
+                40106
+              ],
+              [
+                11673,
+                41975
+              ],
+              [
+                12226,
+                43561
+              ],
+              [
+                12506,
+                44346
+              ],
+              [
+                12732,
+                45168
+              ],
+              [
+                13004,
+                45806
+              ],
+              [
+                13222,
+                46187
+              ],
+              [
+                13424,
+                46680
+              ],
+              [
+                13779,
+                47786
+              ],
+              [
+                14056,
+                48628
+              ],
+              [
+                14272,
+                49455
+              ],
+              [
+                14523,
+                50080
+              ],
+              [
+                14803,
+                50867
+              ],
+              [
+                15005,
+                51454
+              ],
+              [
+                15366,
+                52238
+              ],
+              [
+                15641,
+                52815
+              ],
+              [
+                15895,
+                53351
+              ],
+              [
+                16168,
+                53947
+              ],
+              [
+                16407,
+                54589
+              ],
+              [
+                16682,
+                55210
+              ],
+              [
+                16896,
+                55720
+              ],
+              [
+                17107,
+                56456
+              ],
+              [
+                17322,
+                57132
+              ],
+              [
+                17568,
+                57832
+              ],
+              [
+                17784,
+                58398
+              ],
+              [
+                17989,
+                58818
+              ],
+              [
+                18200,
+                59371
+              ],
+              [
+                18495,
+                59996
+              ],
+              [
+                18709,
+                60545
+              ],
+              [
+                18923,
+                61011
+              ],
+              [
+                19139,
+                61500
+              ],
+              [
+                19351,
+                61982
+              ],
+              [
+                19565,
+                62487
+              ],
+              [
+                19778,
+                63021
+              ],
+              [
+                19985,
+                63584
+              ],
+              [
+                20197,
+                63964
+              ],
+              [
+                20410,
+                64466
+              ],
+              [
+                20623,
+                64973
+              ],
+              [
+                20838,
+                65539
+              ]
+            ]
+          },
+          {
+            "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+            "kind": "PICKUP",
+            "target": "06bf48d7-1969-4053-a2fb-26bb9ec38416",
+            "reason": "PICKUP_BLOCKED NO_REACHABLE_DROP",
+            "count": 13,
+            "occurrences": [
+              [
+                2577,
+                13368
+              ],
+              [
+                3055,
+                15247
+              ],
+              [
+                3533,
+                16982
+              ],
+              [
+                4012,
+                18920
+              ],
+              [
+                4490,
+                20357
+              ],
+              [
+                4968,
+                21838
+              ],
+              [
+                5445,
+                23299
+              ],
+              [
+                5922,
+                24753
+              ],
+              [
+                6398,
+                26136
+              ],
+              [
+                6878,
+                27444
+              ],
+              [
+                7354,
+                28669
+              ],
+              [
+                7832,
+                30085
+              ],
+              [
+                8310,
+                31498
+              ]
+            ]
+          },
+          {
+            "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+            "kind": "PICKUP",
+            "target": "b3e4f789-1cef-41f0-a067-0b4b326b9191",
+            "reason": "PICKUP_BLOCKED NO_REACHABLE_DROP",
+            "count": 12,
+            "occurrences": [
+              [
+                2291,
+                12214
+              ],
+              [
+                2806,
+                14350
+              ],
+              [
+                3321,
+                16155
+              ],
+              [
+                3844,
+                18267
+              ],
+              [
+                4378,
+                20052
+              ],
+              [
+                4894,
+                21654
+              ],
+              [
+                5406,
+                23164
+              ],
+              [
+                5940,
+                24826
+              ],
+              [
+                6457,
+                26236
+              ],
+              [
+                6978,
+                27780
+              ],
+              [
+                7499,
+                29021
+              ],
+              [
+                8014,
+                30666
+              ]
+            ]
+          },
+          {
+            "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+            "kind": "PICKUP",
+            "target": "fbb88d13-83d5-4435-905f-ee27dbbec339",
+            "reason": "PICKUP_BLOCKED NO_REACHABLE_DROP",
+            "count": 12,
+            "occurrences": [
+              [
+                10472,
+                38498
+              ],
+              [
+                11000,
+                39935
+              ],
+              [
+                11591,
+                41642
+              ],
+              [
+                12126,
+                43131
+              ],
+              [
+                12652,
+                44793
+              ],
+              [
+                13181,
+                46091
+              ],
+              [
+                13702,
+                47497
+              ],
+              [
+                14231,
+                49247
+              ],
+              [
+                14762,
+                50704
+              ],
+              [
+                15289,
+                52058
+              ],
+              [
+                15817,
+                53164
+              ],
+              [
+                16327,
+                54390
+              ]
+            ]
+          },
+          {
+            "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+            "kind": "PICKUP",
+            "target": "d18f1504-4933-4b50-8f3f-5380706a3d42",
+            "reason": "PICKUP_BLOCKED NO_REACHABLE_DROP",
+            "count": 12,
+            "occurrences": [
+              [
+                14152,
+                48883
+              ],
+              [
+                14675,
+                50540
+              ],
+              [
+                15197,
+                51908
+              ],
+              [
+                15718,
+                52987
+              ],
+              [
+                16238,
+                54153
+              ],
+              [
+                16761,
+                55321
+              ],
+              [
+                17283,
+                56983
+              ],
+              [
+                17803,
+                58460
+              ],
+              [
+                18326,
+                59684
+              ],
+              [
+                18847,
+                60854
+              ],
+              [
+                19370,
+                62018
+              ],
+              [
+                19893,
+                63252
+              ]
+            ]
+          },
+          {
+            "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+            "kind": "PICKUP",
+            "target": "d55c91b0-d098-4d21-aa06-1d8ca9c7d038",
+            "reason": "PICKUP_BLOCKED NO_REACHABLE_DROP",
+            "count": 8,
+            "occurrences": [
+              [
+                2165,
+                11712
+              ],
+              [
+                3186,
+                15688
+              ],
+              [
+                3719,
+                17698
+              ],
+              [
+                4254,
+                19504
+              ],
+              [
+                5739,
+                24244
+              ],
+              [
+                6280,
+                25892
+              ],
+              [
+                6812,
+                27284
+              ],
+              [
+                7364,
+                28686
+              ]
+            ]
+          },
+          {
+            "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+            "kind": "SCOUT",
+            "target": "-19, 63, 303",
+            "reason": "INSUFFICIENT_EVIDENCE",
+            "count": 7,
+            "occurrences": [
+              [
+                7979,
+                30591
+              ],
+              [
+                8190,
+                31171
+              ],
+              [
+                8527,
+                32383
+              ],
+              [
+                9515,
+                35333
+              ],
+              [
+                13802,
+                47878
+              ],
+              [
+                14196,
+                49157
+              ],
+              [
+                14529,
+                50091
+              ]
+            ]
+          },
+          {
+            "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+            "kind": "SCOUT",
+            "target": "district-trip:DELIVER:general:-1099510435777:-2199022059457",
+            "reason": "EXPEDITION_INSUFFICIENT_EVIDENCE",
+            "count": 6,
+            "occurrences": [
+              [
+                4426,
+                20228
+              ],
+              [
+                4677,
+                21016
+              ],
+              [
+                5169,
+                22493
+              ],
+              [
+                9614,
+                35591
+              ],
+              [
+                12189,
+                43395
+              ],
+              [
+                12418,
+                43989
+              ]
+            ]
+          },
+          {
+            "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+            "kind": "SCOUT",
+            "target": "-18, 63, 304",
+            "reason": "INSUFFICIENT_EVIDENCE",
+            "count": 6,
+            "occurrences": [
+              [
+                6168,
+                25562
+              ],
+              [
+                13285,
+                46299
+              ],
+              [
+                13786,
+                47809
+              ],
+              [
+                16525,
+                54798
+              ],
+              [
+                16793,
+                55476
+              ],
+              [
+                17314,
+                57102
+              ]
+            ]
+          },
+          {
+            "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+            "kind": "SCOUT",
+            "target": "-16, 63, 295",
+            "reason": "INSUFFICIENT_EVIDENCE",
+            "count": 6,
+            "occurrences": [
+              [
+                7170,
+                28271
+              ],
+              [
+                8686,
+                32805
+              ],
+              [
+                9899,
+                36241
+              ],
+              [
+                11111,
+                40182
+              ],
+              [
+                12323,
+                43763
+              ],
+              [
+                13564,
+                47118
+              ]
+            ]
+          },
+          {
+            "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+            "kind": "SCOUT",
+            "target": "-18, 62, 302",
+            "reason": "INSUFFICIENT_EVIDENCE",
+            "count": 6,
+            "occurrences": [
+              [
+                9945,
+                36354
+              ],
+              [
+                10160,
+                37317
+              ],
+              [
+                10586,
+                38794
+              ],
+              [
+                13918,
+                48209
+              ],
+              [
+                14185,
+                49102
+              ],
+              [
+                17325,
+                57141
+              ]
+            ]
+          },
+          {
+            "actor": "04efa9d2-1e1e-4c5f-a081-3c3b15534818",
+            "kind": "HAUL",
+            "target": "general:minecraft:dirt",
+            "reason": "WAREHOUSE_APPROACH_FAILED",
+            "count": 6,
+            "occurrences": [
+              [
+                12390,
+                43892
+              ],
+              [
+                12570,
+                44506
+              ],
+              [
+                12753,
+                45242
+              ],
+              [
+                12933,
+                45631
+              ],
+              [
+                13117,
+                46009
+              ],
+              [
+                13298,
+                46391
+              ]
+            ]
+          },
+          {
+            "actor": "f4331552-815a-4db4-9ce0-cbfdcdc9016c",
+            "kind": "PICKUP",
+            "target": "f71e8a8a-2ac3-4515-a057-8acfd5d8558e",
+            "reason": "PICKUP_BLOCKED NO_REACHABLE_DROP",
+            "count": 5,
+            "occurrences": [
+              [
+                1058,
+                5632
+              ],
+              [
+                1538,
+                8447
+              ],
+              [
+                2015,
+                10944
+              ],
+              [
+                2491,
+                13060
+              ],
+              [
+                2970,
+                14786
+              ]
+            ]
+          },
+          {
+            "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+            "kind": "SCOUT",
+            "target": "-22, 64, 299",
+            "reason": "INSUFFICIENT_EVIDENCE",
+            "count": 5,
+            "occurrences": [
+              [
+                2679,
+                13870
+              ],
+              [
+                2892,
+                14586
+              ],
+              [
+                3330,
+                16208
+              ],
+              [
+                10128,
+                37201
+              ],
+              [
+                10341,
+                37942
+              ]
+            ]
+          },
+          {
+            "actor": "73802fe6-468e-4afc-80ad-612c6a0d166b",
+            "kind": "PICKUP",
+            "target": "9a1ac4ba-6a4e-4e8a-86c0-1800c73378eb",
+            "reason": "PICKUP_BLOCKED NO_REACHABLE_DROP",
+            "count": 5,
+            "occurrences": [
+              [
+                5387,
+                23064
+              ],
+              [
+                6671,
+                26855
+              ],
+              [
+                7382,
+                28726
+              ],
+              [
+                8134,
+                30956
+              ],
+              [
+                8732,
+                33117
+              ]
+            ]
+          },
+          {
+            "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+            "kind": "SCOUT",
+            "target": "district-trip:DELIVER:materials:-274876727232:-2199022059457",
+            "reason": "EXPEDITION_INSUFFICIENT_EVIDENCE",
+            "count": 4,
+            "occurrences": [
+              [
+                3545,
+                17014
+              ],
+              [
+                10200,
+                37469
+              ],
+              [
+                11829,
+                42326
+              ],
+              [
+                14298,
+                49534
+              ]
+            ]
+          },
+          {
+            "actor": "05f62893-a494-4a29-9375-848bf0ec411e",
+            "kind": "SCOUT",
+            "target": "8, 59, 303",
+            "reason": "INSUFFICIENT_EVIDENCE",
+            "count": 4,
+            "occurrences": [
+              [
+                4698,
+                21048
+              ],
+              [
+                5824,
+                24528
+              ],
+              [
+                17523,
+                57724
+              ],
+              [
+                19146,
+                61512
+              ]
+            ]
+          },
+          {
+            "actor": "05f62893-a494-4a29-9375-848bf0ec411e",
+            "kind": "SCOUT",
+            "target": "6, 60, 305",
+            "reason": "INSUFFICIENT_EVIDENCE",
+            "count": 4,
+            "occurrences": [
+              [
+                4864,
+                21608
+              ],
+              [
+                5893,
+                24657
+              ],
+              [
+                6812,
+                27278
+              ],
+              [
+                18701,
+                60528
+              ]
+            ]
+          },
+          {
+            "actor": "a6468e6f-3ae8-442d-a7b6-166acd19596b",
+            "kind": "ACQUIRE",
+            "target": "6, 58, 313",
+            "reason": "APPROACH_BLOCKED_RETRY_LIMIT",
+            "count": 4,
+            "occurrences": [
+              [
+                5450,
+                23327
+              ],
+              [
+                9533,
+                35386
+              ],
+              [
+                14470,
+                49945
+              ],
+              [
+                19012,
+                61256
+              ]
+            ]
+          },
+          {
+            "actor": "6f850ab4-9c50-4034-8754-d79878e4aed1",
+            "kind": "PICKUP",
+            "target": "47819ba3-82f3-4668-97ae-62aa933139eb",
+            "reason": "PICKUP_BLOCKED NO_REACHABLE_DROP",
+            "count": 4,
+            "occurrences": [
+              [
+                14363,
+                49713
+              ],
+              [
+                14839,
+                50927
+              ],
+              [
+                15315,
+                52148
+              ],
+              [
+                15792,
+                53112
+              ]
+            ]
+          },
+          {
+            "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+            "kind": "SCOUT",
+            "target": "-9, 61, 296",
+            "reason": "INSUFFICIENT_EVIDENCE",
+            "count": 3,
+            "occurrences": [
+              [
+                2690,
+                13892
+              ],
+              [
+                2903,
+                14656
+              ],
+              [
+                3238,
+                15813
+              ]
+            ]
+          },
+          {
+            "actor": "eca85fff-aabb-4796-83f2-347354dab794",
+            "kind": "SCOUT",
+            "target": "8, 59, 303",
+            "reason": "INSUFFICIENT_EVIDENCE",
+            "count": 3,
+            "occurrences": [
+              [
+                3096,
+                15388
+              ],
+              [
+                3779,
+                17899
+              ],
+              [
+                13488,
+                46768
+              ]
+            ]
+          },
+          {
+            "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+            "kind": "SCOUT",
+            "target": "-17, 63, 295",
+            "reason": "INSUFFICIENT_EVIDENCE",
+            "count": 3,
+            "occurrences": [
+              [
+                4344,
+                19973
+              ],
+              [
+                4767,
+                21275
+              ],
+              [
+                5476,
+                23459
+              ]
+            ]
+          },
+          {
+            "actor": "1fb72b53-6e44-4dfb-8b5c-2d820e4526cb",
+            "kind": "ACQUIRE",
+            "target": "9, 58, 307",
+            "reason": "APPROACH_INSUFFICIENT_EVIDENCE",
+            "count": 3,
+            "occurrences": [
+              [
+                5551,
+                23718
+              ],
+              [
+                6955,
+                27688
+              ],
+              [
+                10830,
+                39473
+              ]
+            ]
+          },
+          {
+            "actor": "eca85fff-aabb-4796-83f2-347354dab794",
+            "kind": "ACQUIRE",
+            "target": "10, 57, 306",
+            "reason": "NO_RESOURCE_APPROACH",
+            "count": 3,
+            "occurrences": [
+              [
+                5864,
+                24608
+              ],
+              [
+                8825,
+                33338
+              ],
+              [
+                12531,
+                44411
+              ]
+            ]
+          },
+          {
+            "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+            "kind": "SCOUT",
+            "target": "-21, 62, 298",
+            "reason": "INSUFFICIENT_EVIDENCE",
+            "count": 3,
+            "occurrences": [
+              [
+                6920,
+                27610
+              ],
+              [
+                9701,
+                35763
+              ],
+              [
+                12484,
+                44224
+              ]
+            ]
+          },
+          {
+            "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+            "kind": "SCOUT",
+            "target": "-22, 63, 298",
+            "reason": "INSUFFICIENT_EVIDENCE",
+            "count": 3,
+            "occurrences": [
+              [
+                6957,
+                27701
+              ],
+              [
+                7197,
+                28323
+              ],
+              [
+                10554,
+                38731
+              ]
+            ]
+          },
+          {
+            "actor": "1d610568-6d8e-4e1d-bd94-c95d1e42f33e",
+            "kind": "SCOUT",
+            "target": "-21, 63, 288",
+            "reason": "INSUFFICIENT_EVIDENCE",
+            "count": 3,
+            "occurrences": [
+              [
+                8088,
+                30828
+              ],
+              [
+                8317,
+                31513
+              ],
+              [
+                8780,
+                33243
+              ]
+            ]
+          },
+          {
+            "actor": "05f62893-a494-4a29-9375-848bf0ec411e",
+            "kind": "ACQUIRE",
+            "target": "9, 58, 307",
+            "reason": "APPROACH_INSUFFICIENT_EVIDENCE",
+            "count": 3,
+            "occurrences": [
+              [
+                8198,
+                31214
+              ],
+              [
+                15273,
+                52027
+              ],
+              [
+                17219,
+                56706
+              ]
+            ]
+          }
+        ],
+        "work_time": {
+          "DECISION_QUEUE": 3691,
+          "NO_LOCAL_OFFER": 58529,
+          "RECIPE_PENDING": 7399,
+          "UNSUPPORTED_STANCE": 103,
+          "ACTIVE_TASK": 146454,
+          "SUPPORT_PENDING": 12479,
+          "SCOPE_MISMATCH": 83789,
+          "CANDIDATE_COOLDOWN": 1276,
+          "NO_MISSION": 1735,
+          "MATERIAL_PENDING": 45
+        },
+        "work_time_actor_coverage": 16,
+        "death_events": {},
+        "respawn_events": {},
+        "death_free": true,
+        "work_time_first_last": {
+          "1d610568-6d8e-4e1d-bd94-c95d1e42f33e": [
+            0,
+            20900
+          ],
+          "b7e8c35d-b603-45fb-9132-662de366eea4": [
+            0,
+            20900
+          ],
+          "e5c8943d-1c02-4b8e-8f89-10dec5ad43ca": [
+            0,
+            20900
+          ],
+          "f4331552-815a-4db4-9ce0-cbfdcdc9016c": [
+            0,
+            20900
+          ],
+          "04efa9d2-1e1e-4c5f-a081-3c3b15534818": [
+            0,
+            20900
+          ],
+          "6f850ab4-9c50-4034-8754-d79878e4aed1": [
+            0,
+            20900
+          ],
+          "9dd5edc8-ccad-466d-90be-212ecab3a554": [
+            0,
+            20900
+          ],
+          "a6468e6f-3ae8-442d-a7b6-166acd19596b": [
+            0,
+            20900
+          ],
+          "73802fe6-468e-4afc-80ad-612c6a0d166b": [
+            0,
+            20900
+          ],
+          "ba093e7c-e10a-4f58-88c3-d3acb462112e": [
+            0,
+            20900
+          ],
+          "eca85fff-aabb-4796-83f2-347354dab794": [
+            0,
+            20900
+          ],
+          "05f62893-a494-4a29-9375-848bf0ec411e": [
+            0,
+            20900
+          ],
+          "d3325d08-47d5-46ea-8486-70ba1c57a5a4": [
+            0,
+            20900
+          ],
+          "c594e913-1a5a-458c-ac00-8910d09b6313": [
+            0,
+            20900
+          ],
+          "1fb72b53-6e44-4dfb-8b5c-2d820e4526cb": [
+            0,
+            20900
+          ],
+          "6441a335-ee93-4fb8-a104-671e8662073a": [
+            0,
+            2000
+          ]
+        },
+        "work_time_reset": [],
+        "native_effect_records": 2348,
+        "native_effect_class_counts": {
+          "gathering": 29,
+          "crafting": 98,
+          "facility_placement": 3,
+          "shelter_placement": 28
+        },
+        "observed_acquisition_gain_lower_bound": {
+          "log_gain": 90,
+          "stone_gain": 0
+        },
+        "observed_craft_gains": {
+          "minecraft:oak_planks": 176,
+          "minecraft:crafting_table": 1,
+          "minecraft:stick": 48,
+          "minecraft:wooden_pickaxe": 13,
+          "minecraft:wooden_sword": 4,
+          "minecraft:chest": 2,
+          "minecraft:birch_planks": 84,
+          "minecraft:birch_wood": 3
+        },
+        "transfer_event_count": 677,
+        "transfer_examples": [
+          {
+            "line": 3887,
+            "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+            "task": "068c2b38-f2e9-425e-9196-65951c2eb9b1",
+            "detail": "-3, 63, 290 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+          },
+          {
+            "line": 4074,
+            "actor": "6441a335-ee93-4fb8-a104-671e8662073a",
+            "task": "a7fed016-f04e-44b5-ad96-8c587a3c207f",
+            "detail": "-3, 64, 287 TRANSFER_OBSERVED kind=HAUL target=take:materials:minecraft:oak_log"
+          },
+          {
+            "line": 4197,
+            "actor": "05f62893-a494-4a29-9375-848bf0ec411e",
+            "task": "17bd501a-1ce2-4bae-bf23-7f2c350b28da",
+            "detail": "1, 63, 290 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+          },
+          {
+            "line": 4210,
+            "actor": "05f62893-a494-4a29-9375-848bf0ec411e",
+            "task": "3ed44089-b5ae-428c-97d1-c3e3164ae0c0",
+            "detail": "1, 63, 290 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_planks"
+          },
+          {
+            "line": 4350,
+            "actor": "04efa9d2-1e1e-4c5f-a081-3c3b15534818",
+            "task": "056a63a7-5ff9-489d-ac9b-2730f982c33e",
+            "detail": "0, 63, 290 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+          },
+          {
+            "line": 4381,
+            "actor": "05f62893-a494-4a29-9375-848bf0ec411e",
+            "task": "47bbf1c2-a48a-43e6-af20-b8eed7dac2b6",
+            "detail": "1, 63, 290 TRANSFER_OBSERVED kind=HAUL target=take:materials:minecraft:oak_planks"
+          },
+          {
+            "line": 4395,
+            "actor": "04efa9d2-1e1e-4c5f-a081-3c3b15534818",
+            "task": "6ce33590-21ce-40fa-95af-b01702d42cfb",
+            "detail": "0, 63, 290 TRANSFER_OBSERVED kind=HAUL target=take:materials:minecraft:oak_planks"
+          },
+          {
+            "line": 4761,
+            "actor": "a6468e6f-3ae8-442d-a7b6-166acd19596b",
+            "task": "9a381493-d426-412d-bc37-4a64157a835e",
+            "detail": "-3, 63, 289 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+          },
+          {
+            "line": 4965,
+            "actor": "9dd5edc8-ccad-466d-90be-212ecab3a554",
+            "task": "067983c1-6c10-4bb9-bccc-5bee3f5c129d",
+            "detail": "-3, 63, 288 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+          },
+          {
+            "line": 4985,
+            "actor": "05f62893-a494-4a29-9375-848bf0ec411e",
+            "task": "05d0085a-52f4-443c-9c7d-0e8a2fd5891a",
+            "detail": "-2, 64, 288 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+          },
+          {
+            "line": 5000,
+            "actor": "eca85fff-aabb-4796-83f2-347354dab794",
+            "task": "f5026c2a-1cf6-45e8-8c59-1a47658f558d",
+            "detail": "-2, 64, 287 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+          },
+          {
+            "line": 5016,
+            "actor": "1fb72b53-6e44-4dfb-8b5c-2d820e4526cb",
+            "task": "b89ee0c8-6708-40f0-9c7c-bf6ed6c0f43f",
+            "detail": "0, 64, 288 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:birch_log"
+          }
+        ],
+        "facility_and_stock_events": [
+          {
+            "line": 128,
+            "elapsed": 2,
+            "event": "L1_STOCK_STATE",
+            "detail": "-2, 63, 290 category=food state=ACQUIRE actual_deficit=64 acquisition_deficit=64 confirmed_free=0 inbound=0 observation_complete=true"
+          },
+          {
+            "line": 129,
+            "elapsed": 2,
+            "event": "L1_STOCK_STATE",
+            "detail": "-2, 63, 290 category=materials state=ACQUIRE actual_deficit=16 acquisition_deficit=16 confirmed_free=0 inbound=0 observation_complete=true"
+          },
+          {
+            "line": 130,
+            "elapsed": 2,
+            "event": "L1_STOCK_STATE",
+            "detail": "-2, 63, 290 category=minerals state=ACQUIRE actual_deficit=12 acquisition_deficit=12 confirmed_free=0 inbound=0 observation_complete=true"
+          },
+          {
+            "line": 1534,
+            "elapsed": 376,
+            "event": "L1_STOCK_STATE",
+            "detail": "-10, 64, 285 category=materials state=DELIVERY_PENDING actual_deficit=16 acquisition_deficit=0 confirmed_free=0 inbound=16 observation_complete=true"
+          },
+          {
+            "line": 2384,
+            "elapsed": 554,
+            "event": "FACILITY_SHARED",
+            "detail": "2, 63, 292 group=747fcf39-c548-484a-8341-3c3ee7687f43 role=table site=3, 63, 292"
+          },
+          {
+            "line": 3705,
+            "elapsed": 792,
+            "event": "FACILITY_SHARED",
+            "detail": "-1, 64, 289 group=747fcf39-c548-484a-8341-3c3ee7687f43 role=materials site=-1, 64, 288"
+          },
+          {
+            "line": 4766,
+            "elapsed": 922,
+            "event": "L1_STOCK_STATE",
+            "detail": "-3, 63, 289 category=materials state=SATISFIED actual_deficit=0 acquisition_deficit=0 confirmed_free=13 inbound=26 observation_complete=true"
+          },
+          {
+            "line": 6603,
+            "elapsed": 1245,
+            "event": "FACILITY_SHARED",
+            "detail": "-2, 63, 291 group=747fcf39-c548-484a-8341-3c3ee7687f43 role=general site=-4, 63, 291"
+          }
+        ],
+        "state_samples": 209,
+        "full_live_state_samples": 20,
+        "perf_samples": 209,
+        "continuous_population_samples": false,
+        "state_matches_performance": false,
+        "mean_mod_ms": 2.608186602870813,
+        "evidence_errors": [],
+        "evidence_error_count": 0,
+        "verdict": null,
+        "note": "Triage only. Work-time counters use consecutive deltas and explicitly registered reset epochs; coverage gaps and unobserved intervals remain unknown, not exact effective work. Gain is strict task-boundary observation, not total yield; zero with coverage gaps is not proof of absence. Repeated failures are leads for review, not proof of identical conditions. World and server elapsed clocks anchored separately. No causal or acceptance pass."
+      },
+      "baseline": {
+        "source": "s01f-field\\s01f-run\\server-trimmed.log",
+        "sha256": "5a31e817cdfe8dde54e63dbf2b1ca72e40dce08eaa90b8fbb91bde71cba2f50b",
+        "marker": {
+          "stage": "S01-F",
+          "version": "0.4.0-alpha.22",
+          "requested": "16",
+          "profile": "FULL",
+          "radius": "24",
+          "origin": "-224,",
+          "dimension": "minecraft:overworld",
+          "server_tick": "3214",
+          "snapshot": "true"
+        },
+        "requested_prefix_ticks": 20986,
+        "elapsed_available_ticks": 20986,
+        "event_counts": {
+          "REGISTER": 32,
+          "OA_ASSETS_OBSERVED": 3191,
+          "OBSERVE": 3376,
+          "WORK_TIME": 3376,
+          "COMMISSIONING_BLOCKED": 1,
+          "L1_STOCK_STATE": 13,
+          "L1_RELAY_POLICY": 1,
+          "L1_GOALS": 147,
+          "PORTFOLIO_PUBLISHED": 147,
+          "L2_WORKLOAD": 199,
+          "L3_INTENT_CREATED": 323,
+          "MISSION_ASSIGNED": 323,
+          "L2_WORK_ASSIGNED": 323,
+          "L3_TARGET_CLAIM": 52,
+          "L3_INTENT_EXECUTION": 995,
+          "DECISION": 995,
+          "TRAVEL_PURPOSE": 4,
+          "SHARED_RESOURCE_ADMITTED": 71,
+          "RESOURCE_SOURCE_ADOPTED": 107,
+          "FORESTRY_PROJECT_BEGIN": 25,
+          "TREE_STEM_TARGET": 28,
+          "RESOURCE_PROCESS_BEGIN": 28,
+          "SURVEY_RESOURCE_DISCOVERY": 5,
+          "REACH_CANDIDATE": 440,
+          "CONTEXT_OBSERVED": 33,
+          "L0_DEPENDENCY": 655,
+          "MISSION_ATTENTION": 251,
+          "EXPEDITION_DEPART": 282,
+          "IDLE_REASON": 3000,
+          "RECIPE_DECISION_GRACE": 2448,
+          "L4_PROCESS_RESULT": 1446,
+          "TERRAIN_TRANSIT_BEGIN": 147,
+          "MISSION_APPROACH_EVIDENCE": 311,
+          "EXPEDITION_RESULT": 278,
+          "SHARED_TRAVEL_EXPERIENCE": 280,
+          "EFFECT_OBSERVED": 740,
+          "L3_INTENT_FEEDBACK": 991,
+          "MISSION_PROGRESS": 988,
+          "L1_BOTTLENECK": 2,
+          "EXPEDITION_RESOURCE_RECHECK": 67,
+          "RESOURCE_LEAD_RECHECKED": 67,
+          "L0_QUERY_RESULT": 5573,
+          "L0_ROOT_RESULT": 3846,
+          "BLOCKED": 1100,
+          "SURVEY_RESULT": 3,
+          "SHARED_SURVEY_PUBLISHED": 3,
+          "L3_INTENT_CLOSED": 317,
+          "MISSION_ACCEPTED": 182,
+          "DIRECTED_LEAD_WAIT": 90,
+          "ASSIST_REQUEST": 616,
+          "L2_ASSIST_PENDING": 4,
+          "BLOCK_OBSERVED": 64,
+          "RESOURCE_RECOVERY_BEGIN": 46,
+          "RESOURCE_RECOVERY_RESULT": 46,
+          "MISSION_CONDITION_PROGRESS": 201,
+          "TERRAIN_STOCK_OBSERVED": 4,
+          "FOREST_STUMP": 10,
+          "FORESTRY_REMOVAL_SETTLED": 63,
+          "RESOURCE_PROCESS_CONTINUE": 32,
+          "L1_OPPORTUNITY_REVIEW": 7,
+          "OPPORTUNITY_OBSERVED": 50,
+          "TASK_BLOCKED": 251,
+          "REACH_SUPPORT_BLOCKED": 60,
+          "TREE_CLEARANCE_BEGIN": 16,
+          "REACH_BLOCKED": 138,
+          "TREE_CLEARANCE_OBSERVED": 13,
+          "TERRAIN_STEP_OBSERVED": 128,
+          "L1_REVIEW_REQUIRED": 13,
+          "L3_INTENT_BLOCKED": 70,
+          "L2_RECONCILE": 73,
+          "MISSION_PAUSED": 129,
+          "TREE_STEM_RESULT": 47,
+          "FORESTRY_PROJECT_RESULT": 40,
+          "FOREST_STEM_RESULT": 22,
+          "RESOURCE_RETURN_BEGIN": 16,
+          "RESOURCE_RETURN_LEG": 244,
+          "FORESTRY_PICKUP_SETTLED": 28,
+          "RESOURCE_RECOVERY_DEFERRED": 12,
+          "BASE_SELECTED": 1,
+          "L2_BASE_TEMPLATE_SELECTED": 1,
+          "BASE_LAYOUT": 196,
+          "ENGINEERING_PLANNED": 2,
+          "L2_FACILITY_SITE": 5,
+          "ORG_TASK_CREATED": 1,
+          "ORG_TASK_ATTACHED": 1,
+          "INTENT_CONDITION": 2,
+          "L2_ASSIST_ASSIGNED": 104,
+          "EXECUTION_INVALIDATED": 6,
+          "SHARED_RESOURCE_RESULT": 5,
+          "FORESTRY_PROJECT_REATTACHED": 15,
+          "ACCESS_REPAIR_OBSERVED": 2,
+          "ENGINEERING_PLACED": 2,
+          "ENGINEERING_ACTION_COST": 2,
+          "ENGINEERING_TERMINAL": 2,
+          "ENGINEERING_RECHECK": 1,
+          "RESOURCE_RETURN_RESULT": 17,
+          "RESOURCE_RECOVERY_RETRY": 2,
+          "DIRECTED_LEAD_DEFERRED": 16,
+          "ENGINEERING_ASSET_REVALIDATED": 62,
+          "L2_DISTRICT": 10,
+          "TERRAIN_CLEAR_BEGIN": 4,
+          "TERRAIN_CLEAR_OBSERVED": 3,
+          "L2_ASSIST_EXISTING": 103,
+          "ENGINEERING_ROAD_USER": 13,
+          "L3_PLAN_SELECTED": 227,
+          "L3_PLAN_ADVANCED": 213,
+          "FACILITY_PREPARATION_BOUND": 3,
+          "FACILITY_POSE_DEPART": 3,
+          "DISTRICT_TRIP_DEPART": 82,
+          "DROP_RETRY_DEFERRED": 9,
+          "DISTRICT_TRIP_RESULT": 81,
+          "FACILITY_CONDITION_BLOCKED": 2,
+          "TERRAIN_DISTRESS": 38,
+          "ESCAPE_MISSION_BEGIN": 35,
+          "HOST_PLACE_PROPOSED": 1,
+          "HOST_PLACE_RECEIPT": 1,
+          "ORG_TASK_ACCEPTED": 1,
+          "FACILITY_SHARED": 3,
+          "HOST_PLACE_REGISTERED": 1,
+          "L2_SUPPORT_EFFECT": 2,
+          "L2_SUPPORT_RECHECK": 3,
+          "L1_BOTTLENECK_CLEARED": 1,
+          "FACILITY_PREPARATION_CHANGED": 3,
+          "L1_MISSION_RETAINED": 2,
+          "RESOURCE_BATCH_PARTIAL": 3,
+          "LIGHTING_PLANNED": 6,
+          "WAREHOUSE_CAPACITY": 322,
+          "STOCK_DELTA": 320,
+          "STOCK_RESERVED": 224,
+          "L2_FACILITY_SITE_RELEASED": 1,
+          "MATERIAL_DEMAND": 9,
+          "L3_PLAN_RECHECK": 63,
+          "MATERIAL_DEPOSIT_OBSERVED": 3,
+          "FORESTRY_PROJECT_ATTACH_DEFERRED": 10,
+          "FORESTRY_INSPECT_APPROACH": 3,
+          "TRAVEL_HINT_USED": 2,
+          "L3_DEPENDENCY_APPROACH": 1,
+          "LIGHTING_OPPORTUNITY_EXPIRED": 5,
+          "L2_MINE_PLANNED": 6,
+          "MINE_GEOMETRY_OBSERVED": 23,
+          "ACTOR_CONTROL_LOST": 16,
+          "REVOKED": 16,
+          "MISSION_REVOKED": 6,
+          "MINE_RETURN_GEOMETRY": 9,
+          "MINE_PROJECT_TERMINAL": 5,
+          "MINE_SERVICE_APPROACH": 2,
+          "MINE_CELL_REMOVED": 8,
+          "MINE_CONDITION_BLOCKED": 7,
+          "RETURN_GAP_FILLED": 2
+        },
+        "failure_counts": [
+          [
+            "WAREHOUSE_APPROACH_FAILED",
+            38
+          ],
+          [
+            "ESCAPE return=BLOCKED",
+            34
+          ],
+          [
+            "NO_RESOURCE_APPROACH",
+            33
+          ],
+          [
+            "EXPEDITION_INSUFFICIENT_EVIDENCE",
+            29
+          ],
+          [
+            "APPROACH_INSUFFICIENT_EVIDENCE",
+            27
+          ],
+          [
+            "EXPEDITION_BLOCKED_RETRY_LIMIT",
+            17
+          ],
+          [
+            "TERRAIN_STEP_INSUFFICIENT_EVIDENCE",
+            14
+          ],
+          [
+            "PICKUP_BLOCKED NO_REACHABLE_DROP",
+            11
+          ],
+          [
+            "RESOURCE_STALE",
+            10
+          ],
+          [
+            "APPROACH_BLOCKED_RETRY_LIMIT",
+            8
+          ],
+          [
+            "INTENT_AUTHORITY_CHANGED",
+            6
+          ],
+          [
+            "STOCK_CLAIM_EXPIRED",
+            3
+          ],
+          [
+            "LEASE_REVOKED",
+            3
+          ],
+          [
+            "TREE_CLEARANCE_BLOCKED",
+            2
+          ],
+          [
+            "TERRAIN_CLEAR_ROUTE_BLOCKED",
+            2
+          ],
+          [
+            "INVALIDATED return=BLOCKED",
+            2
+          ],
+          [
+            "TERRAIN_STEP_BLOCKED_RETRY_LIMIT",
+            2
+          ],
+          [
+            "MINE_PROJECT_APPROACH_FAILED",
+            2
+          ],
+          [
+            "DISTRICT_DESTINATION_CHANGED",
+            2
+          ],
+          [
+            "TASK_TIMEOUT",
+            2
+          ],
+          [
+            "INVALIDATED return=ARRIVED",
+            1
+          ],
+          [
+            "TERRAIN_CLEAR_BLOCKED",
+            1
+          ],
+          [
+            "PICKUP_BLOCKED NO_REACHABLE_DROP return=ARRIVED",
+            1
+          ],
+          [
+            "INVALIDATED",
+            1
+          ]
+        ],
+        "repeated_failure_leads": [
+          {
+            "actor": "fa073f0d-70cc-4875-88da-2aa45df63f7e",
+            "kind": "SCOUT",
+            "target": "escape-return:fa073f0d-70cc-4875-88da-2aa45df63f7e",
+            "reason": "ESCAPE return=BLOCKED",
+            "count": 29,
+            "occurrences": [
+              [
+                2147,
+                8175
+              ],
+              [
+                2547,
+                9229
+              ],
+              [
+                2951,
+                9997
+              ],
+              [
+                3353,
+                10906
+              ],
+              [
+                3757,
+                11797
+              ],
+              [
+                4158,
+                12576
+              ],
+              [
+                4559,
+                13395
+              ],
+              [
+                4959,
+                14178
+              ],
+              [
+                5366,
+                15040
+              ],
+              [
+                5766,
+                15960
+              ],
+              [
+                6167,
+                16769
+              ],
+              [
+                6571,
+                17483
+              ],
+              [
+                6971,
+                18256
+              ],
+              [
+                7372,
+                19094
+              ],
+              [
+                7774,
+                19985
+              ],
+              [
+                8179,
+                20779
+              ],
+              [
+                8584,
+                21648
+              ],
+              [
+                8987,
+                22629
+              ],
+              [
+                9392,
+                23622
+              ],
+              [
+                9795,
+                24499
+              ],
+              [
+                10200,
+                25149
+              ],
+              [
+                10606,
+                26002
+              ],
+              [
+                11008,
+                26647
+              ],
+              [
+                11408,
+                27419
+              ],
+              [
+                11813,
+                28534
+              ],
+              [
+                12220,
+                29353
+              ],
+              [
+                12620,
+                30452
+              ],
+              [
+                13024,
+                31477
+              ],
+              [
+                13425,
+                32412
+              ]
+            ]
+          },
+          {
+            "actor": "d2bd9cdf-11da-448d-b543-b9b59328c1fd",
+            "kind": "HAUL",
+            "target": "take:materials:minecraft:spruce_planks",
+            "reason": "WAREHOUSE_APPROACH_FAILED",
+            "count": 6,
+            "occurrences": [
+              [
+                1469,
+                5831
+              ],
+              [
+                1764,
+                6976
+              ],
+              [
+                7491,
+                19348
+              ],
+              [
+                7674,
+                19698
+              ],
+              [
+                11553,
+                27824
+              ],
+              [
+                13577,
+                33048
+              ]
+            ]
+          },
+          {
+            "actor": "82b77183-f858-4ad0-b2b4-4f8bd939068b",
+            "kind": "HAUL",
+            "target": "take:materials:minecraft:birch_planks",
+            "reason": "APPROACH_INSUFFICIENT_EVIDENCE",
+            "count": 6,
+            "occurrences": [
+              [
+                12480,
+                30066
+              ],
+              [
+                12767,
+                30741
+              ],
+              [
+                17693,
+                41268
+              ],
+              [
+                17934,
+                41774
+              ],
+              [
+                19379,
+                44865
+              ],
+              [
+                19636,
+                45341
+              ]
+            ]
+          },
+          {
+            "actor": "7189a459-fa63-4c18-8d57-659a1e5ff836",
+            "kind": "SCOUT",
+            "target": "escape-return:7189a459-fa63-4c18-8d57-659a1e5ff836",
+            "reason": "ESCAPE return=BLOCKED",
+            "count": 5,
+            "occurrences": [
+              [
+                874,
+                3188
+              ],
+              [
+                17054,
+                39810
+              ],
+              [
+                17488,
+                40877
+              ],
+              [
+                17893,
+                41693
+              ],
+              [
+                18305,
+                42598
+              ]
+            ]
+          },
+          {
+            "actor": "6d8ce5a7-b632-4f78-9669-bd3887ef40c4",
+            "kind": "HAUL",
+            "target": "take:general:minecraft:stick",
+            "reason": "WAREHOUSE_APPROACH_FAILED",
+            "count": 5,
+            "occurrences": [
+              [
+                1811,
+                7147
+              ],
+              [
+                4652,
+                13687
+              ],
+              [
+                4832,
+                13987
+              ],
+              [
+                5022,
+                14329
+              ],
+              [
+                19719,
+                45532
+              ]
+            ]
+          },
+          {
+            "actor": "d2bd9cdf-11da-448d-b543-b9b59328c1fd",
+            "kind": "HAUL",
+            "target": "take:general:minecraft:stick",
+            "reason": "WAREHOUSE_APPROACH_FAILED",
+            "count": 5,
+            "occurrences": [
+              [
+                1814,
+                7161
+              ],
+              [
+                7509,
+                19439
+              ],
+              [
+                11440,
+                27515
+              ],
+              [
+                11635,
+                27957
+              ],
+              [
+                13616,
+                33191
+              ]
+            ]
+          },
+          {
+            "actor": "d2bd9cdf-11da-448d-b543-b9b59328c1fd",
+            "kind": "HAUL",
+            "target": "take:materials:minecraft:birch_log",
+            "reason": "WAREHOUSE_APPROACH_FAILED",
+            "count": 5,
+            "occurrences": [
+              [
+                1854,
+                7246
+              ],
+              [
+                2313,
+                8632
+              ],
+              [
+                7503,
+                19425
+              ],
+              [
+                11683,
+                28149
+              ],
+              [
+                13658,
+                33405
+              ]
+            ]
+          },
+          {
+            "actor": "d2bd9cdf-11da-448d-b543-b9b59328c1fd",
+            "kind": "HAUL",
+            "target": "take:materials:minecraft:birch_planks",
+            "reason": "WAREHOUSE_APPROACH_FAILED",
+            "count": 5,
+            "occurrences": [
+              [
+                1864,
+                7314
+              ],
+              [
+                7497,
+                19371
+              ],
+              [
+                11546,
+                27767
+              ],
+              [
+                13572,
+                33003
+              ],
+              [
+                13762,
+                33626
+              ]
+            ]
+          },
+          {
+            "actor": "82b77183-f858-4ad0-b2b4-4f8bd939068b",
+            "kind": "HAUL",
+            "target": "take:materials:minecraft:spruce_planks",
+            "reason": "APPROACH_INSUFFICIENT_EVIDENCE",
+            "count": 5,
+            "occurrences": [
+              [
+                12718,
+                30658
+              ],
+              [
+                17750,
+                41371
+              ],
+              [
+                17989,
+                41832
+              ],
+              [
+                19434,
+                44993
+              ],
+              [
+                19686,
+                45422
+              ]
+            ]
+          },
+          {
+            "actor": "6d8ce5a7-b632-4f78-9669-bd3887ef40c4",
+            "kind": "HAUL",
+            "target": "take:materials:minecraft:birch_planks",
+            "reason": "WAREHOUSE_APPROACH_FAILED",
+            "count": 4,
+            "occurrences": [
+              [
+                1739,
+                6884
+              ],
+              [
+                5100,
+                14485
+              ],
+              [
+                19707,
+                45473
+              ],
+              [
+                19896,
+                45948
+              ]
+            ]
+          },
+          {
+            "actor": "6d8ce5a7-b632-4f78-9669-bd3887ef40c4",
+            "kind": "HAUL",
+            "target": "take:materials:minecraft:spruce_planks",
+            "reason": "WAREHOUSE_APPROACH_FAILED",
+            "count": 3,
+            "occurrences": [
+              [
+                1729,
+                6833
+              ],
+              [
+                19713,
+                45495
+              ],
+              [
+                19908,
+                45998
+              ]
+            ]
+          },
+          {
+            "actor": "82b77183-f858-4ad0-b2b4-4f8bd939068b",
+            "kind": "HAUL",
+            "target": "take:general:minecraft:stick",
+            "reason": "APPROACH_INSUFFICIENT_EVIDENCE",
+            "count": 3,
+            "occurrences": [
+              [
+                12550,
+                30254
+              ],
+              [
+                17799,
+                41495
+              ],
+              [
+                19484,
+                45086
+              ]
+            ]
+          }
+        ],
+        "work_time": {
+          "DECISION_QUEUE": 2458,
+          "NO_LOCAL_OFFER": 31748,
+          "UNSUPPORTED_STANCE": 61,
+          "ACTIVE_TASK": 83332,
+          "RECIPE_PENDING": 17213,
+          "SUPPORT_PENDING": 12226,
+          "SCOPE_MISMATCH": 174309,
+          "NO_MISSION": 417,
+          "CANDIDATE_COOLDOWN": 11622,
+          "MATERIAL_PENDING": 1030
+        },
+        "work_time_actor_coverage": 16,
+        "death_events": {},
+        "respawn_events": {
+          "fa073f0d-70cc-4875-88da-2aa45df63f7e": 1,
+          "3a91d89f-8315-4170-b265-df538be18f2b": 1,
+          "bdd6935f-f6d6-4f3f-a087-5157d51317ec": 1,
+          "6d8ce5a7-b632-4f78-9669-bd3887ef40c4": 1,
+          "08671c24-2494-4988-ac96-60657c3dffe6": 1,
+          "82b77183-f858-4ad0-b2b4-4f8bd939068b": 1,
+          "03e51d94-8837-478c-a925-51a0379202c0": 1,
+          "d2bd9cdf-11da-448d-b543-b9b59328c1fd": 1,
+          "12022a1e-7c71-42f0-88f2-5195a2e4115c": 1,
+          "9c9aa623-3d7d-41b6-b01e-9a46638075be": 1,
+          "7189a459-fa63-4c18-8d57-659a1e5ff836": 1,
+          "467f4f2e-bdb5-43ea-9ec3-030c48073cb0": 1,
+          "835ab354-9c2a-40fc-ba6f-67a496ac8f6c": 1,
+          "84b7673d-8646-4b87-b1dc-802ef2aa662b": 1,
+          "8cec5cc2-003d-4c36-939a-ecd65f19da47": 1,
+          "97a9bf09-9437-4edc-a470-c609e59b505d": 1
+        },
+        "death_free": false,
+        "work_time_first_last": {
+          "fa073f0d-70cc-4875-88da-2aa45df63f7e": [
+            1,
+            20922
+          ],
+          "3a91d89f-8315-4170-b265-df538be18f2b": [
+            1,
+            20922
+          ],
+          "bdd6935f-f6d6-4f3f-a087-5157d51317ec": [
+            1,
+            20922
+          ],
+          "6d8ce5a7-b632-4f78-9669-bd3887ef40c4": [
+            1,
+            20922
+          ],
+          "08671c24-2494-4988-ac96-60657c3dffe6": [
+            1,
+            20922
+          ],
+          "82b77183-f858-4ad0-b2b4-4f8bd939068b": [
+            1,
+            20922
+          ],
+          "03e51d94-8837-478c-a925-51a0379202c0": [
+            1,
+            20922
+          ],
+          "d2bd9cdf-11da-448d-b543-b9b59328c1fd": [
+            1,
+            20922
+          ],
+          "12022a1e-7c71-42f0-88f2-5195a2e4115c": [
+            1,
+            20922
+          ],
+          "9c9aa623-3d7d-41b6-b01e-9a46638075be": [
+            1,
+            20922
+          ],
+          "7189a459-fa63-4c18-8d57-659a1e5ff836": [
+            1,
+            20922
+          ],
+          "467f4f2e-bdb5-43ea-9ec3-030c48073cb0": [
+            1,
+            20922
+          ],
+          "835ab354-9c2a-40fc-ba6f-67a496ac8f6c": [
+            1,
+            20922
+          ],
+          "84b7673d-8646-4b87-b1dc-802ef2aa662b": [
+            1,
+            20922
+          ],
+          "8cec5cc2-003d-4c36-939a-ecd65f19da47": [
+            1,
+            20922
+          ],
+          "97a9bf09-9437-4edc-a470-c609e59b505d": [
+            1,
+            20922
+          ]
+        },
+        "work_time_reset": [],
+        "native_effect_records": 991,
+        "native_effect_class_counts": {
+          "gathering": 17,
+          "crafting": 66,
+          "facility_placement": 3
+        },
+        "observed_acquisition_gain_lower_bound": {
+          "log_gain": 35,
+          "stone_gain": 0
+        },
+        "observed_craft_gains": {
+          "minecraft:birch_planks": 72,
+          "minecraft:crafting_table": 1,
+          "minecraft:spruce_planks": 80,
+          "minecraft:stick": 44,
+          "minecraft:wooden_pickaxe": 9,
+          "minecraft:wooden_sword": 4,
+          "minecraft:chest": 2,
+          "minecraft:birch_wood": 3
+        },
+        "transfer_event_count": 320,
+        "transfer_examples": [
+          {
+            "line": 4433,
+            "actor": "835ab354-9c2a-40fc-ba6f-67a496ac8f6c",
+            "task": "5a3810ed-a294-463e-bc53-39a0c7b38722",
+            "detail": "-222, 144, -161 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:spruce_log"
+          },
+          {
+            "line": 4980,
+            "actor": "12022a1e-7c71-42f0-88f2-5195a2e4115c",
+            "task": "85a73288-3cb4-4abd-bb70-0acac1d1cd36",
+            "detail": "-223, 144, -160 TRANSFER_OBSERVED kind=HAUL target=take:materials:minecraft:spruce_log"
+          },
+          {
+            "line": 5323,
+            "actor": "bdd6935f-f6d6-4f3f-a087-5157d51317ec",
+            "task": "307e0201-3d35-4e3f-b5e7-122017d48fdb",
+            "detail": "-221, 144, -159 TRANSFER_OBSERVED kind=HAUL target=take:materials:minecraft:spruce_log"
+          },
+          {
+            "line": 5333,
+            "actor": "84b7673d-8646-4b87-b1dc-802ef2aa662b",
+            "task": "d1448d67-97ec-4c2e-822c-0570107a372a",
+            "detail": "-222, 144, -161 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:spruce_log"
+          },
+          {
+            "line": 5409,
+            "actor": "97a9bf09-9437-4edc-a470-c609e59b505d",
+            "task": "82c2e5bc-6a6c-40a8-920a-8c3d1b465fed",
+            "detail": "-222, 144, -159 TRANSFER_OBSERVED kind=HAUL target=take:materials:minecraft:spruce_log"
+          },
+          {
+            "line": 5649,
+            "actor": "7189a459-fa63-4c18-8d57-659a1e5ff836",
+            "task": "d67a2a4e-12fb-455a-b6dc-e38cf9c1eda8",
+            "detail": "-221, 144, -160 TRANSFER_OBSERVED kind=HAUL target=take:materials:minecraft:spruce_log"
+          },
+          {
+            "line": 5694,
+            "actor": "12022a1e-7c71-42f0-88f2-5195a2e4115c",
+            "task": "3c3fd7ea-77ac-4e3b-a0a8-e810ad3b8f3e",
+            "detail": "-223, 144, -160 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:spruce_planks"
+          },
+          {
+            "line": 5812,
+            "actor": "97a9bf09-9437-4edc-a470-c609e59b505d",
+            "task": "535fa15c-a119-40a7-a2db-6166eb8763fc",
+            "detail": "-222, 144, -159 TRANSFER_OBSERVED kind=HAUL target=take:materials:minecraft:spruce_planks"
+          },
+          {
+            "line": 5823,
+            "actor": "7189a459-fa63-4c18-8d57-659a1e5ff836",
+            "task": "66170b3f-1581-4578-b660-b816dcc88c3b",
+            "detail": "-221, 144, -159 TRANSFER_OBSERVED kind=HAUL target=take:materials:minecraft:spruce_planks"
+          },
+          {
+            "line": 5850,
+            "actor": "84b7673d-8646-4b87-b1dc-802ef2aa662b",
+            "task": "5f6831a5-d906-4214-b6f4-97719c403151",
+            "detail": "-222, 144, -161 TRANSFER_OBSERVED kind=HAUL target=take:materials:minecraft:spruce_log"
+          },
+          {
+            "line": 6137,
+            "actor": "8cec5cc2-003d-4c36-939a-ecd65f19da47",
+            "task": "5936bb7f-0966-4a34-b54d-1e11a5bd5961",
+            "detail": "-222, 144, -160 TRANSFER_OBSERVED kind=HAUL target=take:materials:minecraft:spruce_planks"
+          },
+          {
+            "line": 6292,
+            "actor": "97a9bf09-9437-4edc-a470-c609e59b505d",
+            "task": "627cab1f-f5c8-4ab5-82a8-c68b789b5502",
+            "detail": "-220, 143, -159 TRANSFER_OBSERVED kind=HAUL target=take:materials:minecraft:spruce_log"
+          }
+        ],
+        "facility_and_stock_events": [
+          {
+            "line": 72,
+            "elapsed": 2,
+            "event": "L1_STOCK_STATE",
+            "detail": "-224, 141, -158 category=food state=ACQUIRE actual_deficit=64 acquisition_deficit=64 confirmed_free=0 inbound=0 observation_complete=true"
+          },
+          {
+            "line": 73,
+            "elapsed": 2,
+            "event": "L1_STOCK_STATE",
+            "detail": "-224, 141, -158 category=materials state=ACQUIRE actual_deficit=16 acquisition_deficit=16 confirmed_free=0 inbound=0 observation_complete=true"
+          },
+          {
+            "line": 74,
+            "elapsed": 2,
+            "event": "L1_STOCK_STATE",
+            "detail": "-224, 141, -158 category=minerals state=ACQUIRE actual_deficit=12 acquisition_deficit=12 confirmed_free=0 inbound=0 observation_complete=true"
+          },
+          {
+            "line": 3295,
+            "elapsed": 914,
+            "event": "FACILITY_SHARED",
+            "detail": "-230, 144, -159 group=18a0bb55-ef63-4484-b9ec-0aee2435984d role=table site=-229, 144, -159"
+          },
+          {
+            "line": 3989,
+            "elapsed": 1003,
+            "event": "L1_STOCK_STATE",
+            "detail": "-229, 143, -157 category=materials state=DELIVERY_PENDING actual_deficit=15 acquisition_deficit=0 confirmed_free=0 inbound=15 observation_complete=true"
+          },
+          {
+            "line": 4049,
+            "elapsed": 1020,
+            "event": "L1_STOCK_STATE",
+            "detail": "-227, 144, -157 category=materials state=ACQUIRE actual_deficit=15 acquisition_deficit=1 confirmed_free=0 inbound=14 observation_complete=true"
+          },
+          {
+            "line": 4184,
+            "elapsed": 1048,
+            "event": "L1_STOCK_STATE",
+            "detail": "-229, 143, -157 category=materials state=DELIVERY_PENDING actual_deficit=15 acquisition_deficit=0 confirmed_free=0 inbound=16 observation_complete=true"
+          },
+          {
+            "line": 4383,
+            "elapsed": 1078,
+            "event": "FACILITY_SHARED",
+            "detail": "-222, 144, -161 group=18a0bb55-ef63-4484-b9ec-0aee2435984d role=materials site=-221, 144, -161"
+          },
+          {
+            "line": 7031,
+            "elapsed": 1797,
+            "event": "FACILITY_SHARED",
+            "detail": "-220, 146, -163 group=18a0bb55-ef63-4484-b9ec-0aee2435984d role=general site=-221, 146, -163"
+          },
+          {
+            "line": 7293,
+            "elapsed": 1859,
+            "event": "L1_STOCK_STATE",
+            "detail": "-224, 144, -165 category=materials state=SATISFIED actual_deficit=0 acquisition_deficit=0 confirmed_free=9 inbound=4 observation_complete=true"
+          },
+          {
+            "line": 7339,
+            "elapsed": 1869,
+            "event": "L1_STOCK_STATE",
+            "detail": "-224, 144, -165 category=materials state=DELIVERY_PENDING actual_deficit=1 acquisition_deficit=0 confirmed_free=8 inbound=4 observation_complete=true"
+          },
+          {
+            "line": 7534,
+            "elapsed": 1908,
+            "event": "L1_STOCK_STATE",
+            "detail": "-221, 145, -162 category=materials state=SATISFIED actual_deficit=0 acquisition_deficit=0 confirmed_free=9 inbound=2 observation_complete=true"
+          },
+          {
+            "line": 8704,
+            "elapsed": 2329,
+            "event": "L1_STOCK_STATE",
+            "detail": "-223, 147, -165 category=materials state=DELIVERY_PENDING actual_deficit=1 acquisition_deficit=0 confirmed_free=7 inbound=9 observation_complete=true"
+          },
+          {
+            "line": 8778,
+            "elapsed": 2349,
+            "event": "L1_STOCK_STATE",
+            "detail": "-223, 144, -161 category=materials state=SATISFIED actual_deficit=0 acquisition_deficit=0 confirmed_free=8 inbound=8 observation_complete=true"
+          },
+          {
+            "line": 38957,
+            "elapsed": 16746,
+            "event": "L1_STOCK_STATE",
+            "detail": "-220, 142, -156 category=materials state=INSPECT actual_deficit=8 acquisition_deficit=0 confirmed_free=0 inbound=13 observation_complete=false"
+          },
+          {
+            "line": 39037,
+            "elapsed": 16756,
+            "event": "L1_STOCK_STATE",
+            "detail": "-227, 148, -162 category=materials state=SATISFIED actual_deficit=0 acquisition_deficit=0 confirmed_free=45 inbound=4 observation_complete=true"
+          }
+        ],
+        "state_samples": 210,
+        "full_live_state_samples": 210,
+        "perf_samples": 210,
+        "continuous_population_samples": true,
+        "state_matches_performance": true,
+        "mean_mod_ms": 2.0578523809523808,
+        "evidence_errors": [],
+        "evidence_error_count": 0,
+        "verdict": null,
+        "note": "Triage only. Work-time counters use consecutive deltas and explicitly registered reset epochs; coverage gaps and unobserved intervals remain unknown, not exact effective work. Gain is strict task-boundary observation, not total yield; zero with coverage gaps is not proof of absence. Repeated failures are leads for review, not proof of identical conditions. World and server elapsed clocks anchored separately. No causal or acceptance pass."
+      },
+      "comparability": "UNVERIFIED; equal elapsed time only. Agent must check seed, terrain, versions, config and coverage before causal claims."
+    }
+  ]
+}

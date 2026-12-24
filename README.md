@@ -1,3 +1,7 @@
+# S01-G · 生存与海边开矿恢复候选
+
+`0.4.0-alpha.23`，固定种子19970823、世界出生点、16 FULL。参见 [本轮回执](docs/s01/G-README.zh.md)、[本地Agent](docs/s01/G-AGENT-PROMPT.zh.md)。Host构建仍BLOCKED，实机UNTESTED。
+
 # S01-F · 基础组织稳定集成候选
 
 运行时 `0.4.0-alpha.22`。参见 [S01计划](docs/s01/PLAN.zh.md)、[F回执](docs/s01/F-README.zh.md)、[本地Agent完整指引](docs/s01/F-AGENT-PROMPT.zh.md)。完整Host构建BLOCKED，实机UNTESTED，按固定16 FULL/24000 measured ticks由本地Agent验收。

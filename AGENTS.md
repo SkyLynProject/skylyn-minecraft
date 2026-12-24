@@ -87,3 +87,7 @@
 ## S01-F
 - 当前集成候选 S01-F / alpha.22；A～E实际行为保持，新增同窗只读诊断与本地Agent交接。docs/s01/F-AGENT-PROMPT.zh.md 是此次授权的合并、构建、专服测试、归档及定性入口。
 - S01-F综合实机仅固定16 FULL、24000 measured ticks；实际Host构建BLOCKED，实机UNTESTED。历史日志用于问题和保留能力基线，不作确定版本因果结论。不得改变用户生产服或原始档案。累计补丁以14J为基线，识别A～E中间快照，未知改动先三方合并。
+
+## S01-G
+- 当前运行时 S01-G / alpha.23。固定种子19970823与真实世界出生点、16 FULL/24000 measured ticks；G-AGENT-PROMPT.zh.md 覆盖F旧种子/出生点与复活统计口径。
+- 饥饿保留2HP；实际食物回血；正常安全复活保留物资，不扩大原授权。继续追查闲置与矿业保护，保存F失败证据。Host build BLOCKED，G实机UNTESTED。主仓冻结规范未修改。

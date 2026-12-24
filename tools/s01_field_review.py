@@ -16,9 +16,16 @@ def load(path):
     regs=[m for m in regs if m and m.group(5)=="REGISTER"]
     ids={m.group(2) for m in regs}
     groups={fields(m.group(6)).get("group") for m in regs}
-    if len(regs)!=16 or len(ids)!=16 or len(groups)!=1 or None in groups or mark.get("requested")!="16" or mark.get("profile","").upper()!="FULL" or any(fields(m.group(6)).get("profile","").upper()!="FULL" for m in regs):
-        raise ValueError(f"{path}: not one 16 FULL group")
-    world_start=max(int(m.group(1)) for m in regs)
+    reg_counts=collections.Counter(m.group(2) for m in regs)
+    respawns=collections.Counter()
+    for line in lines:
+        if "SKYLYN_RESPAWN " in line:
+            receipt=json.loads(line.split("SKYLYN_RESPAWN ",1)[1])
+            if all(receipt.get(k) is True for k in ("lease_restored","inventory_equal","equipment_equal","expiry_unchanged")):
+                respawns[receipt["actor"]]+=1
+    if len(ids)!=16 or len(groups)!=1 or None in groups or mark.get("requested")!="16" or mark.get("profile","").upper()!="FULL" or any(fields(m.group(6)).get("profile","").upper()!="FULL" for m in regs) or any(n!=1+respawns[a] for a,n in reg_counts.items()):
+        raise ValueError(f"{path}: not one reconciled 16 FULL group")
+    world_start=max(min(int(m.group(1)) for m in regs if m.group(2)==a) for a in ids)
     server_start=int(mark["server_tick"])
     perf=[(int(m.group(1)),int(m.group(2))) for l in lines if (m:=PERF.search(l)) and int(m.group(1))>=server_start]
     return dict(path=str(path),sha256=hashlib.sha256(data).hexdigest(),lines=lines,marker=mark,
@@ -28,16 +35,27 @@ def review(run,elapsed):
     ids=run["ids"]; start=run["world_start"]; begin=run["server_start"]; end=begin+elapsed
     counts=collections.Counter(); failures=collections.Counter(); repeats=collections.defaultdict(list)
     work={}; first_work={}; quantities=collections.Counter(); craft=collections.Counter()
+    work_delta=collections.Counter();reset=[];epoch_reset=set();deaths=collections.Counter();respawn_events=collections.Counter()
     effects=collections.Counter(); receipts=[]; invalid=[]; seen=set(); states={}; perf=[]; transfers=[]
     for num,l in enumerate(run["lines"],1):
         m=EVENT.search(l)
         if m and m.group(2) in ids and start<=int(m.group(1))<=start+elapsed:
             tick,actor,task,mission,event,detail=m.groups(); counts[event]+=1
+            if event=="ACTOR_DEATH":deaths[actor]+=1
+            if event=="REGISTER" and actor in work:epoch_reset.add(actor)
             if event=="WORK_TIME":
                 z=re.search(r"ticks=\{([^}]*)\}",detail)
                 if z:
                     a={k:int(v) for k,v in re.findall(r"(\w+)=(\d+)",z.group(1))}
-                    first_work.setdefault(actor,(int(tick),a));work[actor]=(int(tick),a)
+                    first_work.setdefault(actor,(int(tick),a))
+                    if actor in work:
+                        _,prior=work[actor]
+                        if actor in epoch_reset:
+                            work_delta.update(a);epoch_reset.discard(actor)
+                        elif any(a.get(k,0)<val for k,val in prior.items()):
+                            reset.append(actor)
+                        else:work_delta.update({k:val-prior.get(k,0) for k,val in a.items()})
+                    work[actor]=(int(tick),a)
             if event=="TASK_BLOCKED":
                 parts=detail.split(" ",3); body=parts[3] if len(parts)==4 else detail
                 why=body.split(" kind=",1)[0]; f=fields(detail)
@@ -57,6 +75,10 @@ def review(run,elapsed):
                 tick=state["server_tick"]
                 if tick in states:raise ValueError("duplicate state tick")
                 states[tick]=state
+            if "SKYLYN_RESPAWN " in l:
+                row=json.loads(l.split("SKYLYN_RESPAWN ",1)[1])
+                if begin<=row["server_tick"]<=end and row["actor"] in ids:
+                    respawn_events[row["actor"]]+=1
             if "SKYLYN_EFFECT " not in l:continue
             row=parse_effect(l); b,a=row["before"],row["after"]
             if not begin<=b["server_tick"]<=a["server_tick"]<=end:continue
@@ -69,11 +91,7 @@ def review(run,elapsed):
             if "mining" in hits and item in ("minecraft:cobblestone","minecraft:cobbled_deepslate"):quantities["stone_gain"]+=gain
             if "crafting" in hits:craft[item]+=gain
         except (ValueError,KeyError,TypeError,OverflowError) as ex: invalid.append({"line":num,"error":str(ex)})
-    total=collections.Counter(); reset=[]
-    for actor,(tick,a) in work.items():
-        t0,b=first_work[actor]
-        if any(a.get(k,0)<v for k,v in b.items()):reset.append(actor);continue
-        total.update({k:v-b.get(k,0) for k,v in a.items()})
+    total=work_delta
     perf_ticks=[p["tick"] for p in perf]
     full_samples=[tick for tick,s in states.items() if {a["id"] for a in s["actors"]}==ids and len(s["groups"])==1 and all(a["alive"] and a["lease_live"] and a["profile"].upper()=="FULL" and a["group"]==run["group"] for a in s["actors"])]
     repeated=[]
@@ -82,7 +100,9 @@ def review(run,elapsed):
     repeated.sort(key=lambda r:-r["count"])
     return dict(source=run["path"],sha256=run["sha256"],marker=run["marker"],requested_prefix_ticks=elapsed,
         elapsed_available_ticks=run["elapsed"],event_counts=dict(counts),failure_counts=failures.most_common(30),
-        repeated_failure_leads=repeated[:30],work_time=dict(total),work_time_actor_coverage=len(work)-len(reset),
+        repeated_failure_leads=repeated[:30],work_time=dict(total),work_time_actor_coverage=len(work)-len(set(reset)),
+        death_events=dict(deaths),respawn_events=dict(respawn_events),
+        death_free=not deaths and not respawn_events,
         work_time_first_last={a:[first_work[a][0]-start,work[a][0]-start] for a in work},work_time_reset=reset,
         native_effect_records=len(seen),native_effect_class_counts=dict(effects) if seen else None,
         observed_acquisition_gain_lower_bound={k:quantities[k] for k in ("log_gain","stone_gain")} if seen and not invalid else None,
@@ -93,7 +113,7 @@ def review(run,elapsed):
         state_matches_performance=bool(perf) and set(full_samples)==set(perf_ticks),
         mean_mod_ms=sum(p["mod_avg_ms"] for p in perf)/len(perf) if perf else None,
         evidence_errors=invalid[:50],evidence_error_count=len(invalid),verdict=None,
-        note="Triage only. Work-time counters use first/last observed snapshots, not exact effective work. Gain is strict task-boundary observation, not total yield; zero with coverage gaps is not proof of absence. Repeated failures are leads for review, not proof of identical conditions. World and server elapsed clocks anchored separately. No causal or acceptance pass.")
+        note="Triage only. Work-time counters use consecutive deltas and explicitly registered reset epochs; coverage gaps and unobserved intervals remain unknown, not exact effective work. Gain is strict task-boundary observation, not total yield; zero with coverage gaps is not proof of absence. Repeated failures are leads for review, not proof of identical conditions. World and server elapsed clocks anchored separately. No causal or acceptance pass.")
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("log",type=pathlib.Path);p.add_argument("--baseline",type=pathlib.Path,action="append",default=[])

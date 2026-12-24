@@ -4,7 +4,7 @@ Requires an already installed and EULA-accepted *disposable* server, with this b
 in mods/. Console never directs actor work. No client or RCON is needed.
 """
 import argparse, collections, hashlib, json, os, pathlib, platform, queue, re, subprocess, sys, threading, time, zipfile, uuid
-VERSION = "0.4.0-alpha.22"
+VERSION = "0.4.0-alpha.23"
 from state_evidence import summarize
 from movement_evidence import analyze as movement_evidence
 EVENT = re.compile(r"SKYLYN_WORK tick=(\d+) actor=([0-9a-f-]+) task=(\S+)(?: mission=(\S+))? event=(\S+) pos=([^\n]*)")
@@ -162,6 +162,11 @@ def experiment_gate(lines, expected, profile, ticks, reason, exit_code, started)
     measurement_start = None
     end_tick = None
     revoked = set()
+    death_events=collections.Counter()
+    recovered=collections.Counter()
+    pending_death=set()
+    expected_register=set()
+    unexpected_respawns=[]
     effects = collections.Counter()
     perf_samples = []
     for line in lines:
@@ -170,8 +175,10 @@ def experiment_gate(lines, expected, profile, ticks, reason, exit_code, started)
             tick, actor, task, mission, event, detail = m.groups()
             tick = int(tick)
             if event == "REGISTER":
-                if actor in registered: duplicates.add(actor)
-                registered[actor] = tick
+                if actor in registered:
+                    if actor in expected_register:expected_register.remove(actor)
+                    else:duplicates.add(actor)
+                else:registered[actor] = tick
                 role = re.search(r"\bprofile=(\S+)", detail)
                 group = re.search(r"\bgroup=(\S+)", detail)
                 if group: groups.add(group.group(1))
@@ -180,9 +187,23 @@ def experiment_gate(lines, expected, profile, ticks, reason, exit_code, started)
                 if len(registered) == expected and ready_tick is None:
                     ready_tick = tick
             if end_tick is None:
-                if event == "REVOKED" and actor in registered: revoked.add(actor)
+                if event=="ACTOR_DEATH" and actor in registered:
+                    death_events[actor]+=1;pending_death.add(actor)
+                if event == "REVOKED" and actor in registered:
+                    if "reason=EXPERIMENTAL_RESPAWN" in detail and actor in pending_death:
+                        expected_register.add(actor)
+                    else:revoked.add(actor)
                 if ready_tick is not None and event == "EFFECT_OBSERVED" and actor in registered:
                     effects[actor] += 1
+        if "SKYLYN_RESPAWN " in line and end_tick is None:
+            try:
+                receipt=json.loads(line.split("SKYLYN_RESPAWN ",1)[1]);actor=receipt["actor"]
+                if actor not in pending_death or actor in expected_register or not all(receipt.get(k) is True for k in ("lease_restored","inventory_equal","equipment_equal","expiry_unchanged","death_counted")):
+                    unexpected_respawns.append(actor)
+                else:
+                    recovered[actor]+=1;pending_death.remove(actor)
+            except (ValueError,KeyError,TypeError):
+                unexpected_respawns.append("invalid_receipt")
         perf = PERF.search(line)
         if perf and ready_tick is not None and end_tick is None:
             tick, count = int(perf.group(1)), int(perf.group(2))
@@ -197,11 +218,15 @@ def experiment_gate(lines, expected, profile, ticks, reason, exit_code, started)
         "registered_members": len(registered) == expected and not duplicates,
         "single_group": len(groups) == 1,
         "no_early_revocation": not revoked,
+        "respawn_receipts_reconciled": not pending_death and not expected_register and not unexpected_respawns,
         "population_samples": bool(perf_samples) and all(n == expected for _, n in perf_samples),
     }
     return {"checks": checks, "runtime_window_pass": all(checks.values()),
             "registered": sorted(registered), "ready_world_tick": ready_tick, "start_server_tick": measurement_start, "end_server_tick": end_tick,
             "early_revocations": sorted(revoked), "performance_samples": len(perf_samples),
+            "death_events":dict(death_events),"confirmed_respawns":dict(recovered),
+            "death_free":not death_events,"unresolved_respawns":sorted(pending_death),
+            "unexpected_respawn_receipts":unexpected_respawns,
             "actors_with_reported_effects": sorted(effects),
             "autonomy_pass": None,
             "note": "Population and elapsed-window gate only. Reported effects are not independent inventory/world evidence."}
@@ -214,6 +239,7 @@ def main():
     p.add_argument("--actors",type=int,default=1,choices=range(1,17))
     p.add_argument("--profile",default="full",choices=("full","production","food","logistics","exploration","guard"))
     p.add_argument("--x",type=int,default=0);p.add_argument("--z",type=int,default=0)
+    p.add_argument("--world-spawn",action="store_true",help="Query actual world spawn before loading and spawning")
     p.add_argument("--ticks",type=int,default=24000)
     p.add_argument("--startup-timeout",type=int,default=240)
     p.add_argument("--wall-timeout",type=int,default=1800)
@@ -257,12 +283,15 @@ def main():
         if proc.poll() is None:
             proc.stdin.write(s+"\n");proc.stdin.flush()
     started=False;forced=False;spawn_at=None;first_tick=None;last_tick=None;registered=set();lines=[];measurement=[];reason="startup_timeout";deadline=time.monotonic()+a.startup_timeout
-    x0,z0=a.x-32,a.z-32;x1,z1=a.x+32,a.z+32
+    origin_x,origin_z=a.x,a.z
+    x0,z0=origin_x-32,origin_z-32;x1,z1=origin_x+32,origin_z+32
+    manifest["origin_mode"]="world_spawn" if a.world_spawn else "coordinates"
+    origin_resolved=not a.world_spawn
     try:
         with (out/"server.log").open("w",encoding="utf-8") as f:
             while time.monotonic()<deadline:
                 if spawn_at is not None and time.monotonic()>=spawn_at:
-                    console(f"execute in minecraft:overworld positioned {a.x+.5} 0 {a.z+.5} positioned over motion_blocking_no_leaves run skylyn spawn_survival {a.actors} {a.profile}")
+                    console(f"execute in minecraft:overworld positioned {origin_x+.5} 0 {origin_z+.5} positioned over motion_blocking_no_leaves run skylyn spawn_survival {a.actors} {a.profile}")
                     spawn_at=None
                 try: line=q.get(timeout=.5)
                 except queue.Empty:continue
@@ -271,8 +300,22 @@ def main():
                 if not started and "Done (" in line:
                     started=True;deadline=time.monotonic()+a.wall_timeout;reason="wall_timeout"
                     console("skylyn version")
-                    console(f"execute in minecraft:overworld run forceload add {x0} {z0} {x1} {z1}");forced=True
-                    spawn_at=time.monotonic()+5
+                    if a.world_spawn:
+                        console("execute in minecraft:overworld run skylyn field_origin")
+                    else:
+                        console(f"execute in minecraft:overworld run forceload add {x0} {z0} {x1} {z1}");forced=True
+                        spawn_at=time.monotonic()+5
+                if started and not origin_resolved:
+                    anchor=re.search(r"SKYLYN_FIELD_ORIGIN x=(-?\d+) y=(-?\d+) z=(-?\d+)",line)
+                    if anchor:
+                        origin_x,origin_z=int(anchor.group(1)),int(anchor.group(3))
+                        manifest["origin"]=[origin_x,origin_z]
+                        manifest["world_spawn"]=[origin_x,int(anchor.group(2)),origin_z]
+                        (out/"manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
+                        x0,z0=origin_x-32,origin_z-32;x1,z1=origin_x+32,origin_z+32
+                        origin_resolved=True
+                        console(f"execute in minecraft:overworld run forceload add {x0} {z0} {x1} {z1}");forced=True
+                        spawn_at=time.monotonic()+5
                 m=EVENT.search(line)
                 if m and m.group(5)=="REGISTER":
                     registered.add(m.group(2))
@@ -305,6 +348,7 @@ def main():
         (out/"measurement.log").write_text("".join(measurement),encoding="utf-8")
         summary=evaluate(lines);summary["gate"]=experiment_gate(measurement,a.actors,a.profile,a.ticks,reason,proc.returncode,started);summary["native_state"],state_samples=summarize(measurement,summary["gate"],a.profile,[int(m.group(1)) for line in measurement if (m:=PERF.search(line))])
         (out/"state.jsonl").write_text("".join(json.dumps(s,sort_keys=True)+"\n" for s in state_samples),encoding="utf-8")
+        summary["origin_resolved"]=origin_resolved
         summary.update({"reason":reason,"exit_code":proc.returncode,"first_server_tick":first_tick,"last_server_tick":last_tick,"startup_observed":started})
         (out/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
         print(out,reason,summary["outcomes"])

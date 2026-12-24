@@ -1,0 +1,34 @@
+{
+  "version": "0.4.0-alpha.23",
+  "core": "PASS",
+  "python": "PASS",
+  "host_build": "PASS",
+  "jar": "PASS",
+  "c2": "UNTESTED",
+  "e1": "UNTESTED",
+  "source_before": {
+    "status": "OBSERVED",
+    "commit": "51c9418ad8fc75c3edcf1fbd9ef1b1e785f4daaa",
+    "tree": "78e4c188d35f18e87771cdcb91bd4e5a04c8ccc5",
+    "clean": false
+  },
+  "inputs_before": {
+    "sha256": "a961e13065c4ab15dbc456ccca388cb0f8da11ef7c0eb8d2fb27e327960c0254",
+    "files": 501,
+    "scheme": "skylyn-build-input-v1"
+  },
+  "source_after": {
+    "status": "OBSERVED",
+    "commit": "51c9418ad8fc75c3edcf1fbd9ef1b1e785f4daaa",
+    "tree": "78e4c188d35f18e87771cdcb91bd4e5a04c8ccc5",
+    "clean": false
+  },
+  "inputs_after": {
+    "sha256": "a961e13065c4ab15dbc456ccca388cb0f8da11ef7c0eb8d2fb27e327960c0254",
+    "files": 501,
+    "scheme": "skylyn-build-input-v1"
+  },
+  "jar_sha256": "719a7bdb14e8cdca4fb2f422e58c8ed34ccefb66ebba182ffeac241d0044ab88",
+  "jar_path": "E:\\Projects\\skylyn-minecraft\\neoforge-1.21.1\\build\\libs\\skylyn-minecraft-neoforge-0.4.0-alpha.23.jar",
+  "rebuilt": true
+}

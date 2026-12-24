@@ -74,7 +74,7 @@ public final class SkyLynMod {
  }
  private void actorDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent e){
    if(settlement!=null&&e.getEntity() instanceof Actor a&&a.level() instanceof net.minecraft.server.level.ServerLevel
-      &&settlement.respawn(a))e.setCanceled(true);
+      &&settlement.respawn(a,e.getSource().getMsgId()))e.setCanceled(true);
  }
  private void humanBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e){
    if(e.getLevel() instanceof net.minecraft.server.level.ServerLevel l)HumanProtection.touch(l,e.getPos());
@@ -141,7 +141,7 @@ public final class SkyLynMod {
  private void commands(RegisterCommandsEvent e){
    e.getDispatcher().register(Commands.literal("skylyn").requires(s->s.hasPermission(2))
      .then(Commands.literal("version").executes(c->{
-       c.getSource().sendSuccess(()->Component.literal("SkyLyn S01-F / 0.4.0-alpha.22; integrated stability field candidate"),false);
+       c.getSource().sendSuccess(()->Component.literal("SkyLyn S01-G / 0.4.0-alpha.23; survival and coastal mining recovery candidate"),false);
        return 1;
      }))
      .then(Commands.literal("cx0").requires(c->Boolean.getBoolean("skylyn.research.cx0")&&c.hasPermission(2))
@@ -186,6 +186,12 @@ public final class SkyLynMod {
        if(session==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
        stopTasks(a);a.autonomous=maintenance.grant(a);a.autoStatus=a.autonomous?"NUTRITION_GRANTED":"NUTRITION_DENIED";return a.autonomous?1:0;
      })))
+     .then(Commands.literal("field_origin").executes(c->{
+       var p=c.getSource().getLevel().getSharedSpawnPos();
+       LOG.info("SKYLYN_FIELD_ORIGIN x={} y={} z={}",p.getX(),p.getY(),p.getZ());
+       c.getSource().sendSuccess(()->Component.literal("World spawn: "+p.toShortString()),false);
+       return 1;
+     }))
      .then(Commands.literal("spawn_survival")
        .executes(c->spawnSurvival(c.getSource(),1))
        .then(Commands.argument("count",com.mojang.brigadier.arguments.IntegerArgumentType.integer(1,skylyn.minecraft.core.SpawnBatchPlanner.MAX))
@@ -621,7 +627,7 @@ public final class SkyLynMod {
    var l=source.getLevel();var origin=net.minecraft.core.BlockPos.containing(source.getPosition());
    int allowed=Math.min(requested,settlement.availableSlots()),spawned=0;
    var group=new SettlementSession.Group(l,profile,source.getEntity() instanceof net.minecraft.server.level.ServerPlayer player?player.getUUID():null);group.memoryAnchor=origin.immutable();group.workRadius=radius;
-   LOG.info("SKYLYN_FIELD_START stage=S01-F version=0.4.0-alpha.22 requested={} profile={} radius={} origin={} dimension={} server_tick={} snapshot={}",
+   LOG.info("SKYLYN_FIELD_START stage=S01-G version=0.4.0-alpha.23 requested={} profile={} radius={} origin={} dimension={} server_tick={} snapshot={}",
        requested,profile,radius,origin.toShortString(),l.dimension().location(),l.getServer().getTickCount(),Boolean.getBoolean("skylyn.research.snapshot"));
    for(var offset:skylyn.minecraft.core.SpawnBatchPlanner.offsets(requested)){
      if(spawned>=allowed)break;
@@ -640,7 +646,7 @@ public final class SkyLynMod {
      }
    }
    final int actual=spawned;
-   source.sendSuccess(()->Component.literal("SkyLyn S01-F spawned "+actual+"/"+requested+" working actors; profile="+profile+"; work radius="+radius+"; use designated fresh land"),false);
+   source.sendSuccess(()->Component.literal("SkyLyn S01-G spawned "+actual+"/"+requested+" working actors; profile="+profile+"; work radius="+radius+"; use designated fresh land"),false);
    return actual;
  }
  private void attributes(EntityAttributeCreationEvent e){e.put(ACTOR.get(),Mob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,0.32).add(Attributes.ATTACK_DAMAGE,2.0).build());}

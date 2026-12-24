@@ -22,7 +22,7 @@ def template_info(template):
     if lib.is_symlink() or any(p.is_symlink() for p in lib.rglob("*")):raise ValueError("Library symlinks not supported in isolated copy")
     return {"template":str(t),"native":candidates[0].relative_to(t).as_posix(),"neoForge":candidates[0].parent.name,"native_sha256":digest(candidates[0])}
 
-def preflight(template,output,seed,ticks,heap,port,repeats,x=0,z=0,actor_counts="16"):
+def preflight(template,output,seed,ticks,heap,port,repeats,x=0,z=0,actor_counts="16",world_spawn=False):
     info=template_info(template);t=pathlib.Path(info["template"]);out=pathlib.Path(output).resolve()
     if out.exists() or out.is_symlink() or out==t or out.is_relative_to(t) or t.is_relative_to(out):raise ValueError("Output must be new, separate and non-nested with template")
     if type(seed) is not int or not -(2**63)<=seed<2**63 or seed==0:raise ValueError("Nonzero numeric seed required")
@@ -32,7 +32,7 @@ def preflight(template,output,seed,ticks,heap,port,repeats,x=0,z=0,actor_counts=
     if actor_counts not in ("all","1","4,16","4","16"):raise ValueError("Invalid actor counts")
     selected={1,4,16} if actor_counts=="all" else {int(n) for n in actor_counts.split(",")}
     cases=[{"actors":n,"repeat":r} for r in range(1,repeats+1) for n in ((1,4,16) if r%2 else (4,16,1)) if n in selected]
-    return {**info,"output":str(out),"seed":seed,"ticks":ticks,"heap_gb":heap,"port":port,"repeats":repeats,"cases":cases,"origin":[x,z],"version":VERSION,"standard":"S01-16" if actor_counts=="16" else "legacy-explicit"}
+    return {**info,"output":str(out),"seed":seed,"ticks":ticks,"heap_gb":heap,"port":port,"repeats":repeats,"cases":cases,"origin":[x,z],"origin_mode":"world_spawn" if world_spawn else "coordinates","version":VERSION,"standard":"S01-16" if actor_counts=="16" else "legacy-explicit"}
 
 def create_fixture(plan,folder,jar):
     folder=pathlib.Path(folder)
@@ -70,9 +70,9 @@ def main():
     ap.add_argument("--offline",action="store_true")
     ap.add_argument("--use-built-jar",action="store_true",help="Explicitly skip rebuild; verify existing version/JAR only")
     ap.add_argument("--java",default="java")
-    ap.add_argument("--seed",type=int,default=7142026)
+    ap.add_argument("--seed",type=int,default=19970823)
     ap.add_argument("--ticks",type=int,default=24000)
-    ap.add_argument("--x",type=int,default=0);ap.add_argument("--z",type=int,default=0)
+    ap.add_argument("--x",type=int,default=None);ap.add_argument("--z",type=int,default=None)
     ap.add_argument("--heap-gb",type=int,default=4)
     ap.add_argument("--port",type=int,default=25575)
     ap.add_argument("--repeats",type=int,default=1)
@@ -82,10 +82,12 @@ def main():
     a=ap.parse_args()
     try:
         if a.require_clean_source and a.use_built_jar:raise ValueError("Recovery gate cannot reuse an unbound JAR")
-        plan=preflight(a.template,a.output,a.seed,a.ticks,a.heap_gb,a.port,a.repeats,a.x,a.z,a.actor_counts)
+        if (a.x is None)!=(a.z is None):raise ValueError("Specify both x and z, or neither for world spawn")
+        plan=preflight(a.template,a.output,a.seed,a.ticks,a.heap_gb,a.port,a.repeats,a.x or 0,a.z or 0,a.actor_counts,world_spawn=a.x is None)
         if not a.execute_disposable_worlds:print(json.dumps(plan,indent=2));return 0
         java=shutil.which(a.java)
         if java is None:raise ValueError("Java unavailable")
+        plan["fixed_seed_world_spawn"]=plan["seed"]==19970823 and plan["origin_mode"]=="world_spawn"
         plan["java_version"]=subprocess.run([java,"-version"],capture_output=True,text=True,check=True).stderr
         out=pathlib.Path(plan["output"]);out.mkdir(parents=True,exist_ok=False)
         (out/"suite-plan.json").write_text(json.dumps(plan,indent=2),encoding="utf-8")
@@ -117,12 +119,13 @@ def main():
                     "--actors",str(case["actors"]),"--profile","full","--ticks",str(plan["ticks"]),"--java",java,
                     "--x",str(plan["origin"][0]),"--z",str(plan["origin"][1]),
                     "--wall-timeout",str(max(1800,plan["ticks"]//10+600)),"--output",str(runout)]
+                if plan["origin_mode"]=="world_spawn":cmd.append("--world-spawn")
                 row["exit_code"]=subprocess.run(cmd,cwd=ROOT).returncode
                 folders=list(runout.iterdir()) if runout.exists() else []
                 if len(folders)!=1:raise ValueError("Missing or ambiguous run output")
                 row["run_dir"]=str(folders[0]);analysis=analyze_folder(folders[0])
                 m=analysis["manifest"]
-                if m["actors"]!=case["actors"] or m["version"]!=VERSION or m["planned_ticks"]!=plan["ticks"] or m["origin"]!=plan["origin"] or m["mods"]!=fp["mods"] or m["server_properties_sha256"]!=fp["properties_sha256"] or m["native_args_sha256"]!=fp["native_args_sha256"]:raise ValueError("Run manifest mismatch")
+                if m["actors"]!=case["actors"] or m["version"]!=VERSION or m["planned_ticks"]!=plan["ticks"] or (plan["origin_mode"]=="coordinates" and m["origin"]!=plan["origin"]) or (plan["origin_mode"]=="world_spawn" and (m.get("origin_mode")!="world_spawn" or "world_spawn" not in m or m["origin"]!=[m["world_spawn"][0],m["world_spawn"][2]])) or m["mods"]!=fp["mods"] or m["server_properties_sha256"]!=fp["properties_sha256"] or m["native_args_sha256"]!=fp["native_args_sha256"]:raise ValueError("Run manifest mismatch")
                 row["evidence"]=analysis["evidence"];row["settlement_evidence"]=analysis["settlement_evidence"];row["cost"]=analysis["longitudinal"]["cost"];row["sample_metrics"]=analysis["longitudinal"]["sample_metrics"]
                 row["integration_audit"]=integration_audit((folders[0]/"server.log").read_text(encoding="utf-8",errors="replace").splitlines())
                 row["evidence_file"]=str(folders[0]/"playability.json")
