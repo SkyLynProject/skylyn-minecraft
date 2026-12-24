@@ -16,6 +16,7 @@ public final class CapabilityProcess {
  private long updated;
  private State state=State.RUNNING;
  private int confirmed;
+ private final Map<UUID,Integer> transfers=new LinkedHashMap<>();
  private String detail="STARTED";
  public CapabilityProcess(UUID actor,String capability,String target,long now){
   this.actor=Objects.requireNonNull(actor);
@@ -25,6 +26,16 @@ public final class CapabilityProcess {
  private void thread(){if(Thread.currentThread()!=owner)throw new IllegalStateException("process owner thread");}
  public boolean running(){thread();return state==State.RUNNING;}
  public Snapshot snapshot(){thread();return new Snapshot(id,actor,capability,target,started,updated,state,confirmed,detail);}
+ /** Record only an independently verified source debit + destination credit.
+  * Each source identity is retained across a partial/cancelled pickup job. */
+ public boolean transfer(long now,UUID source,int actual){
+  thread();Objects.requireNonNull(source);
+  if(!capability.equals("skylyn:pickup")||actual<=0||!running()||now<updated)return false;
+  int next=Math.addExact(confirmed,actual),total=Math.addExact(transfers.getOrDefault(source,0),actual);
+  if(!progress(now,next,"TRANSFER_CONFIRMED"))return false;
+  transfers.put(source,total);return true;
+ }
+ public Map<UUID,Integer> transferQuantities(){thread();return Map.copyOf(transfers);}
  /** Absolute observed quantity, not a predicted effect or an incremental replay. */
  public boolean progress(long now,int actual,String detail){
   thread();Objects.requireNonNull(detail);

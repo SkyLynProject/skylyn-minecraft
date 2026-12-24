@@ -6,15 +6,15 @@ import java.util.*;
  * L3 stage planner for the first persistent forestry project.
  *
  * It chooses a local plan from observations.  It never mutates Minecraft and
- * never bypasses ProjectControlPlane's action permit boundary.
+ * never bypasses ProjectControlPlane's native admission boundary.
  */
 public final class ForestryProject {
  public enum Stage { HARVEST, CLEAR_LEAVES, COLLECT_DROPS, RECLAIM_SUPPORT, STORE }
 
  public static String initialPhase(){return Stage.HARVEST.name();}
 
- public ProjectPlan plan(ProjectLedger.Project project,UUID actor,ForestryObservation observation,long tick){
-  Objects.requireNonNull(project);Objects.requireNonNull(actor);Objects.requireNonNull(observation);
+ public ProjectPlan plan(ProjectLedger.Project project,ProjectDelegation delegation,ForestryObservation observation,long tick){
+  Objects.requireNonNull(project);Objects.requireNonNull(delegation);UUID actor=delegation.actor();Objects.requireNonNull(observation);
   if(project.type()!=ProjectLedger.ProjectType.FORESTRY||project.state()!=ProjectLedger.State.ACTIVE||
      !project.workers().contains(actor))throw new IllegalStateException("actor is not an active forestry worker");
   var stage=parse(project.phase());
@@ -28,7 +28,7 @@ public final class ForestryProject {
    case STORE -> {objective="deposit harvested logs in project storage";tool="none";allowed.add(ProjectAction.Kind.DEPOSIT);}
    default -> throw new IllegalStateException("unknown forestry stage");
   }
-  return new ProjectPlan(UUID.randomUUID(),project.id(),actor,project.generation(),project.phase(),objective,tool,material,
+  return new ProjectPlan(UUID.randomUUID(),project.id(),actor,delegation,project.generation(),project.phase(),objective,tool,material,
     "site:"+project.site(),Set.of("finish_stage_before_replanning","recover_temporary_support"),allowed,tick);
  }
 

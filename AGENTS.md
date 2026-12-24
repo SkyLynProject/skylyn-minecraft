@@ -27,3 +27,38 @@
 
 首个登记成果 `skylyn-reference:regression-governance@1`（RG 退化检测与治理）离线验证 PASS，
 本项目真实宿主验证 UNTESTED；不要求立即采用 RG、迁移代码或运行全量测试。
+
+## 当前研发基线：AR4-14D（2026-12-24）
+- 固定 SkyLyn 主仓库修订 `0a44fc14dfa63895e2c2a3e9413716a9b8d2d416`，主仓库位置由工作区提供；先读其 Skill 0.5.0 / QUICK-REFERENCE、适用原始规范与 DR-002，再追踪实际宿主写入。
+- 当前跨项目共享登记入口为主仓库 `sharing/`（SHARING v1.1）；上文旧 reference/sharing 路径仅历史记录，不另建贡献库。未授权不得修改主仓库。
+- 当前实机综合验收统一固定 16 Actor，目标 AR4-14J。旧 1/4/8/16 差分实机方案仅为历史；保留单模块离线回归。
+- 14D 采用与验证详情见 `docs/ar4-14d/README.md`；后续不得把 Core 模拟报告为宿主真实结果。
+
+## AR4-14E 增量
+- 纯知识模块入口 `MinecraftKnowledge` / `L0ModuleRegistry`，不取代既有 CapabilityRegistry 原生执行绑定。新增专业能力优先复用现有工具及明确语义，不赋予任务、资源或世界写权。
+- `STARTUP` 为编译期不可变注册表；Publication 为独立 scoped 更新门候选，不得冒充已经接入 Host 规则热更新。原生时效、权限、规则及效果沿用实际 Host 核验。
+- 采用及验证回执 `docs/ar4-14e/README.md`。下一轮 AR4-14F，标准实机节点仍为 AR4-14J 固定 16 Actor。
+
+## AR4-14F 增量
+- 林业 `ForestryWorkJournal` 接入旧宿主的真实回执，SettlementSession 仍为唯一实际执行协调者。不得将 journal 回收量当作第二份库存或任务信用，也不得并行启用 ProjectControlPlane.submitAction。
+- `COMPLETED` 仅为有界观察树干采集片段完成，不代表整棵树、入库或完整战略任务。跨任务/磁盘恢复和完整宿主构建仍待解决。
+- 采用、验证与14G前置差额见 `docs/ar4-14f/README.md`。标准实机仍为 AR4-14J 固定16 Actor。
+
+## AR4-14G 增量
+- ForestryWorkJournal.attach 只允许已知且新鲜匹配目标的有界再认领；旧 binding 不得恢复为执行权限。实际任务及原生写权仍由 SettlementSession 旧链负责。
+- WarehouseLedger 是实际仓储预留唯一账本；稳定设施需求可在真实有效的人员交接空窗接受实际供给，领取仍须重新绑定。RelayReservations 按端点排他，Host 容量2，保留合法在途任务。
+- 采用、验证、差额详见 `docs/ar4-14g/README.md`。下一轮 AR4-14H；固定16 Actor 的综合实机节点仍为 AR4-14J。
+
+## AR4-14H 增量
+- `StrategicStockAdvisor` 是纯 L0 计算工具；预测货物不等于实际库存。`StrategicContinuity` 是 L1 本轮选择的局部政策，retention 不是任务分派或执行权限，禁止将其加入新准入 portfolio。
+- `RelayReservations` 仍为实际运输预约唯一所有者；动态 admissionLimit 仅限制新增分配，不撤销有效 lease。本轮实验采用最大2、每8名 live member 一个名额向上取整的政策。
+- 采用、验证和差额详见 `docs/ar4-14h/README.md`。14I 优先整合与验证，14J 综合实机固定16 Actor；未通过 Host 构建门不得宣称可运行。
+
+## AR4-14I 增量
+- 原任务证据归属和当前执行授权分离；在 finish/revoke 清除原生句柄前结算可核对回执，禁止借此恢复旧权限或向新任务重复记功。
+- 运行时 alpha.15，实际 build gate 已不再要求已删除的 ProjectActionPermit；归档构建输入使用 deterministic SHA256，不伪造 Git 历史。
+- 标准实机仅固定16，见 `docs/ar4-14i/FIELD-GATE-16.md`；未通过实际 Host build/JAR 门不安排实机。采用、验证、遗留详见同目录 README.md。
+
+## AR4-14J 候选
+- 当前运行时 alpha.16；原生完整构建与16 Actor实机尚未通过，参阅 docs/ar4-14j/LOCAL-FIELD-GUIDE.md。不得将离线测试或手动日志就绪当作综合自治通过。
+- 累计补丁基于最初 AR4-14C 快照，须处理删除清单；不自动覆盖未知本地修改。

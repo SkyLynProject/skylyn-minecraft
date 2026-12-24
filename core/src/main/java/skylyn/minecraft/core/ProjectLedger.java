@@ -57,6 +57,8 @@ public final class ProjectLedger {
 
  private final Map<UUID,Project> projects=new LinkedHashMap<>();
  private final Map<UUID,UUID> workerProjects=new HashMap<>();
+ private final Map<UUID,ProjectDelegation> delegations=new HashMap<>();
+ private final Set<UUID> recoveryPending=new HashSet<>();
  private final Set<UUID> effects=new HashSet<>();
 
  public Project create(UUID id,ProjectType type,String team,String site,Map<String,Long> requestedOutput,
@@ -71,6 +73,19 @@ public final class ProjectLedger {
  public Optional<Project> get(UUID id){return Optional.ofNullable(projects.get(id));}
  public List<Project> snapshot(){return List.copyOf(projects.values());}
  public Checkpoint checkpoint(){return new Checkpoint(snapshot(),effects);}
+ public Optional<ProjectDelegation> delegation(UUID actor){return Optional.ofNullable(delegations.get(actor));}
+ public boolean current(ProjectDelegation grant){
+  if(grant==null||!grant.equals(delegations.get(grant.actor())))return false;
+  var p=projects.get(grant.projectId());
+  return p!=null&&p.state()==State.ACTIVE&&p.workers().contains(grant.actor());
+ }
+ public boolean recoveryPending(UUID id){return recoveryPending.contains(id);}
+ /** Caller must supply fresh host observations; no old grant is restored. */
+ void reconcileRecovered(UUID id){
+  if(!recoveryPending.contains(id)||require(id).state()!=State.PAUSED)
+   throw new IllegalStateException("recovery not verified");
+  recoveryPending.remove(id);
+ }
 
  /** Recover only durable project state. Active worker leases require a fresh rebind. */
  public static ProjectLedger recover(Checkpoint checkpoint){
@@ -79,17 +94,19 @@ public final class ProjectLedger {
   for(var source:checkpoint.projects()){
    if(ledger.projects.containsKey(source.id()))throw new IllegalArgumentException("duplicate project");
    boolean terminal=source.state()==State.COMPLETED||source.state()==State.ABANDONED||source.state()==State.FAILED_WITH_OUTPUT;
+   if(terminal&&!source.workers().isEmpty())throw new IllegalArgumentException("terminal project has workers");
    var recovered=terminal?source:new Project(source.id(),source.type(),source.team(),source.site(),source.requestedOutput(),
      source.observedOutput(),source.phase(),State.PAUSED,source.workerCapacity(),Set.of(),source.reservedResources(),
      source.terrainDebts(),source.unresolvedDrops(),"recovery requires fresh worker lease",source.lastEffectTick(),
-     source.generation()+1,source.revision()+1);
+     Math.incrementExact(source.generation()),Math.incrementExact(source.revision()));
    ledger.projects.put(recovered.id(),recovered);
+   if(!terminal)ledger.recoveryPending.add(recovered.id());
   }
   ledger.effects.addAll(checkpoint.effects());return ledger;
  }
 
  public Project start(UUID id){
-  var p=require(id);if(p.state()!=State.PREPARING&&p.state()!=State.PAUSED)
+  var p=require(id);if(recoveryPending.contains(id)||(p.state()!=State.PREPARING&&p.state()!=State.PAUSED))
    throw new IllegalStateException("project is not startable");
   return replace(p,State.ACTIVE,p.phase(),p.workers(),p.reservedResources(),p.terrainDebts(),p.unresolvedDrops(),"",
     p.lastEffectTick(),p.generation()+1);
@@ -97,7 +114,7 @@ public final class ProjectLedger {
 
  /** Resume a project explicitly released from a blocked or support state. */
  public Project resume(UUID id){
-  var p=require(id);if(p.state()!=State.PAUSED&&p.state()!=State.BLOCKED&&p.state()!=State.NEEDS_SUPPORT)
+  var p=require(id);if(recoveryPending.contains(id)||(p.state()!=State.PAUSED&&p.state()!=State.BLOCKED&&p.state()!=State.NEEDS_SUPPORT))
    throw new IllegalStateException("project is not resumable");
   return replace(p,State.ACTIVE,p.phase(),p.workers(),p.reservedResources(),p.terrainDebts(),p.unresolvedDrops(),"",
     p.lastEffectTick(),p.generation()+1);
@@ -112,28 +129,30 @@ public final class ProjectLedger {
   if(p.workers().contains(actor))return p;
   if(p.workers().size()>=p.workerCapacity())throw new IllegalStateException("project capacity reached");
   var workers=new LinkedHashSet<>(p.workers());workers.add(actor);workerProjects.put(actor,id);
+  delegations.put(actor,new ProjectDelegation(UUID.randomUUID(),id,actor));
   return replace(p,State.ACTIVE,p.phase(),workers,p.reservedResources(),p.terrainDebts(),p.unresolvedDrops(),"",
-    p.lastEffectTick(),p.generation()+1);
+    p.lastEffectTick(),p.generation());
  }
 
  /** Release one worker lease while keeping the project and all progress. */
  public Project releaseWorker(UUID id,UUID actor){
   var p=require(id);if(!p.workers().contains(actor))return p;
-  var workers=new LinkedHashSet<>(p.workers());workers.remove(actor);workerProjects.remove(actor,id);
+  var workers=new LinkedHashSet<>(p.workers());workers.remove(actor);workerProjects.remove(actor,id);delegations.remove(actor);
   return replace(p,p.state(),p.phase(),workers,p.reservedResources(),p.terrainDebts(),p.unresolvedDrops(),p.blocker(),
-    p.lastEffectTick(),p.generation()+1);
+    p.lastEffectTick(),p.generation());
  }
 
  /** Record a real world effect. Duplicate effect IDs are rejected globally. */
- public Project recordEffect(UUID id,long generation,UUID actor,UUID effectId,Map<String,Long> delta,long tick){
-  var p=require(id);if(p.state()!=State.ACTIVE||p.generation()!=generation||!p.workers().contains(actor))
+ Project recordEffect(ProjectDelegation grant,long generation,UUID effectId,Map<String,Long> delta,long tick){
+  if(!current(grant))throw new IllegalStateException("stale worker delegation");
+  var p=require(grant.projectId());if(p.generation()!=generation)
    throw new IllegalStateException("stale or unauthorized project effect");
-  if(effectId==null||effects.contains(effectId)||delta==null||tick<p.lastEffectTick())
+  if(effectId==null||effects.contains(effectId)||delta==null||tick<0)
    throw new IllegalArgumentException("invalid or duplicate effect");
   validateQuantities(delta,true);
   var output=new LinkedHashMap<>(p.observedOutput());delta.forEach((key,value)->output.merge(key,value,Math::addExact));
   effects.add(effectId);
-  return replaceOutput(p,output,p.state(),p.phase(),p.workers(),p.reservedResources(),p.terrainDebts(),p.unresolvedDrops(),p.blocker(),tick,generation);
+  return replaceOutput(p,output,p.state(),p.phase(),p.workers(),p.reservedResources(),p.terrainDebts(),p.unresolvedDrops(),p.blocker(),Math.max(tick,p.lastEffectTick()),generation);
  }
 
  public Project advancePhase(UUID id,long generation,String nextPhase){
@@ -161,7 +180,7 @@ public final class ProjectLedger {
  }
 
  public Project accept(UUID id){
-  var p=require(id);if(p.state()!=State.VERIFYING||!meetsOutput(p)||!p.workers().isEmpty())
+  var p=require(id);if(p.state()!=State.VERIFYING||!meetsOutput(p)||!p.workers().isEmpty()||!p.terrainDebts().isEmpty()||!p.unresolvedDrops().isEmpty())
    throw new IllegalStateException("project not ready for acceptance");
   return replace(p,State.COMPLETED,p.phase(),Set.of(),Set.of(),p.terrainDebts(),p.unresolvedDrops(),"",
     p.lastEffectTick(),p.generation()+1);
@@ -172,17 +191,20 @@ public final class ProjectLedger {
 
  private Project terminal(UUID id,State state,String reason){
   if(state!=State.ABANDONED&&state!=State.FAILED_WITH_OUTPUT)throw new IllegalArgumentException();
-  var p=require(id);releaseAll(p);return replace(p,state,p.phase(),Set.of(),p.reservedResources(),p.terrainDebts(),p.unresolvedDrops(),reason,
+  var p=require(id);if(terminalState(p.state()))throw new IllegalStateException("terminal project");releaseAll(p);return replace(p,state,p.phase(),Set.of(),p.reservedResources(),p.terrainDebts(),p.unresolvedDrops(),reason,
     p.lastEffectTick(),p.generation()+1);
  }
- private void releaseAll(Project p){for(var actor:p.workers())workerProjects.remove(actor,p.id());}
+ private void releaseAll(Project p){for(var actor:p.workers()){
+  workerProjects.remove(actor,p.id());delegations.remove(actor);
+ }}
+ private static boolean terminalState(State s){return s==State.COMPLETED||s==State.ABANDONED||s==State.FAILED_WITH_OUTPUT;}
  private Project pauseLike(UUID id,State state,String reason){
   if(reason==null||reason.isBlank())throw new IllegalArgumentException("reason required");
-  var p=require(id);releaseAll(p);return replace(p,state,p.phase(),Set.of(),p.reservedResources(),p.terrainDebts(),p.unresolvedDrops(),reason,
+  var p=require(id);if(terminalState(p.state()))throw new IllegalStateException("terminal project");releaseAll(p);return replace(p,state,p.phase(),Set.of(),p.reservedResources(),p.terrainDebts(),p.unresolvedDrops(),reason,
     p.lastEffectTick(),p.generation()+1);
  }
  private Project addDebt(UUID id,String value,boolean terrain){
-  if(value==null||value.isBlank())throw new IllegalArgumentException("debt required");var p=require(id);
+  if(value==null||value.isBlank())throw new IllegalArgumentException("debt required");var p=require(id);if(terminalState(p.state()))throw new IllegalStateException("terminal project");
   var debts=new LinkedHashSet<>(terrain?p.terrainDebts():p.unresolvedDrops());debts.add(value);
   return replace(p,p.state(),p.phase(),p.workers(),p.reservedResources(),terrain?debts:p.terrainDebts(),terrain?p.unresolvedDrops():debts,
     p.blocker(),p.lastEffectTick(),p.generation());

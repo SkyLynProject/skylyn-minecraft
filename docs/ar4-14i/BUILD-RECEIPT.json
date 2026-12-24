@@ -1,0 +1,18 @@
+{
+  "version": "0.4.0-alpha.15",
+  "core": "UNTESTED",
+  "python": "UNTESTED",
+  "host_build": "BLOCKED",
+  "jar": "UNTESTED",
+  "c2": "UNTESTED",
+  "e1": "UNTESTED",
+  "source_before": {
+    "status": "UNAVAILABLE"
+  },
+  "inputs_before": {
+    "sha256": "9a66037b633be8e5c25483ae62983499173ab6efe5751d10181c84f9407ef2d6",
+    "files": 490,
+    "scheme": "skylyn-build-input-v1"
+  },
+  "error": "Offline wrapper distribution not cached; use an installed Gradle path or initialize online first"
+}

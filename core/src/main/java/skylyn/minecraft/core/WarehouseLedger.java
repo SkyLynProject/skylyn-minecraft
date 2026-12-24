@@ -69,14 +69,27 @@ public final class WarehouseLedger {
    expire(now);return open().stream().filter(d->d.state().equals("OPEN")&&actor.equals(d.actor())&&Objects.equals(mission,d.mission())&&store.equals(d.store())&&item.equals(d.item())).findFirst();
  }
  public Optional<Dependency> donorNeed(UUID actor,UUID store,String item,long now){
-   expire(now);return open().stream().filter(d->d.state().equals("OPEN")&&d.actor()!=null&&!actor.equals(d.actor())&&store.equals(d.store())&&item.equals(d.item())&&d.missing()>0).findFirst();
+   return donorNeed(actor,store,item,now,d->d.actor()!=null);
+ }
+ /** Caller proves the durable task still exists and may receive supplies.
+  * A vacant task holds actual stock, not an invented requester or mission. */
+ public Optional<Dependency> donorNeed(UUID actor,UUID store,String item,long now,java.util.function.Predicate<Dependency> taskLive){
+   expire(now);return open().stream().filter(d->d.state().equals("OPEN")&&!actor.equals(d.actor())&&store.equals(d.store())&&item.equals(d.item())&&d.missing()>0&&taskLive.test(d))
+     .min(Comparator.comparingLong(Dependency::expires).thenComparing(Dependency::id));
  }
  /** Called only after verified native deposit and full observed source snapshot. */
  public int deposit(UUID dependency,UUID donor,UUID effect,int debit,int credit,long now,long age){
+   return deposit(dependency,donor,effect,debit,credit,now,age,d->d.actor()!=null);
+ }
+ /** The same ledger/receipt transaction also supports a detached durable task.
+  * No caller may infer task eligibility from stock or deposit alone. */
+ public int deposit(UUID dependency,UUID donor,UUID effect,int debit,int credit,long now,long age,java.util.function.Predicate<Dependency> taskLive){
    expire(now);var d=dependencies.get(dependency);
-   if(d==null||!d.state().equals("OPEN")||d.actor()==null||donor.equals(d.actor())||debit<=0||debit!=credit||effect==null||depositEffects.contains(effect)||depositEffects.size()>=65536)return 0;
+   if(d==null||!d.state().equals("OPEN")||donor.equals(d.actor())||!taskLive.test(d)||debit<=0||debit!=credit||effect==null||depositEffects.contains(effect)||depositEffects.size()>=65536)return 0;
    int n=Math.min(Math.min(d.missing(),credit),available(d.store(),d.item(),now,age));
-   if(n>0){depositEffects.add(effect);change(d,d.deposited()+n,d.received(),d.actor(),d.mission(),"OPEN");}return n;
+   depositEffects.add(effect);
+   if(n>0)change(d,d.deposited()+n,d.received(),d.actor(),d.mission(),"OPEN");
+   return n;
  }
  private int held(UUID store,String item){return open().stream().filter(d->d.store().equals(store)&&d.item().equals(item)).mapToInt(Dependency::held).sum();}
  public int prospective(UUID task,UUID store,String item,long now,long age){

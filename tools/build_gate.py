@@ -16,6 +16,28 @@ def source_identity(root=ROOT):
                 "clean":not bool(read("status","--porcelain","--untracked-files=normal"))}
     except (OSError,subprocess.CalledProcessError):
         return {"status":"UNAVAILABLE"}
+def source_fingerprint(root=ROOT):
+    """Deterministic digest of actual build and verification inputs, not a Git commit.
+    Excludes outputs/caches and historical docs. Rejects symlinks in the selected files."""
+    root=pathlib.Path(root)
+    host=root/"neoforge-1.21.1"
+    paths=set((root/"core/src").rglob("*.java"))
+    paths.update(p for p in (host/"src").rglob("*") if p.is_file())
+    paths.update(p for p in (host/"gradle").rglob("*") if p.is_file())
+    paths.update((root/"tools").glob("*.py"))
+    paths.update(host/n for n in ("build.gradle","settings.gradle","gradle.properties","gradlew","gradlew.bat"))
+    paths.add(root/"settings.gradle")
+    paths.add(root/"core/build.gradle")
+    if not paths:raise ValueError("Missing source inputs")
+    digest=hashlib.sha256()
+    for p in sorted(paths,key=lambda p:p.relative_to(root).as_posix()):
+        if not p.is_file() or p.is_symlink():raise ValueError(f"Missing or symlinked build input: {p}")
+        name=p.relative_to(root).as_posix().encode("utf-8")
+        data=p.read_bytes()
+        digest.update(len(name).to_bytes(8,"big"));digest.update(name)
+        digest.update(len(data).to_bytes(8,"big"));digest.update(data)
+    return {"sha256":digest.hexdigest(),"files":len(paths),"scheme":"skylyn-build-input-v1"}
+
 def require_clean(identity):
     if identity.get("status")!="OBSERVED" or identity.get("clean") is not True:
         raise ValueError("Recovery build requires a clean, identified Git worktree")
@@ -24,7 +46,7 @@ def check_versions(root=ROOT):
     files={
         host/"build.gradle":r"(?m)^version\s*=\s*'([^']+)'",
         host/"src/main/resources/META-INF/neoforge.mods.toml":r'(?m)^version="([^"]+)"',
-        host/"src/main/java/skylyn/minecraft/host/SkyLynMod.java":r"SkyLyn AR4-13abcd / ([^;]+);",
+        host/"src/main/java/skylyn/minecraft/host/SkyLynMod.java":r"SkyLyn AR4-14J / ([^;]+);",
     }
     for path,pattern in files.items():
         match=re.search(pattern,path.read_text(encoding="utf-8"))
@@ -35,7 +57,9 @@ REQUIRED_CLASSES=(
     "core/CapabilitySequence","core/LocalProductionPlan","core/CollectiveWorkAdvisor",
     "core/SettlementSpaceAdvisor","core/MissionProgressBudget","core/ForestMemory","core/HusbandryAdvisor","core/EngineeringProject","core/EquipmentAdvisor","core/ResourceRecovery","core/ReturnJourney","core/BreedingPlan","core/MaterialDemandBoard","core/RangedEvidence","core/FacilitySitePlan","core/ExpeditionHints","core/MineSitePlan","core/ProductionDistricts","core/IdleWorkAdvisor","core/PlacementInteraction","core/FacilityCommitment","core/FacilityIntent","core/ReachAdvisor","core/SupportMaterialAdvisor","core/OrganizationKnowledge","core/MissionIntent","core/OrganizationArchive","core/AdviceRuntime","core/SurvivalDevelopment","core/WorkshopShelter","core/PreparationContinuity","core/OpportunityWindow",
     "core/ObservedWorldMap","core/TravelMemory","core/CollectiveServiceAdvisor","core/EngineeringKnowledge","core/EngineeringTemplates",
-    "core/ActionEconomics","core/EngineeringAssets","core/WorkExperience","core/TerrainStepAdvisor","core/TerrainRouteAdvisor","core/TerrainDistress","core/CommissioningAdvisor","core/ProductionContinuity","core/SurveyRetryMemory","core/InteractionPoseAdvisor","core/FacilityPreparations","core/LeadContinuity","core/BottleneckAdvisor","core/ProjectControlPlane","core/ProjectDirective","core/ProjectEvent","core/ProjectPlan","core/ForestryObservation","core/ForestryProject","core/ProjectAction","core/ProjectActionPermit",
+    "core/ActionEconomics","core/EngineeringAssets","core/WorkExperience","core/TerrainStepAdvisor","core/TerrainRouteAdvisor","core/TerrainDistress","core/CommissioningAdvisor","core/ProductionContinuity","core/SurveyRetryMemory","core/InteractionPoseAdvisor","core/FacilityPreparations","core/LeadContinuity","core/BottleneckAdvisor","core/ProjectControlPlane","core/ProjectDirective","core/ProjectEvent","core/ProjectPlan","core/ForestryObservation","core/ForestryProject","core/ProjectAction","core/ProjectDelegation","core/ProjectActionReceipt","core/ProjectLedger",
+    "core/L0ModuleRegistry","core/L0ObjectViews","core/MinecraftKnowledge","core/ForestryWorkJournal",
+    "core/RelayReservations","core/WarehouseLedger","core/StrategicContinuity","core/StrategicStockAdvisor",
     "host/SettlementSession","host/TablePlacementPort","host/RestrictedActorPlacement","host/OrganizationCheckpoint","host/NutritionCapability","host/MoveSession",
     "host/PickupSession","host/MiningSession","host/CombatSession",
 )
@@ -49,6 +73,8 @@ def verify_jar(directory, version=VERSION):
             meta=z.read("META-INF/neoforge.mods.toml").decode()
             if 'modId="skylyn_minecraft"' not in meta or f'version="{version}"' not in meta:
                 raise ValueError(f"Stale or wrong runtime JAR: {jar.name}")
+            if "skylyn/minecraft/core/ProjectActionPermit.class" in names:
+                raise ValueError(f"Obsolete pre-14D permit class in runtime JAR: {jar.name}")
             missing=[c for c in REQUIRED_CLASSES if "skylyn/minecraft/"+c+".class" not in names]
             if missing:raise ValueError(f"Missing integrated classes: {jar.name}: {missing}")
             valid.append(jar)
@@ -60,7 +86,7 @@ def core_tests():
     if not src or not tests: raise ValueError("Missing core sources/tests")
     with tempfile.TemporaryDirectory() as tmp:
         argfile=pathlib.Path(tmp)/"sources.txt"
-        argfile.write_text("\n".join(str(p) for p in src+tests)+"\n",encoding="utf-8")
+        argfile.write_text("\n".join('"'+p.as_posix().replace('"','\\\"')+'"' for p in src+tests)+"\n",encoding="utf-8")
         subprocess.run(["javac","--release","17","-encoding","UTF-8","-d",tmp,"@"+str(argfile)],check=True)
         for test in tests:
             subprocess.run(["java","-ea","-cp",tmp,"skylyn.minecraft.core."+test.stem],check=True,stdout=subprocess.DEVNULL)
@@ -106,23 +132,27 @@ def main():
     try:
         check_versions()
         receipt["source_before"]=source_identity()
+        receipt["inputs_before"]=source_fingerprint()
         if a.require_clean_source:
             if a.verify_only or a.core_only:raise ValueError("Clean-source recovery gate requires a real rebuild")
             require_clean(receipt["source_before"])
         if not a.verify_only:
+            if not a.core_only:
+                try:cmd=build_command(a.gradle,a.offline)
+                except ValueError:
+                    receipt["host_build"]="BLOCKED";raise
             core_tests();receipt["core"]="PASS"
             subprocess.run([sys.executable,"-m","unittest","discover","-s",str(ROOT/"tools"),"-p","test_*.py"],check=True);receipt["python"]="PASS"
             if a.core_only:
                 print("CORE GATE PASSED; HOST NOT TESTED");return 0
-            try:cmd=build_command(a.gradle,a.offline)
-            except ValueError:
-                receipt["host_build"]="BLOCKED";raise
             try:
                 subprocess.run(cmd+["clean","build","--stacktrace","--console=plain"]+(["--offline"] if a.offline else []),cwd=HOST,check=True)
             except subprocess.CalledProcessError:
                 receipt["host_build"]="NOT_PASSED";raise
             receipt["host_build"]="PASS"
         receipt["source_after"]=source_identity()
+        receipt["inputs_after"]=source_fingerprint()
+        if receipt["inputs_after"]!=receipt["inputs_before"]:raise ValueError("Build inputs changed during verification")
         if a.require_clean_source:
             require_clean(receipt["source_after"])
             if receipt["source_after"]!=receipt["source_before"]:raise ValueError("Git identity changed during build")

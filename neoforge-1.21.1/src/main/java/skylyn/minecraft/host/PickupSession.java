@@ -122,7 +122,7 @@ final class PickupSession implements AutoCloseable {
        try{j.actor.present(skylyn.minecraft.core.ActionPresentation.PICKUP,offered,e.blockPosition(),12,true);}catch(RuntimeException ignored){/* visual only */}
        var caps=budgets.get(j.actor.getUUID());if(caps!=null)caps.computeIfPresent(e.getUUID(),(k,n)->n<=moved?null:n-moved);
        emptyPolls.remove(j.actor.getUUID());confirmed.merge(j.actor.getUUID(),moved,Integer::sum);
-       j.process.progress(tick,confirmed.get(j.actor.getUUID()),"TRANSFER_CONFIRMED");
+       j.process.transfer(tick,e.getUUID(),moved);
        int remaining=j.remaining-moved;
        if(remaining==0){terminal(j,CapabilityProcess.State.OBSERVED,"COMPLETED");}
        else{jobs.put(j.actor.getUUID(),new Job(j.actor,j.epoch,j.item,remaining,j.process));status.put(j.actor.getUUID(),"ACTIVE remaining="+remaining);}

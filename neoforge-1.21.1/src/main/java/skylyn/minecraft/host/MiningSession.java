@@ -11,6 +11,7 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.BlockHitResult;
 import skylyn.minecraft.core.MiningAdvisor;
+import skylyn.minecraft.core.MinecraftKnowledge;
 import skylyn.minecraft.core.MiningProgress;
 import skylyn.minecraft.core.CapabilityProcess;
 /** Operator-only vanilla log experiment. No player proxy or automatic loot insertion. */
@@ -24,6 +25,9 @@ final class MiningSession implements AutoCloseable {
  private final Map<UUID,CapabilityProcess> dropReceiptProcesses=new HashMap<>();
  Set<UUID> observedDrops(SkyLynMod.Actor a){return dropReceipts.getOrDefault(a.getUUID(),Set.of());}
  Set<UUID> observedDrops(SkyLynMod.Actor a,CapabilityProcess process){return process!=null&&dropReceiptProcesses.get(a.getUUID())==process?observedDrops(a):Set.of();}
+ boolean hasDropObservation(SkyLynMod.Actor a,CapabilityProcess process){
+   return process!=null&&dropReceiptProcesses.get(a.getUUID())==process;
+ }
  Map<UUID,Integer> observedDropQuantities(SkyLynMod.Actor a,CapabilityProcess process){
    return process!=null&&dropReceiptProcesses.get(a.getUUID())==process?dropQuantities.getOrDefault(a.getUUID(),Map.of()):Map.of();
  }
@@ -52,6 +56,9 @@ final class MiningSession implements AutoCloseable {
  boolean assign(SkyLynMod.Actor a,BlockPos p){return assign(a,p,skylyn.minecraft.core.ToolAdvisor.Policy.delegated());}
  boolean assign(SkyLynMod.Actor a,BlockPos p,skylyn.minecraft.core.ToolAdvisor.Policy policy){
    return assign(a,p,policy,false,false,false,false,()->true);
+ }
+ boolean assignScoped(SkyLynMod.Actor a,BlockPos p,skylyn.minecraft.core.ToolAdvisor.Policy policy,java.util.function.BooleanSupplier permitted){
+   return assign(a,p,policy,false,false,false,false,permitted);
  }
  boolean assignSupport(SkyLynMod.Actor a,BlockPos p,skylyn.minecraft.core.ToolAdvisor.Policy policy,java.util.function.BooleanSupplier permitted){
    return assign(a,p,policy,true,false,false,false,permitted);
@@ -82,7 +89,7 @@ final class MiningSession implements AutoCloseable {
        if(!state.requiresCorrectToolForDrops()&&stack.getDestroySpeed(state)<=1)continue;
        candidates.add(new skylyn.minecraft.core.ToolAdvisor.Tool(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),i,stack.getDestroySpeed(state),!state.requiresCorrectToolForDrops()||stack.isCorrectToolForDrops(state),stack.getMaxDamage()-stack.getDamageValue(),true));
      }
-     var selected=skylyn.minecraft.core.ToolAdvisor.choose(candidates,state.getDestroySpeed(l,p),policy);
+     var selected=MinecraftKnowledge.choose(candidates,state.getDestroySpeed(l,p),policy);
      if(selected.isEmpty()&&(state.requiresCorrectToolForDrops()||policy.requiredSlot().isPresent()))return false;
      if(selected.isPresent()){slot=selected.get().slot();tool=a.inventory().toolAt(slot);}
    }
@@ -90,7 +97,7 @@ final class MiningSession implements AutoCloseable {
    var claim=claims.acquire(l.dimension().location()+":"+p.asLong(),a.getUUID(),UUID.randomUUID(),tick,1200);
    if(claim.isEmpty())return false;
    try{
-     var future=CompletableFuture.completedFuture(geometryOnly?MiningAdvisor.emptyHandGeometry(evidence.block(),evidence.hardness()):MiningAdvisor.estimate(evidence));
+     var future=CompletableFuture.completedFuture(geometryOnly?MinecraftKnowledge.emptyHandGeometry(evidence.block(),evidence.hardness()):MinecraftKnowledge.estimate(evidence));
      jobs.put(a.getUUID(),new Job(a,l,p.immutable(),state,future,claim.get(),slot,tool,gate.issue(a.getUUID(),claim.get().task(),claim.get().epoch(),tick+1200),support,clearance,excavation,geometryOnly,permitted,new CapabilityProcess(a.getUUID(),"skylyn:break_block",l.dimension().location()+":"+p.toShortString(),tick)));statuses.put(a.getUUID(),"PLANNING");return true;
    }catch(RejectedExecutionException ex){claims.release(claim.get());return false;}
  }

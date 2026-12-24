@@ -1,3 +1,31 @@
+# AR4-14J — 16 Actor 综合实机源码候选
+
+运行时 `0.4.0-alpha.16`。本地构建、合并与测试见 [操作指南](docs/ar4-14j/LOCAL-FIELD-GUIDE.md)、[研发回执](docs/ar4-14j/README.md)。当前 Host build BLOCKED、无 JAR、未实机。固定16 Actor，不安排1/4/8差分。
+
+# AR4-14I — 五层整合与退化治理（整合候选）
+
+详见 [实现与采用回执](docs/ar4-14i/README.md)、[验证](docs/ar4-14i/VALIDATION.txt)、[16 Actor验收门](docs/ar4-14i/FIELD-GATE-16.md)。运行时版本提升为 `0.4.0-alpha.15`；当前完整 Host 构建 BLOCKED，未生成 JAR，未实机。标准综合验收仍为 AR4-14J 固定16 Actor。
+
+# AR4-14H — L1 战略自主与组织政策（增量候选）
+
+详见 [实现与采用回执](docs/ar4-14h/README.md)、[全量验证](docs/ar4-14h/VALIDATION.txt)。区分实际缺口与预测、准入与现有使命继续、端点互斥容量及直接配方站点瓶颈；保留原有 L2 与原生执行账本。未通过完整 Host 构建验证。运行时版本保持 `0.4.0-alpha.14`。综合实机节点 AR4-14J 固定16 Actor，本轮不需要实机测试。
+
+# AR4-14G — 资源池与工程协作（交接与资源服务候选）
+
+详见 [实现与采用回执](docs/ar4-14g/README.md)、[全量验证](docs/ar4-14g/VALIDATION.txt)。接入已观察林业目标的跨任务再认领、稳定设施需求空窗供给、互不冲突的并行运输及在途目标保留。未完整替换旧宿主控制权，未验证 Host 类型构建。运行时版本保持 `0.4.0-alpha.14`。综合实机节点 AR4-14J 固定16 Actor，本轮不需要实机测试。
+
+# AR4-14F — 林业专业自治与原生回执接入（纵向候选）
+
+详见 [实现与采用回执](docs/ar4-14f/README.md)、[全量验证](docs/ar4-14f/VALIDATION.txt)。在原有唯一宿主执行路径接入工程证据，增加部分回收重试与未知树干顶部重新观察；仍有跨任务工程接管、完整构建与真实游戏验证差额。运行时版本保持 `0.4.0-alpha.14`。综合实机节点 AR4-14J 固定16 Actor，本轮不需要实机测试。
+
+# AR4-14E — L0 专业知识模块化（Core + Host call migration candidate）
+
+详见 [实现与采用回执](docs/ar4-14e/README.md)、[全量验证](docs/ar4-14e/VALIDATION.txt)。注册纯知识工具，迁移挖掘、站位及配方查询调用；未切换原生控制权。运行时版本保持 `0.4.0-alpha.14`。综合实机验收固定16 Actor，目标 AR4-14J；本轮不需要实机测试。
+
+# AR4-14D — 持续委托与控制权重构（Core candidate）
+
+详见 [实现与采用回执](docs/ar4-14d/README.md)、[全量验证](docs/ar4-14d/VALIDATION.txt)。本轮不切换真实宿主控制链；运行时版本保持 `0.4.0-alpha.14`。标准综合实机验收固定 16 Actor，目标 AR4-14J；以下旧测试文档保留为历史，不再作为当前逐轮实机计划。
+
 # AR4-13abcd / 0.4.0-alpha.14 — 条件闭环与真实成品连续性候选
 
 详见 [本轮实现](docs/ar4-13abcd/README.md)、[1/4/16 人实机验收](docs/ar4-13abcd/FIELD-TEST.md) 与 [历史诊断](docs/ar4-13abcd/AR4-12-LOG-DIAGNOSTIC.json)。保留 Schema 4；完整宿主构建及真实游戏测试未完成。

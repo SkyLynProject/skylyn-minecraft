@@ -7,6 +7,7 @@ import argparse,json,os,pathlib,re,shutil,subprocess,sys,zipfile
 from build_gate import ROOT,HOST,verify_jar
 from server_research import VERSION,digest,read_mods
 from playability_evidence import analyze_folder
+from ar4_integration_audit import analyze as integration_audit
 from research_matrix import fingerprint
 
 def template_info(template):
@@ -21,15 +22,17 @@ def template_info(template):
     if lib.is_symlink() or any(p.is_symlink() for p in lib.rglob("*")):raise ValueError("Library symlinks not supported in isolated copy")
     return {"template":str(t),"native":candidates[0].relative_to(t).as_posix(),"neoForge":candidates[0].parent.name,"native_sha256":digest(candidates[0])}
 
-def preflight(template,output,seed,ticks,heap,port,repeats,x=0,z=0):
+def preflight(template,output,seed,ticks,heap,port,repeats,x=0,z=0,actor_counts="16"):
     info=template_info(template);t=pathlib.Path(info["template"]);out=pathlib.Path(output).resolve()
     if out.exists() or out.is_symlink() or out==t or out.is_relative_to(t) or t.is_relative_to(out):raise ValueError("Output must be new, separate and non-nested with template")
     if type(seed) is not int or not -(2**63)<=seed<2**63 or seed==0:raise ValueError("Nonzero numeric seed required")
     if not 100<=ticks<=144000 or ticks%100:raise ValueError("Ticks must be 100..144000, multiple of 100")
     if not 2<=heap<=32 or not 1024<=port<=65535 or not 1<=repeats<=3:raise ValueError("Invalid heap, port or repeats")
     if type(x) is not int or type(z) is not int or max(abs(x),abs(z))>1000000:raise ValueError("Origin out of range")
-    cases=[{"actors":n,"repeat":r} for r in range(1,repeats+1) for n in ((1,4,16) if r%2 else (4,16,1))]
-    return {**info,"output":str(out),"seed":seed,"ticks":ticks,"heap_gb":heap,"port":port,"repeats":repeats,"cases":cases,"origin":[x,z],"version":VERSION}
+    if actor_counts not in ("all","1","4,16","4","16"):raise ValueError("Invalid actor counts")
+    selected={1,4,16} if actor_counts=="all" else {int(n) for n in actor_counts.split(",")}
+    cases=[{"actors":n,"repeat":r} for r in range(1,repeats+1) for n in ((1,4,16) if r%2 else (4,16,1)) if n in selected]
+    return {**info,"output":str(out),"seed":seed,"ticks":ticks,"heap_gb":heap,"port":port,"repeats":repeats,"cases":cases,"origin":[x,z],"version":VERSION,"standard":"AR4-14J-16" if actor_counts=="16" else "legacy-explicit"}
 
 def create_fixture(plan,folder,jar):
     folder=pathlib.Path(folder)
@@ -74,15 +77,12 @@ def main():
     ap.add_argument("--port",type=int,default=25575)
     ap.add_argument("--repeats",type=int,default=1)
     ap.add_argument("--execute-disposable-worlds",action="store_true")
-    ap.add_argument("--actor-counts",choices=("all","1","4,16","4","16"),default="all",help="Run selected normal-world scales; default retains 1/4/16")
+    ap.add_argument("--actor-counts",choices=("all","1","4,16","4","16"),default="16",help="Standard is fixed 16 Actors; other counts are explicit legacy diagnostics")
     ap.add_argument("--require-clean-source",action="store_true",help="Require source-locked rebuild")
     a=ap.parse_args()
     try:
         if a.require_clean_source and a.use_built_jar:raise ValueError("Recovery gate cannot reuse an unbound JAR")
-        plan=preflight(a.template,a.output,a.seed,a.ticks,a.heap_gb,a.port,a.repeats,a.x,a.z)
-        if a.actor_counts!="all":
-            selected={int(x) for x in a.actor_counts.split(",")}
-            plan["cases"]=[case for case in plan["cases"] if case["actors"] in selected]
+        plan=preflight(a.template,a.output,a.seed,a.ticks,a.heap_gb,a.port,a.repeats,a.x,a.z,a.actor_counts)
         if not a.execute_disposable_worlds:print(json.dumps(plan,indent=2));return 0
         java=shutil.which(a.java)
         if java is None:raise ValueError("Java unavailable")
@@ -124,6 +124,7 @@ def main():
                 m=analysis["manifest"]
                 if m["actors"]!=case["actors"] or m["version"]!=VERSION or m["planned_ticks"]!=plan["ticks"] or m["origin"]!=plan["origin"] or m["mods"]!=fp["mods"] or m["server_properties_sha256"]!=fp["properties_sha256"] or m["native_args_sha256"]!=fp["native_args_sha256"]:raise ValueError("Run manifest mismatch")
                 row["evidence"]=analysis["evidence"];row["settlement_evidence"]=analysis["settlement_evidence"];row["cost"]=analysis["longitudinal"]["cost"];row["sample_metrics"]=analysis["longitudinal"]["sample_metrics"]
+                row["integration_audit"]=integration_audit((folders[0]/"server.log").read_text(encoding="utf-8",errors="replace").splitlines())
                 row["evidence_file"]=str(folders[0]/"playability.json")
                 (folders[0]/"playability.json").write_text(json.dumps(analysis,indent=2),encoding="utf-8")
             except (OSError,ValueError,KeyError,TypeError,subprocess.CalledProcessError) as ex:row["error"]=str(ex)
@@ -137,8 +138,10 @@ def main():
             and row["sample_metrics"]["organization"]["group_workload_mismatching_samples"]==0
             and row["sample_metrics"]["organization"]["group_workload_missing_samples"]==0 for row in result["cases"])
         result["all_integration_receipts_consistent"]=len(result["cases"])==len(plan["cases"]) and all(
-            row.get("settlement_evidence",{}).get("diagnostic_error_count")==0 for row in result["cases"])
-        result["note"]="Runtime/evidence coverage only. Missing ability evidence stays NOT_OBSERVED, never an autonomy pass. Different sizes are not controlled route benchmarks."
+            row.get("settlement_evidence",{}).get("diagnostic_error_count")==0 and
+            (plan["standard"]!="AR4-14J-16" or row.get("integration_audit",{}).get("status")=="OBSERVED")
+            for row in result["cases"])
+        result["note"]="Runtime/evidence coverage only. Missing ability evidence stays NOT_OBSERVED, never an autonomy pass. The standard uses 16 Actors; explicit legacy scale runs are not acceptance evidence."
         save()
         evidence_bundle(out)
         print("Results:",out/"suite-results.json")

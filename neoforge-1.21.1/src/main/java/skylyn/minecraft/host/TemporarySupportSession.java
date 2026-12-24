@@ -44,6 +44,14 @@ final class TemporarySupportSession {
  private State state=State.CENTER;private long entered;private int next;
  private CapabilityProcess removalProcess;private String failure="";private boolean recoveryAttempted;private BlockPos uncertainCell;
  private final Set<UUID> debris=new HashSet<>();
+ private final Set<BlockPos> confirmedPlaced=new LinkedHashSet<>(),confirmedRemoved=new LinkedHashSet<>();
+ private final Map<UUID,Integer> debrisQuantities=new LinkedHashMap<>();
+ private boolean debrisUnknown;
+ boolean debrisUnknown(){return debrisUnknown;}
+ Set<BlockPos> confirmedPlaced(){return Set.copyOf(confirmedPlaced);}
+ Set<BlockPos> confirmedRemoved(){return Set.copyOf(confirmedRemoved);}
+ Optional<BlockPos> uncertainPosition(){return Optional.ofNullable(uncertainCell);}
+ Map<UUID,Integer> debrisQuantities(){return Map.copyOf(debrisQuantities);}
  Set<UUID> debris(){return Set.copyOf(debris);}
  UUID id(){return id;}
  boolean uncertain(){return uncertainCell!=null;}
@@ -141,7 +149,7 @@ final class TemporarySupportSession {
    catch(RuntimeException ex){result=new PlacementInteraction.NativeResult(PlacementInteraction.NativeStatus.UNKNOWN,"SUPPORT_EXCEPTION_"+ex.getClass().getSimpleName());}
    if(result.status()==PlacementInteraction.NativeStatus.APPLIED&&known(level,p)&&level.getBlockState(p).equals(material)
        &&StorageExecution.same(staged,actor.inventory().stage())){
-     placed.addLast(new Placed(p.immutable(),material));
+     placed.addLast(new Placed(p.immutable(),material));confirmedPlaced.add(p.immutable());
      SkyLynMod.LOG.info("SKYLYN_SUPPORT actor="+actor.getUUID()+" event=PLACED pos="+p.toShortString()+" item="+materialKey()+" support_id="+id+" world="+level.dimension().location());
      if(authority.getAsBoolean())actor.present(ActionPresentation.PLACE,new ItemStack(materialItem),p,12,true);return "PLACED";
    }
@@ -242,7 +250,15 @@ final class TemporarySupportSession {
        if(receipt==null||receipt.state()!=CapabilityProcess.State.OBSERVED||!receipt.detail().equals("BLOCK_REMOVED_LOOT_UNVERIFIED")||!known(level,p.pos())||!level.getBlockState(p.pos()).isAir()){
          fail("SUPPORT_REMOVAL_"+(receipt==null?"HANDLE_LOST":receipt.detail()));return;
        }
-       debris.addAll(mine.observedDrops(actor,removalProcess));
+       confirmedRemoved.add(p.pos().immutable());
+       if(!mine.hasDropObservation(actor,removalProcess))debrisUnknown=true;
+       for(var e:mine.observedDropQuantities(actor,removalProcess).entrySet()){
+         var entity=level.getEntity(e.getKey());
+         if(!(entity instanceof net.minecraft.world.entity.item.ItemEntity drop)||!drop.isAlive()){debrisUnknown=true;continue;}
+         if(drop.getItem().is(materialItem)&&drop.getItem().getComponentsPatch().isEmpty()){
+           debris.add(e.getKey());debrisQuantities.putIfAbsent(e.getKey(),e.getValue());
+         }
+       }
        SkyLynMod.LOG.info("SKYLYN_SUPPORT actor="+actor.getUUID()+" event=REMOVED pos="+p.pos().toShortString()+" item="+materialKey()+" support_id="+id+" world="+level.dimension().location());
        MiningAuthority.revoke(actor.getUUID());release(level,p.pos(),actor.getUUID());change(State.FALLING);
      }

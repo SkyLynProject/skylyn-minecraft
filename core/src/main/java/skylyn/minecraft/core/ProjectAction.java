@@ -4,7 +4,7 @@ import java.util.*;
 
 /**
  * One L3-proposed world action.  This is an intent, not proof that Minecraft
- * has already changed; L4 must obtain a permit and report the observed effect.
+ * has already changed; L4 must validate current delegation and native admission, then report observed effects.
  */
 public record ProjectAction(
   UUID id,

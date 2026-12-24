@@ -7,6 +7,18 @@ public final class BottleneckAdvisor {
  private BottleneckAdvisor(){}
  public record Dependency(String blockedGoal,String prerequisite,int demand){}
  public record Bottleneck(String prerequisite,List<String> blocked,int demand,int urgency){}
+ /** Direct recipe station compatibility, not full dependency solvability.
+  * If any known alternative can work without a station, it is not an
+  * unavoidable station bottleneck. No recipe evidence means no conclusion. */
+ public static Set<String> unavoidableStations(RecipeNeedAdvisor.Index index,Collection<String> alternatives,boolean table,boolean furnace){
+   Objects.requireNonNull(index);var outputs=List.copyOf(alternatives);
+   if(outputs.isEmpty()||outputs.stream().anyMatch(x->index.availableRecipe(x,table,furnace))||
+      outputs.stream().noneMatch(x->index.availableRecipe(x,true,true)))return Set.of();
+   var required=new TreeSet<String>();
+   if(!table&&outputs.stream().noneMatch(x->index.availableRecipe(x,false,true)))required.add("FACILITY:table");
+   if(!furnace&&outputs.stream().noneMatch(x->index.availableRecipe(x,true,false)))required.add("FACILITY:furnace");
+   return Set.copyOf(required);
+ }
  public static List<Bottleneck> advise(Collection<Goal> portfolio,Collection<Dependency> dependencies){
    var keys=new HashSet<String>();for(var g:portfolio)keys.add(g.key());
    var by=new TreeMap<String,Map<String,Integer>>();

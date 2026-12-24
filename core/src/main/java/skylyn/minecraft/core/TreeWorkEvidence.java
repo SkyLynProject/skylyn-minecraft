@@ -19,6 +19,7 @@ public final class TreeWorkEvidence {
  }
  public boolean removed(Cell cell){return confirmed.contains(cell)&&removed.add(cell);}
  public Set<Cell> remaining(){var result=new LinkedHashSet<>(confirmed);result.removeAll(removed);return Collections.unmodifiableSet(result);}
+ public Set<Cell> removedCells(){return Set.copyOf(removed);}
  public int observed(){return confirmed.size();}
  public boolean topObserved(){return topObserved;}
  public boolean complete(){return topObserved&&remaining().isEmpty();}

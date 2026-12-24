@@ -10,7 +10,18 @@ def assess(plan,results,build):
     if build.get("host_build")!="PASS" or build.get("jar")!="PASS" or results.get("build_exit")!=0:
         findings.append("native build/JAR gate not passed")
     before=build.get("source_before",{});after=build.get("source_after",{})
-    if not (before.get("status")=="OBSERVED" and before.get("clean") is True and before==after and build.get("rebuilt") is True):
+    modern=plan.get("standard")=="AR4-14J-16"
+    if modern:
+        inputs=build.get("inputs_before",{})
+        if not (inputs==build.get("inputs_after") and inputs.get("scheme")=="skylyn-build-input-v1"
+                and isinstance(inputs.get("sha256"),str) and len(inputs["sha256"])==64
+                and all(c in "0123456789abcdef" for c in inputs["sha256"])
+                and type(inputs.get("files")) is int and inputs["files"]>0 and build.get("rebuilt") is True):
+            findings.append("archive build input identity not demonstrated")
+        if not expected or any(n!=16 for n,r in expected) or len(expected)!=len(plan["cases"]):
+            findings.append("standard requires exactly 16 Actors in every distinct case")
+        if plan.get("ticks",0)<24000:findings.append("standard requires at least 24000 measured ticks")
+    elif not (before.get("status")=="OBSERVED" and before.get("clean") is True and before==after and build.get("rebuilt") is True):
         findings.append("source-locked rebuild not demonstrated")
     if not build.get("jar_sha256") or build.get("jar_sha256")!=results.get("jar_sha256"):
         findings.append("JAR identity mismatch or missing")
@@ -30,6 +41,10 @@ def assess(plan,results,build):
         if not (org.get("status")=="OBSERVED" and org.get("group_workload_matching_samples",0)>0
                 and org.get("group_workload_mismatching_samples")==0 and org.get("group_workload_missing_samples")==0):
             issues.append("organization samples not reconciled")
+        if modern:
+            audit=row.get("integration_audit",{})
+            if audit.get("status")!="OBSERVED" or audit.get("errors")!=[] or audit.get("reviews")!=[]:
+                issues.append("14I integration receipt audit incomplete or requires review")
         abilities=e.get("abilities",{})
         cases.append({"actors":key[0],"repeat":key[1],"status":"REVIEW" if issues else "EVIDENCE_READY",
                       "issues":issues,"abilities":abilities,"observed_counts":e.get("counts",{}),

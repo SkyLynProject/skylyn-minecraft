@@ -7,6 +7,7 @@ public record ProjectPlan(
   UUID id,
   UUID projectId,
   UUID actor,
+  ProjectDelegation delegation,
   long projectGeneration,
   String phase,
   String objective,
@@ -17,14 +18,10 @@ public record ProjectPlan(
   Set<ProjectAction.Kind> allowedActions,
   long createdAt
 ) {
- /** Compatibility constructor for AR4-14B callers; new L3 planners should declare the set explicitly. */
- public ProjectPlan(UUID id,UUID projectId,UUID actor,long projectGeneration,String phase,String objective,
-                    String chosenTool,String chosenMaterial,String route,Set<String> constraints,long createdAt){
-  this(id,projectId,actor,projectGeneration,phase,objective,chosenTool,chosenMaterial,route,constraints,
-    EnumSet.allOf(ProjectAction.Kind.class),createdAt);
- }
  public ProjectPlan {
   Objects.requireNonNull(id);Objects.requireNonNull(projectId);Objects.requireNonNull(actor);
+  Objects.requireNonNull(delegation);
+  if(!delegation.projectId().equals(projectId)||!delegation.actor().equals(actor))throw new IllegalArgumentException("wrong delegation");
   Objects.requireNonNull(phase);Objects.requireNonNull(objective);Objects.requireNonNull(chosenTool);
   Objects.requireNonNull(chosenMaterial);Objects.requireNonNull(route);Objects.requireNonNull(constraints);
   Objects.requireNonNull(allowedActions);

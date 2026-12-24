@@ -141,7 +141,7 @@ public final class SkyLynMod {
  private void commands(RegisterCommandsEvent e){
    e.getDispatcher().register(Commands.literal("skylyn").requires(s->s.hasPermission(2))
      .then(Commands.literal("version").executes(c->{
-       c.getSource().sendSuccess(()->Component.literal("SkyLyn AR4-13abcd / 0.4.0-alpha.14; condition closure and physical preparation continuity candidate"),false);
+       c.getSource().sendSuccess(()->Component.literal("SkyLyn AR4-14J / 0.4.0-alpha.16; 16 Actor field candidate"),false);
        return 1;
      }))
      .then(Commands.literal("cx0").requires(c->Boolean.getBoolean("skylyn.research.cx0")&&c.hasPermission(2))
@@ -621,6 +621,8 @@ public final class SkyLynMod {
    var l=source.getLevel();var origin=net.minecraft.core.BlockPos.containing(source.getPosition());
    int allowed=Math.min(requested,settlement.availableSlots()),spawned=0;
    var group=new SettlementSession.Group(l,profile,source.getEntity() instanceof net.minecraft.server.level.ServerPlayer player?player.getUUID():null);group.memoryAnchor=origin.immutable();group.workRadius=radius;
+   LOG.info("SKYLYN_FIELD_START stage=AR4-14J version=0.4.0-alpha.16 requested={} profile={} radius={} origin={} dimension={} server_tick={} snapshot={}",
+       requested,profile,radius,origin.toShortString(),l.dimension().location(),l.getServer().getTickCount(),Boolean.getBoolean("skylyn.research.snapshot"));
    for(var offset:skylyn.minecraft.core.SpawnBatchPlanner.offsets(requested)){
      if(spawned>=allowed)break;
      for(int dy:new int[]{0,1,-1,2,-2,3,-3}){
@@ -638,7 +640,7 @@ public final class SkyLynMod {
      }
    }
    final int actual=spawned;
-   source.sendSuccess(()->Component.literal("SkyLyn AR4-13abcd spawned "+actual+"/"+requested+" working actors; profile="+profile+"; work radius="+radius+"; use designated fresh land"),false);
+   source.sendSuccess(()->Component.literal("SkyLyn AR4-14J spawned "+actual+"/"+requested+" working actors; profile="+profile+"; work radius="+radius+"; use designated fresh land"),false);
    return actual;
  }
  private void attributes(EntityAttributeCreationEvent e){e.put(ACTOR.get(),Mob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,0.32).add(Attributes.ATTACK_DAMAGE,2.0).build());}

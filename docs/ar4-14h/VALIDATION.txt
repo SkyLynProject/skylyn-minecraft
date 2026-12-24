@@ -1,0 +1,528 @@
+JDK: javac 21.0.12.1
+Core files: 368
+Core result: 174/174 PASS
+
+AcquisitionAdvisorSmoke: PASS
+
+AcquisitionSmoke: PASS
+PASS: resource mapping, unsupported resource rejection, total objective timeout
+
+ActionEconomySmoke: PASS
+PASS: lead progress without cycling, bounded advice grace, diverse evidence, detached empty-hand recipe effects
+
+AdviceRuntimeSmoke: PASS
+PASS: scoped result, bounded FIFO, cancellation occupancy, queue expiry, all obtained partial candidates and shared node budget
+
+AidAdvisorSmoke: PASS
+
+AidCommitmentSmoke: PASS
+
+AidProductionAdvisorSmoke: PASS
+AidProductionAdvisorSmoke OK
+
+AidProductionIntegrationSmoke: PASS
+AidProductionIntegrationSmoke OK
+
+ApproachAdvisorSmoke: PASS
+PASS: 3D stand candidates, reach geometry, no no-op, exclusion
+
+BalancedProductionRootsSmoke: PASS
+PASS: bounded production roots, goal coverage, deduplication
+
+BaseLayoutAdvisorSmoke: PASS
+PASS: plaza, service access, observed safe positions, district and workbench proximity
+
+BaseSiteAdvisorSmoke: PASS
+PASS: safe site, water preference, bounded district
+
+BatchClaimSmoke: PASS
+PASS: exclusive batch claim, stale release, partial transfer, cancellation
+
+BootstrapSmoke: PASS
+PASS: stationless bootstrap, eligible recipe scope, existing station inventory
+
+BottleneckAdvisorSmoke: PASS
+
+BreedingPlanSmoke: PASS
+PASS: exact pair continuation, mission expiry, two-feed material and nutrition floors
+
+CandidateAdvisorSmoke: PASS
+CandidateAdvisorSmoke OK
+
+CapabilityProcessSmoke: PASS
+PASS: independent process identity, monotonic confirmed progress, immutable terminal receipt, cancellation and unknown effect
+
+CapabilityRegistrySmoke: PASS
+PASS: independent module extension, effect/dependency lookup, exact grant, unknown/native-state rejection, one-shot invocation, uncertain/no-effect separation
+
+CapabilitySequenceSmoke: PASS
+PASS: capability condition transitions, input conservation, observed stock effects
+
+CollectiveConstructionSmoke: PASS
+PASS: actual matching receipts, deduplication, bounded successive demands, exact construction material and remaining work
+
+CollectiveKnowledgeSmoke: PASS
+PASS: durable map/route evidence, historic/live isolation, v2 compatibility, bounded survey and basic tool demand
+
+CollectiveWorkAdvisorSmoke: PASS
+simulated 4 members: {exploration=1, logistics=1, equipment=1, facilities=1}
+simulated 16 members: {supply:materials=2, equipment=3, logistics=4, facilities=1, cultivation=3, exploration=3}
+PASS: marginal workload ranking, dynamic coverage, projected vs shared stock, reassignment and scope
+
+CombatEvidenceSmoke: PASS
+CombatEvidenceSmoke OK (8 checks)
+
+CombatRiskSmoke: PASS
+CombatRiskSmoke OK (11 cases)
+
+CommissioningAdvisorTest: PASS
+
+CommitmentSmoke: PASS
+CommitmentSmoke OK
+
+ConditionSmoke: PASS
+ConditionSmoke OK
+
+ContextDelegationSmoke: PASS
+ContextDelegationSmoke OK — uncertain structure evidence, sticky protection, partial player scope
+
+ContinuousRouteSmoke: PASS
+ContinuousRouteSmoke OK
+
+CooperationSmoke: PASS
+CooperationSmoke OK
+
+CultivationSupplyAdvisorSmoke: PASS
+PASS: shared seed budget, bounded retention, readiness, no redundant gathering when supply exists
+
+DependencySmoke: PASS
+DependencySmoke OK
+
+DirectionalPerceptionSmoke: PASS
+PASS: view direction, bounded turns, visible patch grouping, canopy association and coarse hearing
+
+EffectProductionAdvisorSmoke: PASS
+
+EngineeringKnowledgeSmoke: PASS
+PASS: condition/effect composition, unknown/blocked evidence, template fit, excavation order and stair return geometry
+
+EngineeringLifecycleSmoke: PASS
+PASS: scoped economic ranking, measured use, fresh/historic isolation, engineering lifecycle and schema 4, native outcome and overlap regressions
+
+EngineeringProjectSmoke: PASS
+PASS: independent engineering identity, exact before/after and debit, material budget, partial completion, invalidation and unknown-effect isolation
+
+EquipmentAdvisorSmoke: PASS
+PASS: melee quality and durability, bounded protection coverage, defense concurrency
+
+EvasionSmoke: PASS
+EvasionSmoke OK (9 checks)
+
+ExpeditionHintsSmoke: PASS
+PASS: cross-member resource leads, scope, age, invalidation and separate type capacity
+
+FacilityCommitmentSmoke: PASS
+PASS: stable task, member handover, condition invalidation, receipt/registration, accepted stub, observed loss, uncertain quarantine
+
+FacilityPreparationsSmoke: PASS
+
+FacilitySitePlanSmoke: PASS
+PASS: stable group site, no relocation on task release, no overlapping sites
+
+FacilitySmoke: PASS
+PASS: batch output acceptance, identity invalidation, unexpected output
+
+FarmLedgerSmoke: PASS
+FarmLedgerSmoke OK — observed land, stage transitions, repeat renewal, demand-sized plots
+
+ForestMemorySmoke: PASS
+PASS: bounded exact natural evidence, observed stump renewal, scope and exposed stone batch budget
+
+ForestryHandoffSmoke: PASS
+ForestryHandoffSmoke OK: 16 identities; fresh exact target, old grant revoked, inherited debt and credit, unknown/stale isolation
+
+ForestryProjectSmoke: PASS
+ForestryProjectSmoke OK: L3 forestry stages, L4 admission and receipts and full cleanup-to-storage lifecycle
+
+ForestryWorkJournalSmoke: PASS
+ForestryWorkJournalSmoke OK: 16 independent project receipts, no break credit, exact partial pickup, support debt, unknown/revoked isolation
+
+FrontierMemorySmoke: PASS
+FrontierMemorySmoke OK — bounded shared novelty, visible safe candidates and failure backoff
+
+GatherSmoke: PASS
+PASS: objective phase transitions, stale revision, observed completion, timeout, cancellation, shared pool ownership
+
+GoalExecutionSmoke: PASS
+GoalExecutionSmoke OK
+
+GuardSmoke: PASS
+GuardSmoke OK (8 checks)
+
+HaulTicketSmoke: PASS
+HaulTicketSmoke OK
+
+HeatDependencySmoke: PASS
+HeatDependencySmoke OK — native-shaped thermal batches, two slots, station, finite fuel and sources
+
+HeatWorkSmoke: PASS
+HeatWorkSmoke OK — deferred inspection, ownership, receipt, expiry and interference
+
+HusbandryAdvisorSmoke: PASS
+PASS: local pair eligibility, completing-pair priority, population cap, feed reserves and delegation
+
+IdleWorkAdvisorSmoke: PASS
+PASS: bounded pending work, alternative release, fair ready selection, diagnostic categories, shortage-driven survey capacity
+
+IncrementalRecipeSmoke: PASS
+PASS: partial dependency, finite sources, station gate, original root, complete plan
+
+IntegrationAuditSmoke: PASS
+PASS: zero-credit bounds, facility uniqueness, actual observation attribution and bounded sector counts
+
+IntentRuntimeSmoke: PASS
+IntentRuntimeSmoke OK
+
+InteractionPoseAdvisorSmoke: PASS
+
+InventoryTransitionSmoke: PASS
+
+IronGoalSmoke: PASS
+PASS: iron dependency order and missing furnace
+
+KnowledgeSmoke: PASS
+KnowledgeSmoke OK
+
+L0ModuleRegistrySmoke: PASS
+L0ModuleRegistrySmoke OK: typed identities, conflicts/dependencies/cycles, scope, unsupported deadline, replacement, update race, errors
+
+LeadContinuitySmoke: PASS
+
+LifecycleSmoke: PASS
+PASS: cross-epoch exclusion, expiry, single task, partial progress retained
+
+LocalProductionPlanSmoke: PASS
+PASS: observed plan continuation, intermediate retention, stale sources/stations, partial/failed effects and mission expiry
+
+LocalRouteAdvisorSmoke: PASS
+PASS: L0 slope routes, useful prefixes, no unknown edges, bounded probes, excluded ends
+
+LocalTargetClaimsSmoke: PASS
+PASS: separate actors, connected tree footprint, target admission/release, survey separation and cooldown
+
+M60cCoordinationSmoke: PASS
+M60cCoordinationSmoke OK
+
+MaterialDemandBoardSmoke: PASS
+PASS: exact item/store, requester isolation, deposit debit/credit, partial quantity, mission closure and expiry
+
+MemoryAuthoritySmoke: PASS
+MemoryAuthoritySmoke OK
+
+MineSitePlanSmoke: PASS
+PASS: exact excavation order, project identity, observed removal, service stand and stop
+
+MinecraftKnowledgeSmoke: PASS
+MinecraftKnowledgeSmoke OK: multi-view identity/unknown, data-only new recipe, expansion/advice/compose, native calculator parity
+
+MiningSmoke: PASS
+PASS: mining estimate, unbreakable and harvest constraints, progressive timing, invalidation, single submission
+
+MissionActionAccountingSmoke: PASS
+PASS: interruptions, safety, unrelated work, mission effects
+
+MissionIntentSmoke: PASS
+PASS: common intent constraints, actual conditions, exact lease, interruption, late effects and closure
+
+MoveSmoke: PASS
+PASS: immutable target, directional proposal, arrival produces no proposal
+
+MovementCostSmoke: PASS
+PASS: relative action costs, straight sprint, turns, height changes, danger
+
+NavigationEvidenceSmoke: PASS
+PASS: bounded observation cache, immutable snapshot, contradiction, occupancy, scope, expiry
+
+NeedArbiterSmoke: PASS
+NeedArbiterSmoke OK
+
+NeedSchedulerSmoke: PASS
+
+ObservationSmoke: PASS
+ObservationSmoke OK
+
+ObservedWorldMapSmoke: PASS
+PASS: explicit facts, stale observation rejection, mapped frontier, sector cooldown and capacity
+
+OrganizationArchiveSmoke: PASS
+PASS: radius, actual disk roundtrip, detached task and dependency history, uncertain isolation, explicit reconciliation, fresh attachment, corruption
+
+OrganizationAssetsSmoke: PASS
+PASS: full asset slots, components/durability, current/stale/history, separate estimates, generation isolation, v1 migration, v2 disk roundtrip and inactive eviction
+
+OrganizationDependencySmoke: PASS
+PASS: advisory publication, stock protection, duplicate deposit, partial effects, handover, source contradiction, expiration
+
+OrganizationResourcePoolSmoke: PASS
+OrganizationResourcePoolSmoke OK: 16 identities, vacancy delivery, reserved handoff, endpoint-disjoint transport, cancellation isolation
+
+OutcomeSmoke: PASS
+OutcomeSmoke OK (12 checks)
+
+PickupApproachBudgetSmoke: PASS
+PASS: no-op pickup station, duplicate station, bounded attempts, independent drop/job
+
+PickupSmoke: PASS
+PASS: immutable pickup observations, item filter, nearest candidate, range, epoch and expiry
+
+PlacementInteractionSmoke: PASS
+PASS: version/scope, stale state, no-submit, native rejection, effect proof, unknown quarantine, duplicate and reentrant gates
+
+PlayerAidIntegrationSmoke: PASS
+PlayerAidIntegrationSmoke OK
+
+PlayerAidRequestSmoke: PASS
+PlayerAidRequestSmoke OK
+
+PlotAdvisorSmoke: PASS
+
+PreparationContinuitySmoke: PASS
+PASS: safe prerequisite retirement, bounded opportunity, no manufactured mission credit
+
+ProductionContinuitySmoke: PASS
+PASS: first due inspection, actual input debit, bound native output receipt, no duplicate collection, next craft and station-gated relevance
+
+ProductionContinuityTest: PASS
+
+ProductionDistrictsSmoke: PASS
+PASS: stable functional anchors, peripheral freshness, separation bias and prospective access
+
+ProductionFlowSmoke: PASS
+PASS: dependency scope, grid demand, stale revision, multi-step progress, observed completion, failure and cancellation
+
+ProductionSmoke: PASS
+PASS: multi-step crafting, shared ingredient accounting, alternative backtracking, station constraints, bounded search
+
+ProfessionalContinuitySmoke: PASS
+PASS: same-purpose repair, observed prefix, station dependency, actual partial gain, stale rules and bounded source counts
+
+ProjectCoordinationSmoke: PASS
+ProjectCoordinationSmoke OK: scoped grant, local report, explicit shared block, phase transition
+
+ProjectDelegationSmoke: PASS
+ProjectDelegationSmoke OK: 16 workers, local fault isolation, stale/replay guards, hard admission, late receipts
+
+ProjectRecoverySmoke: PASS
+ProjectRecoverySmoke OK: checkpoint, holds, observations, fresh revalidation, no replay
+
+ProjectileSmoke: PASS
+ProjectileSmoke OK (10 cases)
+
+ProtectionSmoke: PASS
+ProtectionSmoke OK
+
+PurposeContinuitySmoke: PASS
+PASS: distinct observation, scoped progress, linked effects, no duplicate credit, productive assignment
+
+RangedEvidenceSmoke: PASS
+PASS: actual launch debit, identity/authority/deadline, exact damage receipt, miss/cancellation
+
+ReachAdvisorSmoke: PASS
+PASS: registered bounded reach alternatives, explicit constraints, full cheap-material candidates, retention, recovery eligibility and shortage
+
+RecipeNeedAdvisorSmoke: PASS
+RecipeNeedAdvisorSmoke OK — detached native-shaped dependency path, finite sources, stations, cycles, budget
+
+Recovery07Smoke: PASS
+PASS: descending geometry, observed air vs actual removal, exact empty-site invalidation and bounded retry
+
+RecoveryIdentitySmoke: PASS
+RecoveryIdentitySmoke OK
+
+RecoverySessionSmoke: PASS
+RecoverySessionSmoke OK
+
+RecoverySmoke: PASS
+RecoverySmoke OK
+
+RelayAdvisorSmoke: PASS
+RelayAdvisorSmoke OK
+
+RelayIntegrationSmoke: PASS
+RelayIntegrationSmoke OK
+
+RenewalAdvisorSmoke: PASS
+
+ReplanSmoke: PASS
+PASS: observed effect, stale feedback, bounded replanning, goal acceptance
+
+ReserveAdvisorSmoke: PASS
+
+ResourceBatchAdvisorSmoke: PASS
+PASS: bounded related targets, exclusive extra claims, survey retry interval
+
+ResourceContinuationSmoke: PASS
+PASS: mission-scoped adjacent/upper resource hints, item identity, expiry, cancellation
+
+ResourceOfferLedgerSmoke: PASS
+
+ResourceProcessAdvisorSmoke: PASS
+PASS: observed removal frontier, retained branches, bounded targets, extra claim release, vertical extension budget
+
+ResourceRecoveryExactSmoke: PASS
+ResourceRecoveryExactSmoke OK: exact source receipts, partial retained, replay and over-credit rejected
+
+ResourceRecoverySmoke: PASS
+PASS: slice budget, platform deferral, quantity caps, cross-task claims, release and stale identity
+
+ResourceSmoke: PASS
+PASS: resource chain, tool prerequisites, station constraints, budget, exclusive claims, stale release, tool selection
+
+RestorationAdvisorSmoke: PASS
+
+ReturnJourneySmoke: PASS
+PASS: bounded return legs, real endpoint, scope, failed history and non-monotonic ascent
+
+RouteContinuationSmoke: PASS
+PASS: exact anchor/goal, stale reply rejection, no cycles, bounded continuation
+
+RouteSmoke: PASS
+PASS: obstacle detour, immutable terrain, bounded search, unknown and disconnected terrain, origin-bound intent
+
+RuleBridgeSmoke: PASS
+RuleBridgeSmoke OK
+
+SemanticSmoke: PASS
+SemanticSmoke OK
+
+SettlementAdvisorSmoke: PASS
+
+SettlementCommitmentsSmoke: PASS
+SettlementCommitmentsSmoke OK
+
+SettlementLoopSmoke: PASS
+SettlementLoopSmoke OK — synthetic 4/16 group dependencies, quantity limits, two renewal cycles, confirmed nutrition delivery
+
+SettlementSpaceAdvisorSmoke: PASS
+PASS: observed footprint, connected services, corridor protection, functional clustering, sparse unknowns and map coverage
+
+SmeltingSmoke: PASS
+PASS: fuel rounding, remaining burn, cooking duration
+
+Smoke: PASS
+PASS: pending planner, no reentry, revoked result excluded, 100 actors submitted
+
+SpatialAuthoritySmoke: PASS
+SpatialAuthoritySmoke OK
+
+StationGoalSmoke: PASS
+PASS: table and furnace dependency goals
+
+StorageAdvisorSmoke: PASS
+
+StrategicContinuitySmoke: PASS
+StrategicContinuitySmoke OK: 16 identities, actual versus forecast, unknown stock, exact continuation, no new authorization, policy rejection
+
+StrategicDecisionSmoke: PASS
+StrategicDecisionSmoke OK
+
+StrategicResourcePolicySmoke: PASS
+StrategicResourcePolicySmoke OK: 16 identities, endpoint matching, zero admissions, non-preemptive shrink, alternate native station compatibility
+
+StrategySmoke: PASS
+StrategySmoke OK (15 checks)
+
+SurveyEvidenceSmoke: PASS
+PASS: actual novelty, topic relevance, no double credit, bounded concurrent survey
+
+SurveyRetryMemoryTest: PASS
+
+SurvivalDevelopmentSmoke: PASS
+PASS: bucket policy, detached regrowth observations, bounded eight-log stem
+
+SurvivalEngineeringSmoke: PASS
+PASS: native-material intent geometry, day-risk preference, mine completed stands and temporary lead backoff
+
+SurvivalSchedulingSmoke: PASS
+
+SurvivalSmoke: PASS
+SurvivalSmoke OK (9 checks)
+
+TeamSmoke: PASS
+TeamSmoke OK (12 checks)
+
+TerrainAdaptationSmoke: PASS
+PASS: stable support pool, bounded reserve, known geometry, no-harvest vs hand break, current map and return retry
+
+TerrainRouteSmoke: PASS
+
+ThermalSettlementLoopSmoke: PASS
+ThermalSettlementLoopSmoke OK — isolated 4/16 actor synthetic batch, work during wait, confirmed upgrade
+
+ToolGoalSmoke: PASS
+PASS: stone goal dependency plan, observed replanning, stale revision, existing goal
+
+ToolPolicySmoke: PASS
+PASS: delegated, reserve preference, harvest validity and strict required-slot policy
+
+TransferEvidenceSmoke: PASS
+TransferEvidenceSmoke OK
+
+TravelMemorySmoke: PASS
+TravelMemorySmoke OK — observed route, tentative reversal, scope, failure expiry and bounds
+
+TreeWorkEvidenceSmoke: PASS
+PASS: observed stem vs unknown, bounded obstacle/inspection, no lost wood drop claims
+
+VerticalAccessAdvisorSmoke: PASS
+PASS: vertical geometric reach, material budget, swept clearance, authorized support cells
+
+VerticalBaseSmoke: PASS
+PASS: bounded vertical geometry, material shortage and clearance
+
+VoxelIntegrationSmoke: PASS
+PASS: ascent/descent, head clearance, immutable evidence, budget, unknown goal
+
+VoxelSmoke: PASS
+PASS: 3D ascent/descent, head clearance, immutable evidence, bounded search, inventory count
+
+WarehouseCapacityAdvisorSmoke: PASS
+PASS: slot/merge capacity, fresh evidence, feasible delivery ranking, demand-specific bounded expansion
+
+WarehouseLedgerSmoke: PASS
+WarehouseLedgerSmoke OK — 16 member quota cap, actual stock reservations, stale/expired tokens, site exclusion
+
+WarehouseNetworkSmoke: PASS
+WarehouseNetworkSmoke OK
+
+WorkDirectorSmoke: PASS
+WorkDirectorSmoke OK
+
+WorkshopShelterSmoke: PASS
+PASS: rotated roofed-workshop candidates, open access, exact per-block debit and audit
+
+WorldMemorySmoke: PASS
+WorldMemorySmoke OK
+
+
+PYTHON TOOLS
+Spreadsheet runtime warmup failed during python startup
+Traceback (most recent call last):
+  File "/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/patches/warm_spreadsheet_runtime_on_startup.py", line 26, in warm_spreadsheet_runtime_on_startup
+  File "/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/spreadsheet_warmup.py", line 785, in warm_spreadsheet_runtime
+  File "/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/spreadsheet_warmup.py", line 718, in _warm_feature_flows
+  File "/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/spreadsheet_warmup.py", line 509, in _warm_drawing_and_image_flows
+  File "/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/generated/interface/models.py", line 32861, in bring_to_front
+  File "/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/rpc/remote.py", line 764, in __call__
+  File "/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/rpc/client.py", line 175, in call
+artifact_tool.rpc.client.RemoteError: Element ordering requires an owning element collection.
+...........................................................................................................................................
+----------------------------------------------------------------------
+Ran 139 tests in 0.169s
+
+OK
+
+HOST SYNTAX
+Parsed 43 Java files; syntax errors=0
+
+HOST BUILD: BLOCKED — no local Gradle executable or wrapper distribution; wrapper not rerun; no JAR or field test.

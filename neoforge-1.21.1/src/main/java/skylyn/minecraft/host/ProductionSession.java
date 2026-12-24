@@ -47,7 +47,7 @@ final class ProductionSession implements AutoCloseable {
  Future<AdviceRuntime.Result> advise(AdviceRuntime.Scope scope,RecipeNeedAdvisor.Index index,Map<String,Integer> stock,List<RecipeNeedAdvisor.Source> sources,boolean table,boolean furnace,List<RecipeNeedAdvisor.Root> roots,Map<String,Integer> floors,boolean partial){
    var input=Map.copyOf(stock);var evidence=List.copyOf(sources);var goals=List.copyOf(roots);var protectedCounts=Map.copyOf(floors);
    return advisory.submit(scope,TimeUnit.MILLISECONDS.toNanos(250),
-     deadline->RecipeNeedAdvisor.bounded(index,input,evidence,table,furnace,goals,protectedCounts,partial,9600,deadline-TimeUnit.MILLISECONDS.toNanos(10)));
+     deadline->MinecraftKnowledge.bounded(index,input,evidence,table,furnace,goals,protectedCounts,partial,9600,deadline-TimeUnit.MILLISECONDS.toNanos(10)));
  }
  /** Execute one exact L0 step under the caller's live settlement task and input-floor guard.
   * Native match, identity, layout, output, capacity and actual inventory deltas are rechecked. */
