@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="All Rights Reserved"
 [[mods]]
 modId="skylyn_minecraft"
-version="0.3.0-alpha.7"
+version="0.3.0-alpha.8"
 displayName="SkyLyn Minecraft"
 description="Experimental independent actor runtime"
 [[dependencies.skylyn_minecraft]]

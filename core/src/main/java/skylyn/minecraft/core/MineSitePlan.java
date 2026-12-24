@@ -24,6 +24,11 @@ public final class MineSitePlan {
  public List<Cell> cells(){return cells;}public int progress(){return progress;}
  public boolean terminal(){return blocked||progress==cells.size();}
  public Optional<Cell> next(){return terminal()?Optional.empty():Optional.of(cells.get(progress));}
+ public List<Cell> completedStands(){
+   int stride=descending?3:2;var result=new ArrayList<Cell>();result.add(entrance);
+   for(int i=stride-1;i<progress;i+=stride)result.add(cells.get(i));
+   return List.copyOf(result);
+ }
  public Cell service(){int stride=descending?3:2;return progress<stride?entrance:cells.get((progress/stride)*stride-1);}
  public boolean observed(UUID project,Cell cell,boolean removed){if(!id.equals(project)||!removed||!next().filter(cell::equals).isPresent())return false;progress++;this.removed++;return true;}
  /** The next planned cell is actually observed air. Not a removal receipt. */

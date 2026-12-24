@@ -1,0 +1,13 @@
+{
+  "status": "UNMEASURED",
+  "raw_state_records": 0,
+  "reported_labels": {
+    "TREE_CLEARANCE_BEGIN": 76,
+    "TREE_CLEARANCE_OBSERVED": 59
+  },
+  "state_checks": null,
+  "errors": [],
+  "error_count": 0,
+  "autonomy_pass": null,
+  "note": "Labels and repeated samples are not distinct successes. Same-tick OA mismatch is a diagnostic, not an inventory mutation proof."
+}
