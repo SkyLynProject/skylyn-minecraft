@@ -15,7 +15,7 @@ import skylyn.minecraft.core.MiningProgress;
 import skylyn.minecraft.core.CapabilityProcess;
 /** Operator-only vanilla log experiment. No player proxy or automatic loot insertion. */
 final class MiningSession implements AutoCloseable {
- private record Job(SkyLynMod.Actor actor,ServerLevel level,BlockPos pos,BlockState original,Future<MiningAdvisor.Estimate> estimate,skylyn.minecraft.core.ResourceClaims.Claim claim,int slot,net.minecraft.world.item.ItemStack tool,skylyn.minecraft.core.ActionGate.Ticket ticket,boolean support,boolean clearance,boolean excavation,java.util.function.BooleanSupplier permitted,CapabilityProcess process){}
+ private record Job(SkyLynMod.Actor actor,ServerLevel level,BlockPos pos,BlockState original,Future<MiningAdvisor.Estimate> estimate,skylyn.minecraft.core.ResourceClaims.Claim claim,int slot,net.minecraft.world.item.ItemStack tool,skylyn.minecraft.core.ActionGate.Ticket ticket,boolean support,boolean clearance,boolean excavation,boolean geometryOnly,java.util.function.BooleanSupplier permitted,CapabilityProcess process){}
  private final Map<UUID,Job> jobs=new LinkedHashMap<>();
  private final Map<UUID,MiningProgress> progress=new HashMap<>();
  private final Map<UUID,Integer> crackStages=new HashMap<>();
@@ -51,25 +51,29 @@ final class MiningSession implements AutoCloseable {
  }
  boolean assign(SkyLynMod.Actor a,BlockPos p){return assign(a,p,skylyn.minecraft.core.ToolAdvisor.Policy.delegated());}
  boolean assign(SkyLynMod.Actor a,BlockPos p,skylyn.minecraft.core.ToolAdvisor.Policy policy){
-   return assign(a,p,policy,false,false,false,()->true);
+   return assign(a,p,policy,false,false,false,false,()->true);
  }
  boolean assignSupport(SkyLynMod.Actor a,BlockPos p,skylyn.minecraft.core.ToolAdvisor.Policy policy,java.util.function.BooleanSupplier permitted){
-   return assign(a,p,policy,true,false,false,permitted);
+   return assign(a,p,policy,true,false,false,false,permitted);
  }
  boolean assignClearance(SkyLynMod.Actor a,BlockPos p,skylyn.minecraft.core.ToolAdvisor.Policy policy,java.util.function.BooleanSupplier permitted){
-   return assign(a,p,policy,false,true,false,permitted);
+   return assign(a,p,policy,false,true,false,false,permitted);
  }
  boolean assignExcavation(SkyLynMod.Actor a,BlockPos p,skylyn.minecraft.core.ToolAdvisor.Policy policy,java.util.function.BooleanSupplier permitted){
-   return assign(a,p,policy,false,false,true,permitted);
+   return assign(a,p,policy,false,false,true,false,permitted);
  }
- private boolean assign(SkyLynMod.Actor a,BlockPos p,skylyn.minecraft.core.ToolAdvisor.Policy policy,boolean support,boolean clearance,boolean excavation,java.util.function.BooleanSupplier permitted){
+ boolean assignEscapeGeometry(SkyLynMod.Actor a,BlockPos p,java.util.function.BooleanSupplier permitted){
+   return assign(a,p,skylyn.minecraft.core.ToolAdvisor.Policy.delegated(),false,false,true,true,permitted);
+ }
+ private boolean assign(SkyLynMod.Actor a,BlockPos p,skylyn.minecraft.core.ToolAdvisor.Policy policy,boolean support,boolean clearance,boolean excavation,boolean geometryOnly,java.util.function.BooleanSupplier permitted){
    stop(a);
    if(!(a.level() instanceof ServerLevel l)||!l.hasChunkAt(p))return false;
    var state=l.getBlockState(p);
    if(!valid(a,l,p,state,support,clearance,excavation,permitted))return false;
+   if(geometryOnly&&!MiningResources.escapeRock(state))return false;
    int slot=-1;
    var tool=net.minecraft.world.item.ItemStack.EMPTY;
-   {
+   if(!geometryOnly){
      var candidates=new ArrayList<skylyn.minecraft.core.ToolAdvisor.Tool>();
      for(int i=0;i<36;i++){
        var stack=a.inventory().toolAt(i);
@@ -82,12 +86,12 @@ final class MiningSession implements AutoCloseable {
      if(selected.isEmpty()&&(state.requiresCorrectToolForDrops()||policy.requiredSlot().isPresent()))return false;
      if(selected.isPresent()){slot=selected.get().slot();tool=a.inventory().toolAt(slot);}
    }
-   var evidence=new MiningAdvisor.Evidence(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(),state.getDestroySpeed(l,p),slot<0?1:tool.getDestroySpeed(state),true,true);
+   var evidence=new MiningAdvisor.Evidence(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(),state.getDestroySpeed(l,p),slot<0?1:tool.getDestroySpeed(state),!geometryOnly,true);
    var claim=claims.acquire(l.dimension().location()+":"+p.asLong(),a.getUUID(),UUID.randomUUID(),tick,1200);
    if(claim.isEmpty())return false;
    try{
-     var future=CompletableFuture.completedFuture(MiningAdvisor.estimate(evidence));
-     jobs.put(a.getUUID(),new Job(a,l,p.immutable(),state,future,claim.get(),slot,tool,gate.issue(a.getUUID(),claim.get().task(),claim.get().epoch(),tick+1200),support,clearance,excavation,permitted,new CapabilityProcess(a.getUUID(),"skylyn:break_block",l.dimension().location()+":"+p.toShortString(),tick)));statuses.put(a.getUUID(),"PLANNING");return true;
+     var future=CompletableFuture.completedFuture(geometryOnly?MiningAdvisor.emptyHandGeometry(evidence.block(),evidence.hardness()):MiningAdvisor.estimate(evidence));
+     jobs.put(a.getUUID(),new Job(a,l,p.immutable(),state,future,claim.get(),slot,tool,gate.issue(a.getUUID(),claim.get().task(),claim.get().epoch(),tick+1200),support,clearance,excavation,geometryOnly,permitted,new CapabilityProcess(a.getUUID(),"skylyn:break_block",l.dimension().location()+":"+p.toShortString(),tick)));statuses.put(a.getUUID(),"PLANNING");return true;
    }catch(RejectedExecutionException ex){claims.release(claim.get());return false;}
  }
  void stop(SkyLynMod.Actor a){
@@ -139,7 +143,7 @@ final class MiningSession implements AutoCloseable {
          ()->claims.valid(j.claim,tick)&&valid(j.actor,j.level,j.pos,j.original,j.support,j.clearance,j.excavation,j.permitted)&&(j.slot<0||j.actor.inventory().sameTool(j.slot,j.tool)),
          ()->{
            var drops=j.slot<0?java.util.List.<net.minecraft.world.item.ItemStack>of():net.minecraft.world.level.block.Block.getDrops(j.original,j.level,j.pos,null,j.actor,j.tool);
-           boolean accepted=j.level.destroyBlock(j.pos,j.slot<0,j.actor);
+           boolean accepted=j.level.destroyBlock(j.pos,j.slot<0&&!j.geometryOnly,j.actor);
            if(accepted&&j.level.getBlockState(j.pos).isAir()&&j.slot>=0){
              j.actor.inventory().wearTool(j.slot,j.tool);
              for(var stack:drops)net.minecraft.world.level.block.Block.popResource(j.level,j.pos,stack);

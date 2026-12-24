@@ -1,0 +1,59 @@
+{
+  "version": "0.4.0-alpha.10",
+  "source": "user debug.log",
+  "sha256": "0c2210ec285355723719d9a0298fb82e1d1349c670e47baa257c38332dca8d2a",
+  "lines": 9365,
+  "decisions": {
+    "ACQUIRE": 85,
+    "SCOUT": 223,
+    "PICKUP": 38
+  },
+  "moves": {
+    "ARRIVED": 302,
+    "INSUFFICIENT_EVIDENCE": 46
+  },
+  "support_blocked": {
+    "NO_GEOMETRIC_PLAN": 41,
+    "MATERIAL_SHORTAGE": 15
+  },
+  "diagnostic": {
+    "status": "LOG_DIAGNOSTIC_ONLY",
+    "autonomy_pass": null,
+    "raw_state_records": 0,
+    "raw_effect_records": 0,
+    "decision_counts": {
+      "total": 346,
+      "ACQUIRE": 85,
+      "SCOUT": 223,
+      "survey": 166,
+      "resource_transit": 57,
+      "PICKUP": 38
+    },
+    "report_counts": {
+      "SHARED_RESOURCE_ADMITTED": 29,
+      "SHARED_SURVEY_PUBLISHED": 139,
+      "SHARED_RESOURCE_RESULT": 13
+    },
+    "engineering_report_counts": {},
+    "mine_blocked_reason_reports": {},
+    "mine_return_geometry_reports": {},
+    "lifecycle_report_counts": {
+      "SHARED_TRAVEL_EXPERIENCE": 44
+    },
+    "road_distinct_reported_users": {},
+    "reported_engineering_action_costs": {},
+    "invalid_cost_reports": 0,
+    "distinct_actors_by_report_or_decision_class": {
+      "SHARED_RESOURCE_ADMITTED": 12,
+      "SHARED_RESOURCE_RESULT": 8,
+      "SHARED_SURVEY_PUBLISHED": 16,
+      "resource_transit": 9,
+      "survey": 16
+    },
+    "tick_range": [
+      147,
+      3157
+    ],
+    "note": "Decision counts are not actor-time. Missing report categories are unmeasured, not zero effects. Shared-resource reports show attribution at admission, not proof of time saved. Tool receipts require raw effect/stock reconciliation. Engineering counts are reports, not unique builds or native traversal proof. Action cost excludes upstream production; road use is not evidence of time saved."
+  }
+}

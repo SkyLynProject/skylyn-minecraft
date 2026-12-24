@@ -7,6 +7,10 @@ public final class MiningAdvisor {
  }
  public enum Status { SUPPORTED, UNBREAKABLE, NO_HARVEST, OUT_OF_RANGE }
  public record Estimate(Status status,int ticks){}
+ /** Breaking solely to create geometry; no loot eligibility or stock credit. */
+ public static Estimate emptyHandGeometry(String block,double hardness){
+   return estimate(new Evidence(block,hardness,1,false,true));
+ }
  public static Estimate estimate(Evidence e){
    if(e.hardness()<0)return new Estimate(Status.UNBREAKABLE,0);
    if(!e.harvestable())return new Estimate(Status.NO_HARVEST,0);

@@ -1,3 +1,7 @@
+# AR4-11a / 0.4.0-alpha.11 — 地形适应与返程修复候选
+
+参见 `docs/ar4-11a/README.md` 和 `FIELD-TEST.md`。完整宿主编译及实机验收尚未完成。
+
 # AR4-10 / 0.4.0-alpha.10 — 实机验收候选
 
 参见 `docs/ar4-10/README.md`、`docs/ar4-10/FIELD-TEST.md`。核心与工具通过离线回归；完整 NeoForge 构建受阻，尚未完成实机验收。先备份世界。

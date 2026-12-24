@@ -26,6 +26,7 @@ public final class ReturnJourney {
    if(expected==null||!movementConfirmed||!expected.equals(actual))return false;
    visited.add(actual);current=actual;expected=null;return true;
  }
+ public void cancelPending(){expected=null;}
  public int legs(){return legs;}
  public Cell expected(){return expected;}
 }
