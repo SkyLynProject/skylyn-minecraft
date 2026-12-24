@@ -36,6 +36,16 @@ public final class EngineeringProject {
   }
   return new Audit(intact,changed,unknown);
  }
+ /** A small delegation may place several cells without closing the
+  * mission after every block. No cell is marked by this calculation. */
+ public int batchQuantity(int limit){
+  if(limit<1)throw new IllegalArgumentException();
+  return Math.min(limit,count(State.PENDING));
+ }
+ public int materialTarget(String item,int limit){
+  if(limit<1)throw new IllegalArgumentException();
+  return Math.min(limit,materials().getOrDefault(item,0));
+ }
  public Map<String,Integer> materials(){
   var out=new TreeMap<String,Integer>();for(var w:pending())out.merge(w.material(),1,Integer::sum);return Map.copyOf(out);
  }
