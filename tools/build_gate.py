@@ -35,7 +35,7 @@ REQUIRED_CLASSES=(
     "core/CapabilitySequence","core/LocalProductionPlan","core/CollectiveWorkAdvisor",
     "core/SettlementSpaceAdvisor","core/MissionProgressBudget","core/ForestMemory","core/HusbandryAdvisor","core/EngineeringProject","core/EquipmentAdvisor","core/ResourceRecovery","core/ReturnJourney","core/BreedingPlan","core/MaterialDemandBoard","core/RangedEvidence","core/FacilitySitePlan","core/ExpeditionHints","core/MineSitePlan","core/ProductionDistricts","core/IdleWorkAdvisor","core/PlacementInteraction","core/FacilityCommitment","core/FacilityIntent","core/ReachAdvisor","core/SupportMaterialAdvisor","core/OrganizationKnowledge","core/MissionIntent","core/OrganizationArchive","core/AdviceRuntime","core/SurvivalDevelopment","core/WorkshopShelter","core/PreparationContinuity","core/OpportunityWindow",
     "core/ObservedWorldMap","core/TravelMemory","core/CollectiveServiceAdvisor","core/EngineeringKnowledge","core/EngineeringTemplates",
-    "core/ActionEconomics","core/EngineeringAssets","core/WorkExperience","core/TerrainStepAdvisor","core/TerrainRouteAdvisor","core/TerrainDistress","core/CommissioningAdvisor","core/ProductionContinuity","core/SurveyRetryMemory","core/InteractionPoseAdvisor","core/FacilityPreparations","core/LeadContinuity","core/BottleneckAdvisor",
+    "core/ActionEconomics","core/EngineeringAssets","core/WorkExperience","core/TerrainStepAdvisor","core/TerrainRouteAdvisor","core/TerrainDistress","core/CommissioningAdvisor","core/ProductionContinuity","core/SurveyRetryMemory","core/InteractionPoseAdvisor","core/FacilityPreparations","core/LeadContinuity","core/BottleneckAdvisor","core/ProjectControlPlane","core/ProjectDirective","core/ProjectEvent","core/ProjectPlan","core/ForestryObservation","core/ForestryProject","core/ProjectAction","core/ProjectActionPermit",
     "host/SettlementSession","host/TablePlacementPort","host/RestrictedActorPlacement","host/OrganizationCheckpoint","host/NutritionCapability","host/MoveSession",
     "host/PickupSession","host/MiningSession","host/CombatSession",
 )
@@ -59,7 +59,9 @@ def core_tests():
     tests=sorted((ROOT/"core/src/test/java").rglob("*.java"))
     if not src or not tests: raise ValueError("Missing core sources/tests")
     with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run(["javac","--release","17","-encoding","UTF-8","-d",tmp,*map(str,src+tests)],check=True)
+        argfile=pathlib.Path(tmp)/"sources.txt"
+        argfile.write_text("\n".join(str(p) for p in src+tests)+"\n",encoding="utf-8")
+        subprocess.run(["javac","--release","17","-encoding","UTF-8","-d",tmp,"@"+str(argfile)],check=True)
         for test in tests:
             subprocess.run(["java","-ea","-cp",tmp,"skylyn.minecraft.core."+test.stem],check=True,stdout=subprocess.DEVNULL)
     print(f"Core passed: {len(tests)}/{len(tests)}")
