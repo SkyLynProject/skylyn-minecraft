@@ -11,18 +11,39 @@ public final class OrganizationArchive {
    public Key{Objects.requireNonNull(group);Objects.requireNonNull(profile);new WorldMemory.Key(sponsor,dimension,anchor);if(radius<24||radius>96)throw new IllegalArgumentException("radius");}
    public static Key from(RecoveryRecord.Identity i){return new Key(i.group(),i.sponsor(),i.dimension(),i.profile(),i.anchor(),i.radius());}
  }
- public record Entry(Key key,long tick,List<FacilityCommitment.Stub> tasks,Map<String,UUID> current,List<WarehouseLedger.Dependency> dependencies,List<OrganizationKnowledge.Assets> assets){
+ public record Entry(Key key,long tick,List<FacilityCommitment.Stub> tasks,Map<String,UUID> current,List<WarehouseLedger.Dependency> dependencies,List<OrganizationKnowledge.Assets> assets,ObservedWorldMap.Snapshot map,List<TravelMemory.Traversal<VoxelTerrain.Cell>> routes){
+   public Entry(Key key,long tick,List<FacilityCommitment.Stub> tasks,Map<String,UUID> current,List<WarehouseLedger.Dependency> dependencies,List<OrganizationKnowledge.Assets> assets){
+     this(key,tick,tasks,current,dependencies,assets,ObservedWorldMap.Snapshot.empty(),List.of());
+   }
    public Entry(Key key,long tick,List<FacilityCommitment.Stub> tasks,Map<String,UUID> current,List<WarehouseLedger.Dependency> dependencies){
      this(key,tick,tasks,current,dependencies,List.of());
    }
    public Entry{
-     Objects.requireNonNull(key);tasks=List.copyOf(tasks);current=Map.copyOf(current);dependencies=List.copyOf(dependencies);assets=List.copyOf(assets);
+     Objects.requireNonNull(key);tasks=List.copyOf(tasks);current=Map.copyOf(current);dependencies=List.copyOf(dependencies);assets=List.copyOf(assets);Objects.requireNonNull(map);routes=List.copyOf(routes);
+     if(routes.size()>512||routes.stream().anyMatch(r->r.at()>tick||!within(key,r.from())||!within(key,r.to())||Math.abs((long)r.from().x()-r.to().x())+Math.abs((long)r.from().z()-r.to().z())!=1||Math.abs((long)r.from().y()-r.to().y())>1)
+       ||map.facts().stream().anyMatch(e->e.fact().tick()>tick||!within(key,e.cell()))
+       ||map.stands().entrySet().stream().anyMatch(e->e.getValue()>tick||!within(key,e.getKey()))
+       ||map.surveyed().entrySet().stream().anyMatch(e->e.getValue()>tick||!withinSector(key,e.getKey())))throw new IllegalArgumentException("foreign map");
      if(tick<0||tasks.size()>4096||dependencies.size()>4096||assets.size()>OrganizationKnowledge.MAX_MEMBERS||assets.stream().anyMatch(a->a.at()>tick)||assets.stream().map(OrganizationKnowledge.Assets::actor).distinct().count()!=assets.size())throw new IllegalArgumentException("entry bounds");
      if(tasks.stream().anyMatch(t->!t.site().world().equals(key.dimension())||t.role().length()>64||t.item().length()>128||t.reason().length()>512))throw new IllegalArgumentException("foreign site");
      FacilityCommitment.restore(tasks,current);new WarehouseLedger().restoreHistory(dependencies);
      var ids=new HashSet<UUID>();for(var t:tasks)ids.add(t.id());
      if(dependencies.stream().anyMatch(d->!ids.contains(d.task())||d.item().length()>128||d.state().length()>64))throw new IllegalArgumentException("foreign dependency");
    }
+ }
+ public static boolean within(Key k,VoxelTerrain.Cell p){
+   return Math.abs((long)p.x()-k.anchor().x())<=k.radius()+8&&Math.abs((long)p.z()-k.anchor().z())<=k.radius()+8&&Math.abs((long)p.y()-k.anchor().y())<=256;
+ }
+ private static boolean withinSector(Key k,VoxelTerrain.Cell p){
+   return Math.abs((long)p.x()*4-k.anchor().x())<=k.radius()+12&&Math.abs((long)p.z()*4-k.anchor().z())<=k.radius()+12&&Math.abs((long)p.y()*3-k.anchor().y())<=260;
+ }
+ private static void cell(DataOutputStream o,VoxelTerrain.Cell c)throws IOException{o.writeInt(c.x());o.writeInt(c.y());o.writeInt(c.z());}
+ private static VoxelTerrain.Cell cell(DataInputStream i)throws IOException{return new VoxelTerrain.Cell(i.readInt(),i.readInt(),i.readInt());}
+ private static void times(DataOutputStream o,Map<VoxelTerrain.Cell,Long> m)throws IOException{
+   o.writeInt(m.size());for(var e:m.entrySet()){cell(o,e.getKey());o.writeLong(e.getValue());}
+ }
+ private static Map<VoxelTerrain.Cell,Long> times(DataInputStream i,int max)throws IOException{
+   var m=new HashMap<VoxelTerrain.Cell,Long>();int n=count(i,max);for(int j=0;j<n;j++)if(m.putIfAbsent(cell(i),i.readLong())!=null)throw new IOException("duplicate cell");return m;
  }
  private static void uuid(DataOutputStream o,UUID id)throws IOException{o.writeLong(id.getMostSignificantBits());o.writeLong(id.getLeastSignificantBits());}
  private static UUID uuid(DataInputStream i)throws IOException{return new UUID(i.readLong(),i.readLong());}
@@ -35,7 +56,7 @@ public final class OrganizationArchive {
    if(entries.size()>MAX_GROUPS)throw new IOException("group limit");
    var b=new ByteArrayOutputStream();var groups=new HashSet<UUID>();
    try(var o=new DataOutputStream(b)){
-     o.writeInt(0x534C4F41);o.writeInt(2);o.writeInt(entries.size());
+     o.writeInt(0x534C4F41);o.writeInt(3);o.writeInt(entries.size());
      for(var e:entries){
        var k=e.key();if(!groups.add(k.group()))throw new IOException("duplicate group");
        uuid(o,k.group());uuid(o,k.sponsor());o.writeUTF(k.dimension());o.writeUTF(k.profile().name());pos(o,k.anchor());o.writeInt(k.radius());o.writeLong(e.tick());
@@ -62,6 +83,10 @@ public final class OrganizationArchive {
            if(b.size()>MAX_FILE-8)throw new IOException("archive limit");
          }
        }
+       o.writeInt(e.map().facts().size());
+       for(var fact:e.map().facts()){cell(o,fact.cell());o.writeUTF(fact.fact().block());uuid(o,fact.fact().observer());o.writeLong(fact.fact().tick());}
+       times(o,e.map().stands());times(o,e.map().surveyed());
+       o.writeInt(e.routes().size());for(var route:e.routes()){cell(o,route.from());cell(o,route.to());o.writeLong(route.at());}
        if(b.size()>MAX_FILE-8)throw new IOException("archive limit");
      }
    }
@@ -74,7 +99,7 @@ public final class OrganizationArchive {
    if(crc.getValue()!=new DataInputStream(new ByteArrayInputStream(bytes,bytes.length-8,8)).readLong())throw new IOException("checksum");
    try(var i=new DataInputStream(new ByteArrayInputStream(bytes,0,bytes.length-8))){
      if(i.readInt()!=0x534C4F41)throw new IOException("schema");
-     int version=i.readInt();if(version!=1&&version!=2)throw new IOException("schema");
+     int version=i.readInt();if(version!=1&&version!=2&&version!=3)throw new IOException("schema");
      int n=count(i,MAX_GROUPS);var entries=new ArrayList<Entry>();var groups=new HashSet<UUID>();
      for(int j=0;j<n;j++){
        var k=new Key(uuid(i),uuid(i),i.readUTF(),DelegationProfile.valueOf(i.readUTF()),pos(i),i.readInt());long tick=i.readLong();
@@ -100,7 +125,14 @@ public final class OrganizationArchive {
            assets.add(new OrganizationKnowledge.Assets(actor,generation,at,slots,capabilities,mission,task,withdrawal));
          }
        }
-       entries.add(new Entry(k,tick,tasks,current,deps,assets));
+       var map=ObservedWorldMap.Snapshot.empty();var routes=new ArrayList<TravelMemory.Traversal<VoxelTerrain.Cell>>();
+       if(version>=3){
+         var facts=new ArrayList<ObservedWorldMap.CellFact>();int nf=count(i,ObservedWorldMap.ARCHIVE_FACTS);
+         for(int q=0;q<nf;q++)facts.add(new ObservedWorldMap.CellFact(cell(i),new ObservedWorldMap.Fact(i.readUTF(),uuid(i),i.readLong())));
+         map=new ObservedWorldMap.Snapshot(facts,times(i,ObservedWorldMap.ARCHIVE_STANDS),times(i,ObservedWorldMap.ARCHIVE_SECTORS));
+         int nroutes=count(i,512);for(int q=0;q<nroutes;q++)routes.add(new TravelMemory.Traversal<>(cell(i),cell(i),i.readLong()));
+       }
+       entries.add(new Entry(k,tick,tasks,current,deps,assets,map,routes));
      }
      if(i.available()!=0)throw new IOException("trailing data");return List.copyOf(entries);
    }catch(RuntimeException ex){throw new IOException("invalid archive",ex);}

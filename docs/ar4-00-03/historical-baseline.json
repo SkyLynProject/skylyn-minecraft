@@ -1,0 +1,38 @@
+{
+  "archive": "skylyn-minecraft-ar3-07def.zip",
+  "commit": "40af5f3f0cc3afba603a7841e65957d747977be1",
+  "archive_sha256": "1b834923c7c192fc842980bdbc8b25d79b279cb71744d467ab50a0f6fb05a4aa",
+  "log": "debug.log",
+  "log_sha256": "2049a469521d18d59d58bac0b9958c28f042f74f8a12215766c2faa0d40db969",
+  "lines": 14078,
+  "audit": {
+    "status": "LOG_DIAGNOSTIC_ONLY",
+    "autonomy_pass": null,
+    "raw_state_records": 0,
+    "raw_effect_records": 0,
+    "decision_counts": {
+      "total": 810,
+      "ACQUIRE": 78,
+      "SCOUT": 602,
+      "resource_transit": 409,
+      "survey": 118,
+      "PICKUP": 19,
+      "PRODUCE": 53,
+      "district_transit": 75,
+      "FACILITY": 4,
+      "HAUL": 45,
+      "ROAD": 9
+    },
+    "report_counts": {},
+    "distinct_actors_by_report_or_decision_class": {
+      "district_transit": 10,
+      "resource_transit": 15,
+      "survey": 16
+    },
+    "tick_range": [
+      253,
+      3892
+    ],
+    "note": "Decision counts are not actor-time. Missing report categories are unmeasured, not zero effects. Shared-resource reports show attribution at admission, not proof of time saved. Tool receipts require raw effect/stock reconciliation."
+  }
+}
