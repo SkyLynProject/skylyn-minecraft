@@ -521,9 +521,9 @@ final class SettlementSession {
      group.put("mine_support_cells",g.mineSupports.size());
      group.put("engineering_assets",g.engineering.snapshot().stream().map(asset->{
        var audit=g.engineering.audit(asset,g.level.getGameTime());var usage=g.engineering.usage(asset.id());
-       var row=new LinkedHashMap<String,Object>(Map.<String,Object>of("id",asset.id().toString(),"kind",asset.kind().name(),"cells",asset.cells().size(),"intact",audit.intact(),"changed",audit.changed(),"unknown",audit.unknown(),"construction_complete",audit.constructionComplete(),"road_users",usage.distinctActors(),"road_transitions",usage.transitions()));
-       g.engineeringCosts.cost(asset.id()).ifPresent(cost->row.put("action_cost",Map.of("actor_ticks",cost.actorTicks(),"actions",cost.actions(),"placed",cost.placed())));
-       return row;
+        var assetRow=new LinkedHashMap<String,Object>(Map.<String,Object>of("id",asset.id().toString(),"kind",asset.kind().name(),"cells",asset.cells().size(),"intact",audit.intact(),"changed",audit.changed(),"unknown",audit.unknown(),"construction_complete",audit.constructionComplete(),"road_users",usage.distinctActors(),"road_transitions",usage.transitions()));
+        g.engineeringCosts.cost(asset.id()).ifPresent(cost->assetRow.put("action_cost",Map.of("actor_ticks",cost.actorTicks(),"actions",cost.actions(),"placed",cost.placed())));
+        return assetRow;
      }).toList());
      group.put("travel_experience_entries",g.experience.snapshot().size());
      group.put("road_rounds",g.roadRounds);
