@@ -20,6 +20,14 @@ public final class ExpeditionHintsSmoke{
    assert hints.remote(home,"iron",24,c->true).get(0).target().equals(ore);
    assert hints.remote(home,"minerals",24,c->true).size()==2;
    hints.invalidate(ore);assert hints.remote(home,"iron",24,c->true).isEmpty();
+   // A known observation pose can be reached by a detour that initially
+   // moves away from the source. It remains only a geometric proposal.
+   var detourHint=new ExpeditionHints.Hint(new Cell(8,64,0),new Cell(0,64,6),"minerals",24);
+   var next=new Cell(0,64,3);
+   assert ExpeditionHints.approachCost(next,detourHint.target())>ExpeditionHints.approachCost(home,detourHint.target());
+   assert ExpeditionHints.observerProgress(home,next,detourHint);
+   assert !ExpeditionHints.observerProgress(home,home,detourHint);
+   assert !ExpeditionHints.observerProgress(detourHint.observer(),next,detourHint);
    System.out.println("PASS: cross-member resource leads, scope, age, invalidation and separate type capacity");
  }
 }

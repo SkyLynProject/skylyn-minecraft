@@ -21,6 +21,12 @@ public final class ExpeditionHints {
    for(var h:ranked){var t=h.target();if(sectors.add(new Cell(Math.floorDiv(t.x(),4),Math.floorDiv(t.y(),4),Math.floorDiv(t.z(),4)))){result.add(h);if(result.size()==8)break;}}
    return List.copyOf(result);
  }
+ /** A known observer's pose can be useful even when a terrain detour does
+  * not decrease the straight-line distance to the resource. This is only
+  * a candidate hint; the caller proves native stand, visibility and route. */
+ public static boolean observerProgress(Cell from,Cell next,Hint hint){
+   return distance2(from,hint.observer())>4&&approachCost(next,hint.observer())+0.5<approachCost(from,hint.observer());
+ }
  /** Conservative geometric proxy; the host must still prove each local leg.
   * Elevation is weighted, not assumed traversable or converted to CPU cost. */
  public static double approachCost(Cell from,Cell to){

@@ -19,6 +19,13 @@ public final class WarehouseCapacityAdvisor {
    .map(d->new Deposit(d.store(),d.quantity(),d.quantity()*1.0/requested*8+Math.min(d.quantity(),d.store().capacity().mergeRoom().getOrDefault(item,0))*.15-d.store().distance()*.45))
    .sorted(Comparator.comparingDouble(Deposit::score).reversed().thenComparing(d->d.store().role())).toList();
  }
+ /** Travel may resolve stale capacity evidence, but known lack of room
+  * for an actually carried surplus item cannot justify a deposit trip.
+  * This is a hint, not permission or a commitment to accept cargo. */
+ public static boolean mayApproachForDeposit(Store store,String category,String item,int requested,int stackLimit){
+  return requested>0&&stackLimit>0&&store.available()&&WarehouseNetwork.category(store.role()).equals(category)
+    &&(!store.fresh()||store.capacity().room(item,stackLimit)>0);
+ }
  /** An overflow is justified only when every existing category store has fresh evidence
   * and a real pending item cannot fit in any of them. Bound to three stores/category. */
  public static Optional<String> expansion(Collection<Store> stores,String category,String item,int stackLimit){

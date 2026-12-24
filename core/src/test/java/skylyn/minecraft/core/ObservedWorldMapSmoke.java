@@ -24,6 +24,15 @@ public final class ObservedWorldMapSmoke {
   frontierMap.stand(p.offset(4,0,0),10,true);frontierMap.stand(p.offset(5,0,0),10,true);frontierMap.stand(p.offset(0,0,7),10,true);
   var diverse=frontierMap.frontiers(p,11,2);
   assert diverse.size()==2&&diverse.stream().anyMatch(f->f.cell().z()==7);
+  var recent=new LinkedHashMap<Cell,Long>();
+  var third=p.offset(9,0,0);
+  assert ObservedWorldMap.rememberRecent(recent,p,10L,2,Long::longValue);
+  assert ObservedWorldMap.rememberRecent(recent,q,11L,2,Long::longValue);
+  assert ObservedWorldMap.rememberRecent(recent,third,12L,2,Long::longValue);
+  assert !recent.containsKey(p)&&recent.containsKey(third)&&recent.size()==2;
+  assert !ObservedWorldMap.rememberRecent(recent,third,9L,2,Long::longValue)&&recent.get(third)==12L;
+  var filtered=frontierMap.frontiers(p,11,1,c->true,c->c.z()==7);
+  assert filtered.size()==1&&filtered.get(0).cell().z()==7;
   System.out.println("PASS: explicit facts, stale observation rejection, mapped frontier, sector cooldown and capacity");
  }
 }

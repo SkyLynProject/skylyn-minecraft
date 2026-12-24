@@ -1,3 +1,27 @@
+# S01-F · 基础组织稳定集成候选
+
+运行时 `0.4.0-alpha.22`。参见 [S01计划](docs/s01/PLAN.zh.md)、[F回执](docs/s01/F-README.zh.md)、[本地Agent完整指引](docs/s01/F-AGENT-PROMPT.zh.md)。完整Host构建BLOCKED，实机UNTESTED，按固定16 FULL/24000 measured ticks由本地Agent验收。
+
+# S01-E · 基地与仓储建设源码候选
+
+运行时 `0.4.0-alpha.21`。参见 [S01计划](docs/s01/PLAN.zh.md)、[E回执](docs/s01/E-README.zh.md)、[本地专服追溯](docs/s01/SERVER-TRACE.zh.md)。Host完整构建仍BLOCKED，本轮不要求实机。
+
+# S01-D · 主动探索源码候选
+
+运行时 `0.4.0-alpha.20`。参见 [S01计划](docs/s01/PLAN.zh.md)、[D回执](docs/s01/D-README.zh.md)、[本地专服追溯](docs/s01/SERVER-TRACE.zh.md)。Host完整构建仍BLOCKED，本轮不要求实机。
+
+# S01-C · 挖矿与工具发展源码候选
+
+运行时 `0.4.0-alpha.19`。参见 [S01计划](docs/s01/PLAN.zh.md)、[C回执](docs/s01/C-README.zh.md)、[本地专服追溯](docs/s01/SERVER-TRACE.zh.md)。Host完整构建仍BLOCKED，本轮不要求实机。
+
+# S01-B · 伐木与资源回收源码候选
+
+运行时 `0.4.0-alpha.18`。参见 [S01计划](docs/s01/PLAN.zh.md)、[B回执](docs/s01/B-README.zh.md)、[本地专服追溯](docs/s01/SERVER-TRACE.zh.md)。完整Host构建仍BLOCKED；本轮不要求实机。
+
+# S01-A · 基础组织稳定源码候选
+
+运行时 `0.4.0-alpha.17`。本轮阶段及标准见 [S01](docs/s01/PLAN.zh.md)，[A回执](docs/s01/A-README.zh.md)。Host build BLOCKED、原生行为未验证；不要求A实机，F集中固定16 Actor。
+
 # AR4-14J — 16 Actor 综合实机源码候选
 
 运行时 `0.4.0-alpha.16`。本地构建、合并与测试见 [操作指南](docs/ar4-14j/LOCAL-FIELD-GUIDE.md)、[研发回执](docs/ar4-14j/README.md)。当前 Host build BLOCKED、无 JAR、未实机。固定16 Actor，不安排1/4/8差分。

@@ -14,6 +14,13 @@ public final class WarehouseCapacityAdvisorSmoke {
   assert rank(List.of(a),"minerals","oak",16,64).isEmpty();
   assert rank(List.of(new Store("materials",false,empty,0,true)),"materials","oak",16,64).isEmpty();
   assert rank(List.of(new Store("materials",true,empty,0,false)),"materials","oak",16,64).isEmpty();
+  assert !mayApproachForDeposit(a,"materials","stone",16,64); // known full for this item
+  assert mayApproachForDeposit(a,"materials","oak",16,64); // merging remains possible
+  assert mayApproachForDeposit(b,"materials","stone",16,64);
+  assert mayApproachForDeposit(new Store("materials",false,partial,2,true),"materials","stone",16,64); // inspect stale evidence
+  assert !mayApproachForDeposit(new Store("materials",false,partial,2,false),"materials","stone",16,64);
+  assert !mayApproachForDeposit(b,"materials","stone",0,64);
+  assert !mayApproachForDeposit(b,"minerals","stone",16,64);
   assert expansion(List.of(a),"materials","stone",64).orElseThrow().equals("materials#2");
   assert expansion(List.of(a,b),"materials","stone",64).isEmpty();
   assert expansion(List.of(a),"materials","oak",64).isEmpty();

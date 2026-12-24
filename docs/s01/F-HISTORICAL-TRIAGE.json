@@ -1,0 +1,1391 @@
+{
+  "mode": "S01_TRIAGE_NOT_ACCEPTANCE",
+  "candidate": {
+    "source": "local-field-2026-12-25.log",
+    "sha256": "55bd410747be367e2afff2d34646c8456b77bfea7623860a57ff6ee484fe6566",
+    "marker": {
+      "stage": "AR4-14J",
+      "version": "0.4.0-alpha.16",
+      "requested": "16",
+      "profile": "FULL",
+      "radius": "24",
+      "origin": "-32,",
+      "dimension": "minecraft:overworld",
+      "server_tick": "500",
+      "snapshot": "true"
+    },
+    "requested_prefix_ticks": 2700,
+    "elapsed_available_ticks": 2700,
+    "event_counts": {
+      "REGISTER": 16,
+      "OA_ASSETS_OBSERVED": 432,
+      "OBSERVE": 432,
+      "WORK_TIME": 432,
+      "BASE_SELECTED": 1,
+      "BASE_LAYOUT": 4,
+      "L1_STOCK_STATE": 5,
+      "L1_RELAY_POLICY": 1,
+      "L1_GOALS": 77,
+      "PORTFOLIO_PUBLISHED": 77,
+      "L2_FACILITY_SITE": 4,
+      "ORG_TASK_CREATED": 1,
+      "L2_WORKLOAD": 27,
+      "L3_INTENT_CREATED": 239,
+      "MISSION_ASSIGNED": 239,
+      "L2_WORK_ASSIGNED": 239,
+      "L3_TARGET_CLAIM": 197,
+      "SHARED_RESOURCE_ADMITTED": 24,
+      "L3_INTENT_EXECUTION": 609,
+      "DECISION": 609,
+      "FORESTRY_PROJECT_BEGIN": 49,
+      "REACH_CANDIDATE": 174,
+      "ORG_TASK_ATTACHED": 1,
+      "INTENT_CONDITION": 2,
+      "L0_DEPENDENCY": 354,
+      "MISSION_ATTENTION": 62,
+      "EXPEDITION_DEPART": 14,
+      "TRAVEL_PURPOSE": 126,
+      "IDLE_REASON": 186,
+      "TREE_STEM_TARGET": 53,
+      "RESOURCE_PROCESS_BEGIN": 53,
+      "L0_QUERY_RESULT": 456,
+      "L0_ROOT_RESULT": 473,
+      "L1_BOTTLENECK": 1,
+      "L4_PROCESS_RESULT": 929,
+      "BLOCK_OBSERVED": 231,
+      "RESOURCE_RECOVERY_BEGIN": 187,
+      "RECIPE_DECISION_GRACE": 188,
+      "RESOURCE_RECOVERY_RESULT": 185,
+      "EFFECT_OBSERVED": 428,
+      "L3_INTENT_FEEDBACK": 599,
+      "MISSION_CONDITION_PROGRESS": 126,
+      "TERRAIN_STOCK_OBSERVED": 93,
+      "MISSION_PROGRESS": 599,
+      "FOREST_STEM_RESULT": 42,
+      "TREE_STEM_RESULT": 69,
+      "TASK_BLOCKED": 171,
+      "FORESTRY_PROJECT_RESULT": 69,
+      "OPPORTUNITY_OBSERVED": 82,
+      "ENGINEERING_ASSET_REVALIDATED": 27,
+      "EXPEDITION_RESOURCE_RECHECK": 6,
+      "MISSION_APPROACH_EVIDENCE": 111,
+      "RESOURCE_LEAD_RECHECKED": 6,
+      "EXPEDITION_RESULT": 14,
+      "SHARED_TRAVEL_EXPERIENCE": 108,
+      "FORESTRY_REMOVAL_SETTLED": 139,
+      "RESOURCE_PROCESS_CONTINUE": 79,
+      "BLOCKED": 66,
+      "L2_DISTRICT": 6,
+      "ASSIST_REQUEST": 64,
+      "REACH_SUPPORT_BLOCKED": 38,
+      "FOREST_STUMP": 27,
+      "L3_INTENT_BLOCKED": 42,
+      "L2_RECONCILE": 42,
+      "L3_INTENT_CLOSED": 228,
+      "MISSION_PAUSED": 135,
+      "SURVEY_RESULT": 87,
+      "SHARED_SURVEY_PUBLISHED": 87,
+      "FORESTRY_INSPECT_APPROACH": 5,
+      "TREE_CLEARANCE_BEGIN": 29,
+      "RESOURCE_BATCH_PARTIAL": 14,
+      "FORESTRY_PICKUP_SETTLED": 73,
+      "SHARED_RESOURCE_RESULT": 17,
+      "DIRECTED_LEAD_WAIT": 18,
+      "MISSION_ACCEPTED": 93,
+      "FORESTRY_PROJECT_REATTACHED": 22,
+      "TREE_CLEARANCE_OBSERVED": 17,
+      "L2_ASSIST_EXISTING": 15,
+      "L2_ASSIST_ASSIGNED": 15,
+      "REACH_BLOCKED": 20,
+      "L1_MISSION_RETAINED": 3,
+      "TERRAIN_CLEAR_BEGIN": 7,
+      "TERRAIN_TRANSIT_BEGIN": 10,
+      "TERRAIN_CLEAR_OBSERVED": 6,
+      "L3_PLAN_SELECTED": 62,
+      "L3_PLAN_ADVANCED": 100,
+      "FACILITY_PREPARATION_BOUND": 3,
+      "L2_SURVEY_YIELD": 6,
+      "FACILITY_POSE_DEPART": 1,
+      "DISTRICT_TRIP_DEPART": 104,
+      "DISTRICT_TRIP_RESULT": 100,
+      "HOST_PLACE_PROPOSED": 1,
+      "HOST_PLACE_RECEIPT": 1,
+      "ORG_TASK_ACCEPTED": 1,
+      "FACILITY_SHARED": 3,
+      "HOST_PLACE_REGISTERED": 1,
+      "L2_SUPPORT_EFFECT": 1,
+      "L1_BOTTLENECK_CLEARED": 1,
+      "FACILITY_PREPARATION_CHANGED": 3,
+      "L2_SUPPORT_RECHECK": 3,
+      "LIGHTING_PLANNED": 1,
+      "L3_DEPENDENCY_APPROACH": 22,
+      "L2_MINE_PLANNED": 3,
+      "MINE_GEOMETRY_OBSERVED": 11,
+      "L3_PLAN_RECHECK": 16,
+      "L2_ASSIST_PENDING": 3,
+      "L1_REVIEW_REQUIRED": 6,
+      "SUPPORT_PLAN": 5,
+      "SUPPORT_ASCENDED": 4,
+      "SUPPORT_RETURNED": 2,
+      "MINE_CELL_REMOVED": 13,
+      "MINE_RETURN_GEOMETRY": 8,
+      "SUPPORT_RECLAIM_RESULT": 2,
+      "WAREHOUSE_CAPACITY": 83,
+      "STOCK_DELTA": 81,
+      "MINE_PROJECT_TERMINAL": 2,
+      "EXECUTION_INVALIDATED": 4,
+      "DROP_RETRY_DEFERRED": 3,
+      "ENGINEERING_PLANNED": 1,
+      "STOCK_RESERVED": 21,
+      "TERRAIN_STEP_OBSERVED": 6,
+      "MINE_CONDITION_BLOCKED": 2,
+      "DIRECTED_LEAD_DEFERRED": 2,
+      "TERRAIN_GAP_FILLED": 2,
+      "SUPPORT_BASE_APPROACH": 3,
+      "SUPPORT_RETAINED": 1,
+      "RESOURCE_RETURN_BEGIN": 1,
+      "RESOURCE_RETURN_LEG": 4,
+      "RESOURCE_RETURN_RESULT": 1,
+      "MINE_SERVICE_APPROACH": 1,
+      "ENGINEERING_ROAD_USER": 1
+    },
+    "failure_counts": [
+      [
+        "SURVEY_MAP_ONLY",
+        85
+      ],
+      [
+        "INSUFFICIENT_EVIDENCE",
+        36
+      ],
+      [
+        "PICKUP_BLOCKED NO_REACHABLE_DROP",
+        10
+      ],
+      [
+        "INVALIDATED",
+        7
+      ],
+      [
+        "NO_RESOURCE_APPROACH",
+        6
+      ],
+      [
+        "APPROACH_INSUFFICIENT_EVIDENCE",
+        5
+      ],
+      [
+        "INTENT_AUTHORITY_CHANGED",
+        4
+      ],
+      [
+        "TERRAIN_CLEAR_ROUTE_BLOCKED",
+        3
+      ],
+      [
+        "EXPEDITION_INSUFFICIENT_EVIDENCE",
+        3
+      ],
+      [
+        "BLOCKED_RETRY_LIMIT",
+        2
+      ],
+      [
+        "TREE_CLEARANCE_BLOCKED",
+        2
+      ],
+      [
+        "AID_RULE_CHANGED",
+        2
+      ],
+      [
+        "MINE_PROJECT_CONDITION_CHANGED",
+        2
+      ],
+      [
+        "SURVEY_NO_NEW_EVIDENCE",
+        1
+      ],
+      [
+        "SUPPORT_DESCENT_BLOCKED",
+        1
+      ],
+      [
+        "SUPPORT_COLUMN_BLOCKED",
+        1
+      ],
+      [
+        "TERRAIN_CLEAR_BLOCKED",
+        1
+      ]
+    ],
+    "repeated_failure_leads": [],
+    "work_time": {
+      "DECISION_QUEUE": 619,
+      "NO_MISSION": 153,
+      "NO_LOCAL_OFFER": 1962,
+      "SCOPE_MISMATCH": 7320,
+      "RECIPE_PENDING": 1098,
+      "SUPPORT_PENDING": 836,
+      "UNSUPPORTED_STANCE": 62,
+      "ACTIVE_TASK": 29423,
+      "CANDIDATE_COOLDOWN": 127
+    },
+    "work_time_actor_coverage": 16,
+    "work_time_first_last": {
+      "adca617f-ba5c-4d4b-9b3d-7d36cdf97211": [
+        1,
+        2601
+      ],
+      "8b8e92d1-e7c6-40ad-a984-e2c8008ec50e": [
+        1,
+        2601
+      ],
+      "448e83a2-6e66-4e57-8549-e8de100b14b7": [
+        1,
+        2601
+      ],
+      "d2486ba1-5ac9-4d8e-80b8-04d719175fdf": [
+        1,
+        2601
+      ],
+      "5d1bb02d-37ee-443d-a5e6-5ea5ce406ed3": [
+        1,
+        2601
+      ],
+      "867fa6d1-2ddf-448d-bbca-7f92eacea843": [
+        1,
+        2601
+      ],
+      "c8f8834b-bd26-4e09-b775-ca94869cca75": [
+        1,
+        2601
+      ],
+      "5d3de393-6af0-4865-81f9-e883766a2dd8": [
+        1,
+        2601
+      ],
+      "713c867b-4312-4dbb-b90b-fa8b88fc97ec": [
+        1,
+        2601
+      ],
+      "6745c0f5-04ed-44b1-b1f9-e99820e9e1dc": [
+        1,
+        2601
+      ],
+      "c1155c1f-28e4-4326-9374-8193835f88c6": [
+        1,
+        2601
+      ],
+      "66ea4e96-ed6c-46bd-84ff-223dc89c65bc": [
+        1,
+        2601
+      ],
+      "f1a7bbc0-f7b6-4846-a463-8c3fa6a29b77": [
+        1,
+        2601
+      ],
+      "e724c709-53b1-49e2-89af-dc713c27741a": [
+        1,
+        2601
+      ],
+      "44219a76-28f9-4d1b-a545-fddd22792da3": [
+        1,
+        2601
+      ],
+      "de07d53d-5f56-4e22-b0ee-0c5c3e1a756f": [
+        1,
+        2601
+      ]
+    },
+    "work_time_reset": [],
+    "native_effect_records": 599,
+    "native_effect_class_counts": {
+      "gathering": 41,
+      "crafting": 75,
+      "facility_placement": 3
+    },
+    "observed_acquisition_gain_lower_bound": {
+      "log_gain": 106,
+      "stone_gain": 0
+    },
+    "observed_craft_gains": {
+      "minecraft:oak_planks": 100,
+      "minecraft:crafting_table": 1,
+      "minecraft:stick": 60,
+      "minecraft:wooden_sword": 4,
+      "minecraft:birch_planks": 48,
+      "minecraft:wooden_pickaxe": 12,
+      "minecraft:birch_wood": 9,
+      "minecraft:chest": 2,
+      "minecraft:oak_wood": 3
+    },
+    "transfer_event_count": 81,
+    "transfer_examples": [
+      {
+        "line": 5410,
+        "actor": "5d3de393-6af0-4865-81f9-e883766a2dd8",
+        "task": "42537697-146f-456d-9011-f54c22bdac87",
+        "detail": "-32, 65, 291 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+      },
+      {
+        "line": 5803,
+        "actor": "de07d53d-5f56-4e22-b0ee-0c5c3e1a756f",
+        "task": "96f77c57-eae1-4fbc-a8ca-babb7526898a",
+        "detail": "-29, 64, 289 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+      },
+      {
+        "line": 6160,
+        "actor": "f1a7bbc0-f7b6-4846-a463-8c3fa6a29b77",
+        "task": "464d968e-275a-4a83-be66-018292a500c6",
+        "detail": "-31, 65, 290 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+      },
+      {
+        "line": 6177,
+        "actor": "adca617f-ba5c-4d4b-9b3d-7d36cdf97211",
+        "task": "fdec028e-42cf-46b7-b410-69d32d42092d",
+        "detail": "-30, 65, 291 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+      },
+      {
+        "line": 6220,
+        "actor": "adca617f-ba5c-4d4b-9b3d-7d36cdf97211",
+        "task": "dad8729d-3a16-41d0-902b-6d7e3f9f2f6f",
+        "detail": "-30, 65, 291 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_planks"
+      },
+      {
+        "line": 6251,
+        "actor": "867fa6d1-2ddf-448d-bbca-7f92eacea843",
+        "task": "689f48a3-d05e-4759-94ab-53d27bff94d4",
+        "detail": "-32, 65, 291 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+      },
+      {
+        "line": 6338,
+        "actor": "448e83a2-6e66-4e57-8549-e8de100b14b7",
+        "task": "59b39e68-94fb-489f-bc3c-4ceb2a2187f0",
+        "detail": "-32, 64, 289 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+      },
+      {
+        "line": 6351,
+        "actor": "448e83a2-6e66-4e57-8549-e8de100b14b7",
+        "task": "378cc990-89be-487d-95af-efcd2ad23966",
+        "detail": "-32, 64, 289 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:birch_log"
+      },
+      {
+        "line": 6525,
+        "actor": "44219a76-28f9-4d1b-a545-fddd22792da3",
+        "task": "a20110e8-eaa8-4bbb-b551-32707e372fb7",
+        "detail": "-32, 66, 292 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+      },
+      {
+        "line": 6538,
+        "actor": "44219a76-28f9-4d1b-a545-fddd22792da3",
+        "task": "b0f525db-2e56-42e7-80fc-4ca4bebebdee",
+        "detail": "-32, 66, 292 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_planks"
+      },
+      {
+        "line": 6602,
+        "actor": "adca617f-ba5c-4d4b-9b3d-7d36cdf97211",
+        "task": "c3baea50-5f01-42e0-a2fd-d4d4d75d5ace",
+        "detail": "-30, 65, 291 TRANSFER_OBSERVED kind=HAUL target=take:materials:minecraft:oak_log"
+      },
+      {
+        "line": 6706,
+        "actor": "713c867b-4312-4dbb-b90b-fa8b88fc97ec",
+        "task": "880cb033-4227-45c2-8712-8e6772234696",
+        "detail": "-31, 64, 289 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:birch_planks"
+      }
+    ],
+    "facility_and_stock_events": [
+      {
+        "line": 138,
+        "elapsed": 2,
+        "event": "L1_STOCK_STATE",
+        "detail": "-34, 66, 290 category=food state=ACQUIRE actual_deficit=64 acquisition_deficit=64 confirmed_free=0 inbound=0 observation_complete=true"
+      },
+      {
+        "line": 139,
+        "elapsed": 2,
+        "event": "L1_STOCK_STATE",
+        "detail": "-34, 66, 290 category=materials state=ACQUIRE actual_deficit=16 acquisition_deficit=16 confirmed_free=0 inbound=0 observation_complete=true"
+      },
+      {
+        "line": 140,
+        "elapsed": 2,
+        "event": "L1_STOCK_STATE",
+        "detail": "-34, 66, 290 category=minerals state=ACQUIRE actual_deficit=12 acquisition_deficit=12 confirmed_free=0 inbound=0 observation_complete=true"
+      },
+      {
+        "line": 1800,
+        "elapsed": 383,
+        "event": "L1_STOCK_STATE",
+        "detail": "-33, 69, 303 category=materials state=DELIVERY_PENDING actual_deficit=16 acquisition_deficit=0 confirmed_free=0 inbound=17 observation_complete=true"
+      },
+      {
+        "line": 2854,
+        "elapsed": 610,
+        "event": "FACILITY_SHARED",
+        "detail": "-33, 64, 286 group=60ea95aa-af8d-451a-8fb9-0306d45ae791 role=table site=-33, 64, 287"
+      },
+      {
+        "line": 5362,
+        "elapsed": 1046,
+        "event": "FACILITY_SHARED",
+        "detail": "-32, 65, 291 group=60ea95aa-af8d-451a-8fb9-0306d45ae791 role=materials site=-31, 65, 291"
+      },
+      {
+        "line": 6165,
+        "elapsed": 1173,
+        "event": "L1_STOCK_STATE",
+        "detail": "-26, 63, 291 category=materials state=SATISFIED actual_deficit=0 acquisition_deficit=0 confirmed_free=9 inbound=68 observation_complete=true"
+      },
+      {
+        "line": 6476,
+        "elapsed": 1216,
+        "event": "FACILITY_SHARED",
+        "detail": "-35, 67, 292 group=60ea95aa-af8d-451a-8fb9-0306d45ae791 role=general site=-34, 67, 292"
+      }
+    ],
+    "state_samples": 28,
+    "full_live_state_samples": 27,
+    "perf_samples": 27,
+    "continuous_population_samples": true,
+    "state_matches_performance": true,
+    "mean_mod_ms": 3.3967777777777775,
+    "evidence_errors": [],
+    "evidence_error_count": 0,
+    "verdict": null,
+    "note": "Triage only. Work-time counters use first/last observed snapshots, not exact effective work. Gain is strict task-boundary observation, not total yield; zero with coverage gaps is not proof of absence. Repeated failures are leads for review, not proof of identical conditions. World and server elapsed clocks anchored separately. No causal or acceptance pass."
+  },
+  "comparisons": [
+    {
+      "elapsed_ticks": 2700,
+      "candidate": {
+        "source": "local-field-2026-12-25.log",
+        "sha256": "55bd410747be367e2afff2d34646c8456b77bfea7623860a57ff6ee484fe6566",
+        "marker": {
+          "stage": "AR4-14J",
+          "version": "0.4.0-alpha.16",
+          "requested": "16",
+          "profile": "FULL",
+          "radius": "24",
+          "origin": "-32,",
+          "dimension": "minecraft:overworld",
+          "server_tick": "500",
+          "snapshot": "true"
+        },
+        "requested_prefix_ticks": 2700,
+        "elapsed_available_ticks": 2700,
+        "event_counts": {
+          "REGISTER": 16,
+          "OA_ASSETS_OBSERVED": 432,
+          "OBSERVE": 432,
+          "WORK_TIME": 432,
+          "BASE_SELECTED": 1,
+          "BASE_LAYOUT": 4,
+          "L1_STOCK_STATE": 5,
+          "L1_RELAY_POLICY": 1,
+          "L1_GOALS": 77,
+          "PORTFOLIO_PUBLISHED": 77,
+          "L2_FACILITY_SITE": 4,
+          "ORG_TASK_CREATED": 1,
+          "L2_WORKLOAD": 27,
+          "L3_INTENT_CREATED": 239,
+          "MISSION_ASSIGNED": 239,
+          "L2_WORK_ASSIGNED": 239,
+          "L3_TARGET_CLAIM": 197,
+          "SHARED_RESOURCE_ADMITTED": 24,
+          "L3_INTENT_EXECUTION": 609,
+          "DECISION": 609,
+          "FORESTRY_PROJECT_BEGIN": 49,
+          "REACH_CANDIDATE": 174,
+          "ORG_TASK_ATTACHED": 1,
+          "INTENT_CONDITION": 2,
+          "L0_DEPENDENCY": 354,
+          "MISSION_ATTENTION": 62,
+          "EXPEDITION_DEPART": 14,
+          "TRAVEL_PURPOSE": 126,
+          "IDLE_REASON": 186,
+          "TREE_STEM_TARGET": 53,
+          "RESOURCE_PROCESS_BEGIN": 53,
+          "L0_QUERY_RESULT": 456,
+          "L0_ROOT_RESULT": 473,
+          "L1_BOTTLENECK": 1,
+          "L4_PROCESS_RESULT": 929,
+          "BLOCK_OBSERVED": 231,
+          "RESOURCE_RECOVERY_BEGIN": 187,
+          "RECIPE_DECISION_GRACE": 188,
+          "RESOURCE_RECOVERY_RESULT": 185,
+          "EFFECT_OBSERVED": 428,
+          "L3_INTENT_FEEDBACK": 599,
+          "MISSION_CONDITION_PROGRESS": 126,
+          "TERRAIN_STOCK_OBSERVED": 93,
+          "MISSION_PROGRESS": 599,
+          "FOREST_STEM_RESULT": 42,
+          "TREE_STEM_RESULT": 69,
+          "TASK_BLOCKED": 171,
+          "FORESTRY_PROJECT_RESULT": 69,
+          "OPPORTUNITY_OBSERVED": 82,
+          "ENGINEERING_ASSET_REVALIDATED": 27,
+          "EXPEDITION_RESOURCE_RECHECK": 6,
+          "MISSION_APPROACH_EVIDENCE": 111,
+          "RESOURCE_LEAD_RECHECKED": 6,
+          "EXPEDITION_RESULT": 14,
+          "SHARED_TRAVEL_EXPERIENCE": 108,
+          "FORESTRY_REMOVAL_SETTLED": 139,
+          "RESOURCE_PROCESS_CONTINUE": 79,
+          "BLOCKED": 66,
+          "L2_DISTRICT": 6,
+          "ASSIST_REQUEST": 64,
+          "REACH_SUPPORT_BLOCKED": 38,
+          "FOREST_STUMP": 27,
+          "L3_INTENT_BLOCKED": 42,
+          "L2_RECONCILE": 42,
+          "L3_INTENT_CLOSED": 228,
+          "MISSION_PAUSED": 135,
+          "SURVEY_RESULT": 87,
+          "SHARED_SURVEY_PUBLISHED": 87,
+          "FORESTRY_INSPECT_APPROACH": 5,
+          "TREE_CLEARANCE_BEGIN": 29,
+          "RESOURCE_BATCH_PARTIAL": 14,
+          "FORESTRY_PICKUP_SETTLED": 73,
+          "SHARED_RESOURCE_RESULT": 17,
+          "DIRECTED_LEAD_WAIT": 18,
+          "MISSION_ACCEPTED": 93,
+          "FORESTRY_PROJECT_REATTACHED": 22,
+          "TREE_CLEARANCE_OBSERVED": 17,
+          "L2_ASSIST_EXISTING": 15,
+          "L2_ASSIST_ASSIGNED": 15,
+          "REACH_BLOCKED": 20,
+          "L1_MISSION_RETAINED": 3,
+          "TERRAIN_CLEAR_BEGIN": 7,
+          "TERRAIN_TRANSIT_BEGIN": 10,
+          "TERRAIN_CLEAR_OBSERVED": 6,
+          "L3_PLAN_SELECTED": 62,
+          "L3_PLAN_ADVANCED": 100,
+          "FACILITY_PREPARATION_BOUND": 3,
+          "L2_SURVEY_YIELD": 6,
+          "FACILITY_POSE_DEPART": 1,
+          "DISTRICT_TRIP_DEPART": 104,
+          "DISTRICT_TRIP_RESULT": 100,
+          "HOST_PLACE_PROPOSED": 1,
+          "HOST_PLACE_RECEIPT": 1,
+          "ORG_TASK_ACCEPTED": 1,
+          "FACILITY_SHARED": 3,
+          "HOST_PLACE_REGISTERED": 1,
+          "L2_SUPPORT_EFFECT": 1,
+          "L1_BOTTLENECK_CLEARED": 1,
+          "FACILITY_PREPARATION_CHANGED": 3,
+          "L2_SUPPORT_RECHECK": 3,
+          "LIGHTING_PLANNED": 1,
+          "L3_DEPENDENCY_APPROACH": 22,
+          "L2_MINE_PLANNED": 3,
+          "MINE_GEOMETRY_OBSERVED": 11,
+          "L3_PLAN_RECHECK": 16,
+          "L2_ASSIST_PENDING": 3,
+          "L1_REVIEW_REQUIRED": 6,
+          "SUPPORT_PLAN": 5,
+          "SUPPORT_ASCENDED": 4,
+          "SUPPORT_RETURNED": 2,
+          "MINE_CELL_REMOVED": 13,
+          "MINE_RETURN_GEOMETRY": 8,
+          "SUPPORT_RECLAIM_RESULT": 2,
+          "WAREHOUSE_CAPACITY": 83,
+          "STOCK_DELTA": 81,
+          "MINE_PROJECT_TERMINAL": 2,
+          "EXECUTION_INVALIDATED": 4,
+          "DROP_RETRY_DEFERRED": 3,
+          "ENGINEERING_PLANNED": 1,
+          "STOCK_RESERVED": 21,
+          "TERRAIN_STEP_OBSERVED": 6,
+          "MINE_CONDITION_BLOCKED": 2,
+          "DIRECTED_LEAD_DEFERRED": 2,
+          "TERRAIN_GAP_FILLED": 2,
+          "SUPPORT_BASE_APPROACH": 3,
+          "SUPPORT_RETAINED": 1,
+          "RESOURCE_RETURN_BEGIN": 1,
+          "RESOURCE_RETURN_LEG": 4,
+          "RESOURCE_RETURN_RESULT": 1,
+          "MINE_SERVICE_APPROACH": 1,
+          "ENGINEERING_ROAD_USER": 1
+        },
+        "failure_counts": [
+          [
+            "SURVEY_MAP_ONLY",
+            85
+          ],
+          [
+            "INSUFFICIENT_EVIDENCE",
+            36
+          ],
+          [
+            "PICKUP_BLOCKED NO_REACHABLE_DROP",
+            10
+          ],
+          [
+            "INVALIDATED",
+            7
+          ],
+          [
+            "NO_RESOURCE_APPROACH",
+            6
+          ],
+          [
+            "APPROACH_INSUFFICIENT_EVIDENCE",
+            5
+          ],
+          [
+            "INTENT_AUTHORITY_CHANGED",
+            4
+          ],
+          [
+            "TERRAIN_CLEAR_ROUTE_BLOCKED",
+            3
+          ],
+          [
+            "EXPEDITION_INSUFFICIENT_EVIDENCE",
+            3
+          ],
+          [
+            "BLOCKED_RETRY_LIMIT",
+            2
+          ],
+          [
+            "TREE_CLEARANCE_BLOCKED",
+            2
+          ],
+          [
+            "AID_RULE_CHANGED",
+            2
+          ],
+          [
+            "MINE_PROJECT_CONDITION_CHANGED",
+            2
+          ],
+          [
+            "SURVEY_NO_NEW_EVIDENCE",
+            1
+          ],
+          [
+            "SUPPORT_DESCENT_BLOCKED",
+            1
+          ],
+          [
+            "SUPPORT_COLUMN_BLOCKED",
+            1
+          ],
+          [
+            "TERRAIN_CLEAR_BLOCKED",
+            1
+          ]
+        ],
+        "repeated_failure_leads": [],
+        "work_time": {
+          "DECISION_QUEUE": 619,
+          "NO_MISSION": 153,
+          "NO_LOCAL_OFFER": 1962,
+          "SCOPE_MISMATCH": 7320,
+          "RECIPE_PENDING": 1098,
+          "SUPPORT_PENDING": 836,
+          "UNSUPPORTED_STANCE": 62,
+          "ACTIVE_TASK": 29423,
+          "CANDIDATE_COOLDOWN": 127
+        },
+        "work_time_actor_coverage": 16,
+        "work_time_first_last": {
+          "adca617f-ba5c-4d4b-9b3d-7d36cdf97211": [
+            1,
+            2601
+          ],
+          "8b8e92d1-e7c6-40ad-a984-e2c8008ec50e": [
+            1,
+            2601
+          ],
+          "448e83a2-6e66-4e57-8549-e8de100b14b7": [
+            1,
+            2601
+          ],
+          "d2486ba1-5ac9-4d8e-80b8-04d719175fdf": [
+            1,
+            2601
+          ],
+          "5d1bb02d-37ee-443d-a5e6-5ea5ce406ed3": [
+            1,
+            2601
+          ],
+          "867fa6d1-2ddf-448d-bbca-7f92eacea843": [
+            1,
+            2601
+          ],
+          "c8f8834b-bd26-4e09-b775-ca94869cca75": [
+            1,
+            2601
+          ],
+          "5d3de393-6af0-4865-81f9-e883766a2dd8": [
+            1,
+            2601
+          ],
+          "713c867b-4312-4dbb-b90b-fa8b88fc97ec": [
+            1,
+            2601
+          ],
+          "6745c0f5-04ed-44b1-b1f9-e99820e9e1dc": [
+            1,
+            2601
+          ],
+          "c1155c1f-28e4-4326-9374-8193835f88c6": [
+            1,
+            2601
+          ],
+          "66ea4e96-ed6c-46bd-84ff-223dc89c65bc": [
+            1,
+            2601
+          ],
+          "f1a7bbc0-f7b6-4846-a463-8c3fa6a29b77": [
+            1,
+            2601
+          ],
+          "e724c709-53b1-49e2-89af-dc713c27741a": [
+            1,
+            2601
+          ],
+          "44219a76-28f9-4d1b-a545-fddd22792da3": [
+            1,
+            2601
+          ],
+          "de07d53d-5f56-4e22-b0ee-0c5c3e1a756f": [
+            1,
+            2601
+          ]
+        },
+        "work_time_reset": [],
+        "native_effect_records": 599,
+        "native_effect_class_counts": {
+          "gathering": 41,
+          "crafting": 75,
+          "facility_placement": 3
+        },
+        "observed_acquisition_gain_lower_bound": {
+          "log_gain": 106,
+          "stone_gain": 0
+        },
+        "observed_craft_gains": {
+          "minecraft:oak_planks": 100,
+          "minecraft:crafting_table": 1,
+          "minecraft:stick": 60,
+          "minecraft:wooden_sword": 4,
+          "minecraft:birch_planks": 48,
+          "minecraft:wooden_pickaxe": 12,
+          "minecraft:birch_wood": 9,
+          "minecraft:chest": 2,
+          "minecraft:oak_wood": 3
+        },
+        "transfer_event_count": 81,
+        "transfer_examples": [
+          {
+            "line": 5410,
+            "actor": "5d3de393-6af0-4865-81f9-e883766a2dd8",
+            "task": "42537697-146f-456d-9011-f54c22bdac87",
+            "detail": "-32, 65, 291 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+          },
+          {
+            "line": 5803,
+            "actor": "de07d53d-5f56-4e22-b0ee-0c5c3e1a756f",
+            "task": "96f77c57-eae1-4fbc-a8ca-babb7526898a",
+            "detail": "-29, 64, 289 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+          },
+          {
+            "line": 6160,
+            "actor": "f1a7bbc0-f7b6-4846-a463-8c3fa6a29b77",
+            "task": "464d968e-275a-4a83-be66-018292a500c6",
+            "detail": "-31, 65, 290 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+          },
+          {
+            "line": 6177,
+            "actor": "adca617f-ba5c-4d4b-9b3d-7d36cdf97211",
+            "task": "fdec028e-42cf-46b7-b410-69d32d42092d",
+            "detail": "-30, 65, 291 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+          },
+          {
+            "line": 6220,
+            "actor": "adca617f-ba5c-4d4b-9b3d-7d36cdf97211",
+            "task": "dad8729d-3a16-41d0-902b-6d7e3f9f2f6f",
+            "detail": "-30, 65, 291 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_planks"
+          },
+          {
+            "line": 6251,
+            "actor": "867fa6d1-2ddf-448d-bbca-7f92eacea843",
+            "task": "689f48a3-d05e-4759-94ab-53d27bff94d4",
+            "detail": "-32, 65, 291 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+          },
+          {
+            "line": 6338,
+            "actor": "448e83a2-6e66-4e57-8549-e8de100b14b7",
+            "task": "59b39e68-94fb-489f-bc3c-4ceb2a2187f0",
+            "detail": "-32, 64, 289 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+          },
+          {
+            "line": 6351,
+            "actor": "448e83a2-6e66-4e57-8549-e8de100b14b7",
+            "task": "378cc990-89be-487d-95af-efcd2ad23966",
+            "detail": "-32, 64, 289 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:birch_log"
+          },
+          {
+            "line": 6525,
+            "actor": "44219a76-28f9-4d1b-a545-fddd22792da3",
+            "task": "a20110e8-eaa8-4bbb-b551-32707e372fb7",
+            "detail": "-32, 66, 292 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+          },
+          {
+            "line": 6538,
+            "actor": "44219a76-28f9-4d1b-a545-fddd22792da3",
+            "task": "b0f525db-2e56-42e7-80fc-4ca4bebebdee",
+            "detail": "-32, 66, 292 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_planks"
+          },
+          {
+            "line": 6602,
+            "actor": "adca617f-ba5c-4d4b-9b3d-7d36cdf97211",
+            "task": "c3baea50-5f01-42e0-a2fd-d4d4d75d5ace",
+            "detail": "-30, 65, 291 TRANSFER_OBSERVED kind=HAUL target=take:materials:minecraft:oak_log"
+          },
+          {
+            "line": 6706,
+            "actor": "713c867b-4312-4dbb-b90b-fa8b88fc97ec",
+            "task": "880cb033-4227-45c2-8712-8e6772234696",
+            "detail": "-31, 64, 289 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:birch_planks"
+          }
+        ],
+        "facility_and_stock_events": [
+          {
+            "line": 138,
+            "elapsed": 2,
+            "event": "L1_STOCK_STATE",
+            "detail": "-34, 66, 290 category=food state=ACQUIRE actual_deficit=64 acquisition_deficit=64 confirmed_free=0 inbound=0 observation_complete=true"
+          },
+          {
+            "line": 139,
+            "elapsed": 2,
+            "event": "L1_STOCK_STATE",
+            "detail": "-34, 66, 290 category=materials state=ACQUIRE actual_deficit=16 acquisition_deficit=16 confirmed_free=0 inbound=0 observation_complete=true"
+          },
+          {
+            "line": 140,
+            "elapsed": 2,
+            "event": "L1_STOCK_STATE",
+            "detail": "-34, 66, 290 category=minerals state=ACQUIRE actual_deficit=12 acquisition_deficit=12 confirmed_free=0 inbound=0 observation_complete=true"
+          },
+          {
+            "line": 1800,
+            "elapsed": 383,
+            "event": "L1_STOCK_STATE",
+            "detail": "-33, 69, 303 category=materials state=DELIVERY_PENDING actual_deficit=16 acquisition_deficit=0 confirmed_free=0 inbound=17 observation_complete=true"
+          },
+          {
+            "line": 2854,
+            "elapsed": 610,
+            "event": "FACILITY_SHARED",
+            "detail": "-33, 64, 286 group=60ea95aa-af8d-451a-8fb9-0306d45ae791 role=table site=-33, 64, 287"
+          },
+          {
+            "line": 5362,
+            "elapsed": 1046,
+            "event": "FACILITY_SHARED",
+            "detail": "-32, 65, 291 group=60ea95aa-af8d-451a-8fb9-0306d45ae791 role=materials site=-31, 65, 291"
+          },
+          {
+            "line": 6165,
+            "elapsed": 1173,
+            "event": "L1_STOCK_STATE",
+            "detail": "-26, 63, 291 category=materials state=SATISFIED actual_deficit=0 acquisition_deficit=0 confirmed_free=9 inbound=68 observation_complete=true"
+          },
+          {
+            "line": 6476,
+            "elapsed": 1216,
+            "event": "FACILITY_SHARED",
+            "detail": "-35, 67, 292 group=60ea95aa-af8d-451a-8fb9-0306d45ae791 role=general site=-34, 67, 292"
+          }
+        ],
+        "state_samples": 28,
+        "full_live_state_samples": 27,
+        "perf_samples": 27,
+        "continuous_population_samples": true,
+        "state_matches_performance": true,
+        "mean_mod_ms": 3.3967777777777775,
+        "evidence_errors": [],
+        "evidence_error_count": 0,
+        "verdict": null,
+        "note": "Triage only. Work-time counters use first/last observed snapshots, not exact effective work. Gain is strict task-boundary observation, not total yield; zero with coverage gaps is not proof of absence. Repeated failures are leads for review, not proof of identical conditions. World and server elapsed clocks anchored separately. No causal or acceptance pass."
+      },
+      "baseline": {
+        "source": "debug.log",
+        "sha256": "c9f8cdb37a039096c2a2667eca8bc1f112e38f8578250faeaf4381ce84dc557c",
+        "marker": {
+          "stage": "AR4-14J",
+          "version": "0.4.0-alpha.16",
+          "requested": "16",
+          "profile": "FULL",
+          "radius": "24",
+          "origin": "11,",
+          "dimension": "minecraft:overworld",
+          "server_tick": "187",
+          "snapshot": "false"
+        },
+        "requested_prefix_ticks": 2700,
+        "elapsed_available_ticks": 5413,
+        "event_counts": {
+          "MEMORY_ATTACHED": 1,
+          "REGISTER": 16,
+          "OBSERVE": 432,
+          "WORK_TIME": 432,
+          "COMMISSIONING_BLOCKED": 2,
+          "L1_STOCK_STATE": 4,
+          "L1_RELAY_POLICY": 1,
+          "L1_GOALS": 53,
+          "PORTFOLIO_PUBLISHED": 53,
+          "L2_WORKLOAD": 26,
+          "RECIPE_DECISION_GRACE": 278,
+          "L3_INTENT_CREATED": 112,
+          "MISSION_ASSIGNED": 112,
+          "L2_WORK_ASSIGNED": 112,
+          "L0_DEPENDENCY": 154,
+          "L3_INTENT_EXECUTION": 296,
+          "DECISION": 296,
+          "MISSION_ATTENTION": 63,
+          "EXPEDITION_DEPART": 66,
+          "L3_TARGET_CLAIM": 66,
+          "SHARED_RESOURCE_ADMITTED": 32,
+          "FORESTRY_PROJECT_BEGIN": 47,
+          "REACH_CANDIDATE": 139,
+          "TRAVEL_PURPOSE": 8,
+          "IDLE_REASON": 292,
+          "TREE_STEM_TARGET": 42,
+          "RESOURCE_PROCESS_BEGIN": 55,
+          "L0_QUERY_RESULT": 456,
+          "L0_ROOT_RESULT": 450,
+          "MISSION_APPROACH_EVIDENCE": 67,
+          "EXPEDITION_RESULT": 64,
+          "SHARED_TRAVEL_EXPERIENCE": 66,
+          "L4_PROCESS_RESULT": 613,
+          "EFFECT_OBSERVED": 192,
+          "L3_INTENT_FEEDBACK": 286,
+          "MISSION_PROGRESS": 286,
+          "BLOCK_OBSERVED": 135,
+          "RESOURCE_RECOVERY_BEGIN": 103,
+          "L1_BOTTLENECK": 1,
+          "OPPORTUNITY_OBSERVED": 104,
+          "RESOURCE_RECOVERY_RESULT": 101,
+          "MISSION_CONDITION_PROGRESS": 45,
+          "TERRAIN_STOCK_OBSERVED": 21,
+          "TASK_BLOCKED": 94,
+          "BLOCKED": 81,
+          "EXPEDITION_RESOURCE_RECHECK": 21,
+          "RESOURCE_LEAD_RECHECKED": 21,
+          "ASSIST_REQUEST": 72,
+          "FORESTRY_REMOVAL_SETTLED": 100,
+          "FORESTRY_INSPECT_APPROACH": 16,
+          "FOREST_STEM_RESULT": 28,
+          "RESOURCE_BATCH_PARTIAL": 9,
+          "L3_INTENT_BLOCKED": 50,
+          "L2_RECONCILE": 51,
+          "L3_INTENT_CLOSED": 98,
+          "MISSION_PAUSED": 68,
+          "FORESTRY_PICKUP_SETTLED": 47,
+          "TREE_STEM_RESULT": 55,
+          "SHARED_RESOURCE_RESULT": 18,
+          "FORESTRY_PROJECT_RESULT": 55,
+          "SURVEY_RESULT": 5,
+          "SHARED_SURVEY_PUBLISHED": 5,
+          "TERRAIN_TRANSIT_BEGIN": 18,
+          "MISSION_ACCEPTED": 30,
+          "TERRAIN_STEP_OBSERVED": 18,
+          "RESOURCE_PROCESS_CONTINUE": 66,
+          "DIRECTED_LEAD_WAIT": 19,
+          "BASE_SELECTED": 1,
+          "BASE_LAYOUT": 3,
+          "L2_FACILITY_SITE": 5,
+          "ORG_TASK_CREATED": 1,
+          "ORG_TASK_ATTACHED": 1,
+          "INTENT_CONDITION": 2,
+          "L2_DISTRICT": 8,
+          "FOREST_STUMP": 9,
+          "RESOURCE_RECOVERY_RETRY": 13,
+          "L2_ASSIST_EXISTING": 9,
+          "L2_ASSIST_ASSIGNED": 9,
+          "EXECUTION_INVALIDATED": 4,
+          "REACH_BLOCKED": 28,
+          "FORESTRY_PROJECT_REATTACHED": 10,
+          "MEMORY_RECHECK": 58,
+          "TREE_CLEARANCE_BEGIN": 15,
+          "REACH_SUPPORT_BLOCKED": 31,
+          "TREE_CLEARANCE_OBSERVED": 13,
+          "ANIMAL_SIGHTING": 2,
+          "L1_MISSION_RETAINED": 4,
+          "DROP_RETRY_DEFERRED": 28,
+          "SUPPORT_BASE_APPROACH": 1,
+          "SUPPORT_PLAN": 2,
+          "SUPPORT_ASCENDED": 4,
+          "SUPPORT_RETAINED": 1,
+          "L3_PLAN_SELECTED": 19,
+          "L3_PLAN_ADVANCED": 40,
+          "FACILITY_PREPARATION_BOUND": 2,
+          "FACILITY_POSE_DEPART": 4,
+          "DISTRICT_TRIP_DEPART": 13,
+          "DISTRICT_TRIP_RESULT": 13,
+          "HOST_PLACE_PROPOSED": 1,
+          "HOST_PLACE_RECEIPT": 1,
+          "ORG_TASK_ACCEPTED": 1,
+          "FACILITY_SHARED": 2,
+          "HOST_PLACE_REGISTERED": 1,
+          "L2_SUPPORT_EFFECT": 3,
+          "L1_BOTTLENECK_CLEARED": 1,
+          "FACILITY_PREPARATION_CHANGED": 2,
+          "L3_DEPENDENCY_APPROACH": 8,
+          "L1_REVIEW_REQUIRED": 3,
+          "L2_SUPPORT_RECHECK": 3,
+          "ENGINEERING_ASSET_REVALIDATED": 4,
+          "L2_MINE_PLANNED": 2,
+          "MINE_CONDITION_BLOCKED": 2,
+          "L1_OPPORTUNITY_REVIEW": 5,
+          "RESOURCE_RETURN_BEGIN": 8,
+          "RESOURCE_RETURN_LEG": 35,
+          "RESOURCE_RETURN_RESULT": 7,
+          "TERRAIN_DISTRESS": 11,
+          "L3_PLAN_RECHECK": 3,
+          "ESCAPE_MISSION_BEGIN": 5,
+          "ESCAPE_CLEARANCE_BEGIN": 16,
+          "ESCAPE_CLEARANCE_OBSERVED": 12,
+          "SUPPORT_RETURNED": 1,
+          "FACILITY_SERVICE_READY": 1,
+          "ENGINEERING_PLANNED": 1,
+          "WAREHOUSE_CAPACITY": 6,
+          "MATERIAL_DEMAND": 1,
+          "ESCAPE_CLEARANCE_BLOCKED": 3,
+          "MINE_PROJECT_TERMINAL": 1,
+          "STOCK_DELTA": 5,
+          "TRAVEL_HINT_USED": 1,
+          "DIRECTED_LEAD_DEFERRED": 1,
+          "STOCK_RESERVED": 2,
+          "RETURN_GAP_FILLED": 1,
+          "MINE_GEOMETRY_OBSERVED": 2,
+          "ENGINEERING_ROAD_USER": 1,
+          "MINE_CELL_REMOVED": 1,
+          "MINE_RETURN_GEOMETRY": 1,
+          "FORESTRY_PROJECT_ATTACH_DEFERRED": 1
+        },
+        "failure_counts": [
+          [
+            "PICKUP_BLOCKED NO_REACHABLE_DROP",
+            36
+          ],
+          [
+            "NO_RESOURCE_APPROACH",
+            12
+          ],
+          [
+            "EXPEDITION_INSUFFICIENT_EVIDENCE",
+            10
+          ],
+          [
+            "APPROACH_INSUFFICIENT_EVIDENCE",
+            7
+          ],
+          [
+            "WAREHOUSE_APPROACH_FAILED",
+            6
+          ],
+          [
+            "SURVEY_MAP_ONLY",
+            5
+          ],
+          [
+            "INTENT_AUTHORITY_CHANGED",
+            4
+          ],
+          [
+            "ESCAPE return=BLOCKED",
+            4
+          ],
+          [
+            "INVALIDATED",
+            3
+          ],
+          [
+            "RESOURCE_STALE",
+            3
+          ],
+          [
+            "SUPPORT_DESCENT_BLOCKED",
+            1
+          ],
+          [
+            "STATION_APPROACH_FAILED",
+            1
+          ],
+          [
+            "RESOURCE_PROCESS_AUTHORITY_LOST",
+            1
+          ],
+          [
+            "RESOURCE_LAND_REVOKED",
+            1
+          ]
+        ],
+        "repeated_failure_leads": [
+          {
+            "actor": "17af0cb5-e53d-4fc2-a7ca-2222d22d76ee",
+            "kind": "PICKUP",
+            "target": "705ca7f8-a4eb-45d7-b306-52bb438e7f82",
+            "reason": "PICKUP_BLOCKED NO_REACHABLE_DROP",
+            "count": 4,
+            "occurrences": [
+              [
+                1193,
+                3920
+              ],
+              [
+                1646,
+                5199
+              ],
+              [
+                2098,
+                6625
+              ],
+              [
+                2547,
+                8136
+              ]
+            ]
+          },
+          {
+            "actor": "27f1108a-e031-4c7d-b7a7-699ddc2337aa",
+            "kind": "PICKUP",
+            "target": "cbefd005-48db-4caf-a73b-3a148e354010",
+            "reason": "PICKUP_BLOCKED NO_REACHABLE_DROP",
+            "count": 3,
+            "occurrences": [
+              [
+                1251,
+                4054
+              ],
+              [
+                1799,
+                5545
+              ],
+              [
+                2266,
+                7210
+              ]
+            ]
+          },
+          {
+            "actor": "17af0cb5-e53d-4fc2-a7ca-2222d22d76ee",
+            "kind": "PICKUP",
+            "target": "ddf1527b-9b6b-4662-ac22-9f5daa5a48e4",
+            "reason": "PICKUP_BLOCKED NO_REACHABLE_DROP",
+            "count": 3,
+            "occurrences": [
+              [
+                1253,
+                4063
+              ],
+              [
+                1716,
+                5347
+              ],
+              [
+                2181,
+                6865
+              ]
+            ]
+          },
+          {
+            "actor": "c3a8bc25-d31f-4132-b0a6-8a73ec52db3b",
+            "kind": "HAUL",
+            "target": "general:minecraft:stick",
+            "reason": "APPROACH_INSUFFICIENT_EVIDENCE",
+            "count": 3,
+            "occurrences": [
+              [
+                2146,
+                6772
+              ],
+              [
+                2404,
+                7737
+              ],
+              [
+                2676,
+                8570
+              ]
+            ]
+          }
+        ],
+        "work_time": {
+          "DECISION_QUEUE": 297,
+          "NO_LOCAL_OFFER": 10320,
+          "SCOPE_MISMATCH": 6434,
+          "RECIPE_PENDING": 1546,
+          "UNSUPPORTED_STANCE": 84,
+          "ACTIVE_TASK": 21268,
+          "CANDIDATE_COOLDOWN": 504,
+          "MATERIAL_PENDING": 30,
+          "SUPPORT_PENDING": 1075,
+          "NO_MISSION": 42
+        },
+        "work_time_actor_coverage": 16,
+        "work_time_first_last": {
+          "27f1108a-e031-4c7d-b7a7-699ddc2337aa": [
+            1,
+            2601
+          ],
+          "1f6a57a3-0bf3-4aa3-a730-c154257dd122": [
+            1,
+            2601
+          ],
+          "c3a8bc25-d31f-4132-b0a6-8a73ec52db3b": [
+            1,
+            2601
+          ],
+          "ea53a71e-3698-4c2c-a2e5-452c6536b6be": [
+            1,
+            2601
+          ],
+          "17af0cb5-e53d-4fc2-a7ca-2222d22d76ee": [
+            1,
+            2601
+          ],
+          "6f1c482a-7a8c-4554-afe1-0b57a6d3bb70": [
+            1,
+            2601
+          ],
+          "9eb0ded2-0c99-469b-8b98-852cea28dd1e": [
+            1,
+            2601
+          ],
+          "0e8158f9-c2ee-4a41-8281-c0b1a00a6083": [
+            1,
+            2601
+          ],
+          "141a8202-139b-4096-a676-68407785dd45": [
+            1,
+            2601
+          ],
+          "83fbaf09-e3b6-4075-acbe-71804853b35a": [
+            1,
+            2601
+          ],
+          "b60dd5cc-0c50-48a3-9961-6293c44d78dd": [
+            1,
+            2601
+          ],
+          "c57708af-acfc-418d-822a-15c41f21aa2d": [
+            1,
+            2601
+          ],
+          "f3af6113-3ad3-4572-b3da-6fba6dc371fb": [
+            1,
+            2601
+          ],
+          "adfbb342-f848-4f1e-80ff-3da1ba0c5a08": [
+            1,
+            2601
+          ],
+          "ec5fb3aa-0d39-4d17-af0f-3cd81535fdc5": [
+            1,
+            2601
+          ],
+          "571c2f07-a820-4c7c-9852-35b17b6f0eb8": [
+            1,
+            2601
+          ]
+        },
+        "work_time_reset": [],
+        "native_effect_records": 0,
+        "native_effect_class_counts": null,
+        "observed_acquisition_gain_lower_bound": null,
+        "observed_craft_gains": null,
+        "transfer_event_count": 5,
+        "transfer_examples": [
+          {
+            "line": 6780,
+            "actor": "b60dd5cc-0c50-48a3-9961-6293c44d78dd",
+            "task": "561041c2-fc15-45cf-a11c-7547a95d41d0",
+            "detail": "11, 95, 1 TRANSFER_OBSERVED kind=HAUL target=general:minecraft:stick"
+          },
+          {
+            "line": 6848,
+            "actor": "ea53a71e-3698-4c2c-a2e5-452c6536b6be",
+            "task": "18350d57-ad7a-4fd3-9a9a-8cd13749962c",
+            "detail": "9, 95, -1 TRANSFER_OBSERVED kind=HAUL target=general:minecraft:stick"
+          },
+          {
+            "line": 6878,
+            "actor": "571c2f07-a820-4c7c-9852-35b17b6f0eb8",
+            "task": "288324f6-7d5d-4e27-98d9-58a79d6b06c3",
+            "detail": "12, 95, 0 TRANSFER_OBSERVED kind=HAUL target=general:minecraft:stick"
+          },
+          {
+            "line": 7383,
+            "actor": "ec5fb3aa-0d39-4d17-af0f-3cd81535fdc5",
+            "task": "6928719b-c293-49b9-8306-8cfb7b7519c4",
+            "detail": "9, 94, 1 TRANSFER_OBSERVED kind=HAUL target=take:general:minecraft:stick"
+          },
+          {
+            "line": 7756,
+            "actor": "ec5fb3aa-0d39-4d17-af0f-3cd81535fdc5",
+            "task": "b6d1d1d0-7a3a-403d-80e5-03171eff47f7",
+            "detail": "11, 95, 1 TRANSFER_OBSERVED kind=HAUL target=general:minecraft:stick"
+          }
+        ],
+        "facility_and_stock_events": [
+          {
+            "line": 520,
+            "elapsed": 2,
+            "event": "L1_STOCK_STATE",
+            "detail": "15, 99, -8 category=food state=ACQUIRE actual_deficit=64 acquisition_deficit=64 confirmed_free=0 inbound=0 observation_complete=true"
+          },
+          {
+            "line": 521,
+            "elapsed": 2,
+            "event": "L1_STOCK_STATE",
+            "detail": "15, 99, -8 category=materials state=ACQUIRE actual_deficit=16 acquisition_deficit=16 confirmed_free=0 inbound=0 observation_complete=true"
+          },
+          {
+            "line": 522,
+            "elapsed": 2,
+            "event": "L1_STOCK_STATE",
+            "detail": "15, 99, -8 category=minerals state=ACQUIRE actual_deficit=12 acquisition_deficit=12 confirmed_free=0 inbound=0 observation_complete=true"
+          },
+          {
+            "line": 2598,
+            "elapsed": 684,
+            "event": "L1_STOCK_STATE",
+            "detail": "18, 101, -9 category=materials state=DELIVERY_PENDING actual_deficit=16 acquisition_deficit=0 confirmed_free=0 inbound=16 observation_complete=true"
+          },
+          {
+            "line": 4225,
+            "elapsed": 1325,
+            "event": "FACILITY_SHARED",
+            "detail": "10, 96, -3 group=ebea8eb3-307f-44f3-9866-4a7eb09e79a6 role=table site=11, 96, -3"
+          },
+          {
+            "line": 6423,
+            "elapsed": 2051,
+            "event": "FACILITY_SHARED",
+            "detail": "11, 96, -1 group=ebea8eb3-307f-44f3-9866-4a7eb09e79a6 role=general site=11, 95, 0"
+          }
+        ],
+        "state_samples": 0,
+        "full_live_state_samples": 0,
+        "perf_samples": 27,
+        "continuous_population_samples": true,
+        "state_matches_performance": false,
+        "mean_mod_ms": 2.5463703703703704,
+        "evidence_errors": [],
+        "evidence_error_count": 0,
+        "verdict": null,
+        "note": "Triage only. Work-time counters use first/last observed snapshots, not exact effective work. Gain is strict task-boundary observation, not total yield; zero with coverage gaps is not proof of absence. Repeated failures are leads for review, not proof of identical conditions. World and server elapsed clocks anchored separately. No causal or acceptance pass."
+      },
+      "comparability": "UNVERIFIED; equal elapsed time only. Agent must check seed, terrain, versions, config and coverage before causal claims."
+    }
+  ]
+}

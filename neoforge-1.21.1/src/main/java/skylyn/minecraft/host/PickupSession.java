@@ -17,7 +17,7 @@ final class PickupSession implements AutoCloseable {
  private final Map<UUID,String> status=new HashMap<>();
  private record Approach(Object handle,UUID drop,BlockPos station,long expires){}
  private final Map<UUID,Approach> approaches=new HashMap<>();
- private final Map<UUID,Long> roaming=new HashMap<>();
+ private final Map<UUID,Long> roaming=new HashMap<>(),nextApproachProbe=new HashMap<>();
  private final Map<UUID,PickupApproachBudget<BlockPos>> attempts=new HashMap<>();
  private final Map<UUID,Integer> emptyPolls=new HashMap<>(),confirmed=new HashMap<>();
  private final Map<UUID,java.util.function.Predicate<ItemEntity>> limits=new HashMap<>();
@@ -41,8 +41,8 @@ final class PickupSession implements AutoCloseable {
    var caps=budgets.get(j.actor.getUUID());return caps==null?Integer.MAX_VALUE:caps.getOrDefault(e.getUUID(),0);
  }
  private boolean permitted(Job j,ItemEntity e){var f=limits.get(j.actor.getUUID());return allowedQuantity(j,e)>0&&(f==null||f.test(e));}
- private void clearApproach(SkyLynMod.Actor a){var x=approaches.remove(a.getUUID());if(x!=null)move.stopOwned(a,x.handle());}
- void stop(SkyLynMod.Actor a){clearApproach(a);roaming.remove(a.getUUID());attempts.remove(a.getUUID());limits.remove(a.getUUID());stationLimits.remove(a.getUUID());budgets.remove(a.getUUID());emptyPolls.remove(a.getUUID());confirmed.remove(a.getUUID());var removed=jobs.remove(a.getUUID());if(removed!=null)removed.process.cancel(tick,"STOPPED");var f=pending.remove(a.getUUID());if(f!=null)f.cancel(true);status.put(a.getUUID(),"STOPPED");}
+ private void clearApproach(SkyLynMod.Actor a){var x=approaches.remove(a.getUUID());if(x!=null){move.stopOwned(a,x.handle());nextApproachProbe.remove(a.getUUID());}}
+ void stop(SkyLynMod.Actor a){clearApproach(a);roaming.remove(a.getUUID());nextApproachProbe.remove(a.getUUID());attempts.remove(a.getUUID());limits.remove(a.getUUID());stationLimits.remove(a.getUUID());budgets.remove(a.getUUID());emptyPolls.remove(a.getUUID());confirmed.remove(a.getUUID());var removed=jobs.remove(a.getUUID());if(removed!=null)removed.process.cancel(tick,"STOPPED");var f=pending.remove(a.getUUID());if(f!=null)f.cancel(true);status.put(a.getUUID(),"STOPPED");}
  boolean active(SkyLynMod.Actor a){return jobs.containsKey(a.getUUID());}
  CapabilityProcess process(SkyLynMod.Actor a){var j=jobs.get(a.getUUID());return j==null?null:j.process;}
  boolean ownsProcess(SkyLynMod.Actor a,CapabilityProcess p){return p!=null&&process(a)==p;}
@@ -139,9 +139,10 @@ final class PickupSession implements AutoCloseable {
      actual>0?"PARTIAL_CONFIRMED amount="+actual+" reason="+reason:reason);
  }
  private void observe(Job j){
-   var drops=new ArrayList<PickupAdvisor.Drop>();
+   var drops=new ArrayList<PickupAdvisor.Drop>();boolean probedApproach=false;
    int inspected=0;
    for(var e:j.actor.level().getEntitiesOfClass(ItemEntity.class,j.actor.getBoundingBox().inflate(1.5),x->x.isAlive()&&!x.hasPickUpDelay()&&key(x).equals(j.item))){
+     if(allowedQuantity(j,e)<=0||!permitted(j,e))continue;
      if(inspected++>=32)break;
      if(!eligible(j,e))continue;
      drops.add(new PickupAdvisor.Drop(e.getUUID(),key(e),e.getItem().getCount(),j.actor.distanceToSqr(e)));
@@ -150,29 +151,35 @@ final class PickupSession implements AutoCloseable {
      var candidates=new ArrayList<ItemEntity>();
      int scanned=0;
      for(var e:j.actor.level().getEntitiesOfClass(ItemEntity.class,j.actor.getBoundingBox().inflate(8),x->x.isAlive()&&!x.hasPickUpDelay()&&key(x).equals(j.item))){
+       if(allowedQuantity(j,e)<=0||j.actor.distanceToSqr(e)>=64||!permitted(j,e))continue;
        if(scanned++>=32)break;
-       if(j.actor.distanceToSqr(e)<64&&unrestricted(e)&&permitted(j,e)&&j.actor.hasLineOfSight(e))candidates.add(e);
+       if(!j.actor.hasLineOfSight(e)||!unrestricted(e))continue;
+       candidates.add(e);
      }
      candidates.sort(Comparator.comparingDouble(e->j.actor.distanceToSqr(e)));
      var budget=attempts.get(j.actor.getUUID());
      // Try another stand or another authorized drop; never repeat an already attempted stand.
-     if(budget!=null)for(var e:candidates.stream().limit(4).toList()){
+     if(budget!=null&&tick>=nextApproachProbe.getOrDefault(j.actor.getUUID(),0L)){
+       nextApproachProbe.put(j.actor.getUUID(),tick+5);probedApproach=true;
+       for(var e:candidates.stream().filter(e->budget.hasAttempts(e.getUUID())).limit(4).toList()){
        var current=j.actor.blockPosition();
        var approach=move.approachDrop(j.actor,e,q->budget.mayTry(e.getUUID(),q,current)&&stationLimits.getOrDefault(j.actor.getUUID(),x->true).test(q));
        if(approach.isEmpty())continue;
        var result=approach.get();
        if(!budget.record(e.getUUID(),result.station(),current)){move.stopOwned(j.actor,result.handle());continue;}
        approaches.put(j.actor.getUUID(),new Approach(result.handle(),e.getUUID(),result.station(),tick+200));status.put(j.actor.getUUID(),"APPROACHING");return;
+       }
      }
    }
    if(drops.isEmpty()&&limits.containsKey(j.actor.getUUID())&&!move.active(j.actor)&&!approaches.containsKey(j.actor.getUUID())){
      boolean settling=false;int inspectedDelayed=0;
      for(var e:j.actor.level().getEntitiesOfClass(ItemEntity.class,j.actor.getBoundingBox().inflate(8),x->x.isAlive()&&x.hasPickUpDelay()&&key(x).equals(j.item))){
+       if(allowedQuantity(j,e)<=0||j.actor.distanceToSqr(e)>64||!permitted(j,e))continue;
        if(inspectedDelayed++>=24)break;
-       if(j.actor.distanceToSqr(e)<=64&&unrestricted(e)&&permitted(j,e)&&j.actor.hasLineOfSight(e)){settling=true;break;}
+       if(j.actor.hasLineOfSight(e)&&unrestricted(e)){settling=true;break;}
      }
      if(settling){status.put(j.actor.getUUID(),"WAITING_NATIVE_PICKUP_DELAY");emptyPolls.remove(j.actor.getUUID());return;}
-     if(emptyPolls.merge(j.actor.getUUID(),1,Integer::sum)>=16){endScoped(j,"NO_REACHABLE_DROP");return;}
+     if(probedApproach&&emptyPolls.merge(j.actor.getUUID(),1,Integer::sum)>=16){endScoped(j,"NO_REACHABLE_DROP");return;}
    }else if(!drops.isEmpty())emptyPolls.remove(j.actor.getUUID());
    var q=new PickupAdvisor.Query(j.actor.getUUID(),j.epoch,tick,j.item,drops);
    if(!drops.isEmpty())pending.put(q.actor(),CompletableFuture.completedFuture(new Reply(q.actor(),q.epoch(),PickupAdvisor.choose(q))));

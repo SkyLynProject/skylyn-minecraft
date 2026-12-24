@@ -8,6 +8,11 @@ public final class CollectiveWorkAdvisorSmoke {
   var opening=coverage(16,0,0,0,false,0);
   var known=coverage(16,24,6,3,true,3000);
   assert opening.basic()==4&&opening.iron()==0&&opening.armed()==4&&opening.survey()==4;
+  assert upgradeCoverage(opening,true,true,true)==1;
+  assert upgradeCoverage(opening,false,true,true)==0;
+  assert upgradeCoverage(opening,true,false,true)==0;
+  assert upgradeCoverage(opening,true,true,false)==0;
+  assert upgradeCoverage(known,true,true,true)==known.iron();
   assert known.basic()>opening.basic()&&known.iron()>0&&known.armed()>opening.armed()&&known.survey()<opening.survey();
   var shared=Map.of("materials",2,"food",0);
   var inbound=Map.of("materials",10);

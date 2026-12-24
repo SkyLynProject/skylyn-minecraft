@@ -1,0 +1,86 @@
+[2512月2026 02:13:43.453] [main/INFO] [cpw.mods.modlauncher.Launcher/MODLAUNCHER]: ModLauncher running: args [--launchTarget, forgeserver, --fml.neoForgeVersion, 21.1.251, --fml.fmlVersion, 4.0.44, --fml.mcVersion, 1.21.1, --fml.neoFormVersion, 20240808.144430, nogui]
+[2512月2026 02:13:43.457] [main/INFO] [cpw.mods.modlauncher.Launcher/MODLAUNCHER]: JVM identified as Alibaba OpenJDK 64-Bit Server VM 21.0.8.0.8
+[2512月2026 02:13:43.459] [main/INFO] [cpw.mods.modlauncher.Launcher/MODLAUNCHER]: ModLauncher 11.0.5+main.901c6ea8 starting: java version 21.0.8.0.8 by Alibaba; OS Windows 11 arch amd64 version 10.0
+[2512月2026 02:13:43.651] [main/INFO] [net.neoforged.fml.loading.ImmediateWindowHandler/]: ImmediateWindowProvider not loading because launch target is forgeserver
+[2512月2026 02:13:43.740] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=union:/E:/Projects/skylyn-minecraft/s01f-field/suite/fixtures/n16-r1/libraries/net/fabricmc/sponge-mixin/0.15.2+mixin.0.8.7/sponge-mixin-0.15.2+mixin.0.8.7.jar%2373!/ Service=ModLauncher Env=SERVER
+[2512月2026 02:13:44.173] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "server-1.21.1-20240808.144430-srg.jar" [locator: production server provider +net.neoforged:neoforge:21.1.251:server]
+[2512月2026 02:13:44.204] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "neoforge-21.1.251-universal.jar" [locator: PathBasedLocator[name=neoforge, paths=[libraries\net\neoforged\neoforge\21.1.251\neoforge-21.1.251-universal.jar]], reader: mod manifest]
+[2512月2026 02:13:44.212] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "skylyn-minecraft-neoforge-0.4.0-alpha.22.jar" [locator: {mods folder locator at E:\Projects\skylyn-minecraft\s01f-field\suite\fixtures\n16-r1\mods}, reader: mod manifest]
+[2512月2026 02:13:44.313] [main/INFO] [net.neoforged.fml.loading.moddiscovery.locators.JarInJarDependencyLocator/]: Found 2 dependencies adding them to mods collection
+[2512月2026 02:13:44.313] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found gamelibrary file "mixinextras-neoforge-0.5.3.jar" [parent: neoforge-21.1.251-universal.jar, locator: jarinjar, reader: mod manifest]
+[2512月2026 02:13:44.313] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found library file "net.neoforged.neoforge-coremods-21.1.251.jar" [parent: neoforge-21.1.251-universal.jar, locator: jarinjar, reader: mod manifest]
+[2512月2026 02:13:44.314] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/]: 
+     Mod List:
+		Name Version (Mod Id)
+
+		Minecraft 1.21.1 (minecraft)
+		NeoForge 21.1.251 (neoforge)
+		SkyLyn Minecraft 0.4.0-alpha.22 (skylyn_minecraft)
+[2512月2026 02:13:44.937] [main/INFO] [cpw.mods.modlauncher.LaunchServiceHandler/MODLAUNCHER]: Launching target 'forgeserver' with arguments [nogui]
+[2512月2026 02:13:46.848] [main/WARN] [oshi.driver.windows.perfmon.PerfmonDisabled/]: Invalid registry value type detected for PerfOS counters. Should be REG_DWORD. Ignoring: HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\PerfOS\Performance\Disable Performance Counters.
+[2512月2026 02:13:47.274] [main/INFO] [MixinExtras|Service/]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.3).
+[2512月2026 02:13:53.776] [modloading-worker-0/INFO] [net.neoforged.neoforge.common.NeoForgeMod/NEOFORGE-MOD]: NeoForge mod loading, version 21.1.251, for MC 1.21.1
+[2512月2026 02:13:54.305] [main/INFO] [com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService/]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, name=PROD]
+[2512月2026 02:13:54.373] [main/WARN] [net.minecraft.server.packs.VanillaPackResourcesBuilder/]: Assets URL 'union:/E:/Projects/skylyn-minecraft/s01f-field/suite/fixtures/n16-r1/libraries/net/minecraft/server/1.21.1-20240808.144430/server-1.21.1-20240808.144430-srg.jar%23118!/assets/.mcassetsroot' uses unexpected schema
+[2512月2026 02:13:54.374] [main/WARN] [net.minecraft.server.packs.VanillaPackResourcesBuilder/]: Assets URL 'union:/E:/Projects/skylyn-minecraft/s01f-field/suite/fixtures/n16-r1/libraries/net/minecraft/server/1.21.1-20240808.144430/server-1.21.1-20240808.144430-srg.jar%23118!/data/.mcassetsroot' uses unexpected schema
+[2512月2026 02:13:55.444] [main/INFO] [net.minecraft.server.Main/]: No existing world data, creating new world
+[2512月2026 02:13:56.463] [main/INFO] [net.minecraft.world.item.crafting.RecipeManager/]: Loaded 1290 recipes
+[2512月2026 02:13:56.707] [main/INFO] [net.minecraft.advancements.AdvancementTree/]: Loaded 1399 advancements
+[2512月2026 02:13:57.154] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Starting minecraft server version 1.21.1
+[2512月2026 02:13:57.155] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Loading properties
+[2512月2026 02:13:57.156] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Default game type: SURVIVAL
+[2512月2026 02:13:57.156] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Generating keypair
+[2512月2026 02:13:57.222] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Starting Minecraft server on 127.0.0.1:25576
+[2512月2026 02:13:57.427] [Server thread/INFO] [net.minecraft.server.network.ServerConnectionListener/]: Using default channel type
+[2512月2026 02:13:57.546] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Preparing level "world"
+[2512月2026 02:14:00.410] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Preparing start region for dimension minecraft:overworld
+[2512月2026 02:14:00.465] [Worker-Main-1/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 2%
+[2512月2026 02:14:00.919] [Worker-Main-15/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 2%
+[2512月2026 02:14:01.461] [Worker-Main-12/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 2%
+[2512月2026 02:14:01.914] [Worker-Main-2/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 18%
+[2512月2026 02:14:02.413] [Worker-Main-31/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 22%
+[2512月2026 02:14:03.004] [Worker-Main-31/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 22%
+[2512月2026 02:14:03.415] [Worker-Main-16/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 51%
+[2512月2026 02:14:03.939] [Worker-Main-9/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 79%
+[2512月2026 02:14:04.006] [Server thread/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Time elapsed: 3594 ms
+[2512月2026 02:14:04.007] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Done (6.501s)! For help, type "help"
+[2512月2026 02:14:04.063] [Server thread/INFO] [net.neoforged.neoforge.server.permission.PermissionAPI/]: Successfully initialized permission handler neoforge:default_handler
+[2512月2026 02:14:04.152] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_MEMORY loaded groups=0 historical_only=true
+[2512月2026 02:14:04.196] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: SkyLyn S01-F / 0.4.0-alpha.22; integrated stability field candidate
+[2512月2026 02:14:05.656] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Marked 25 chunks in Overworld from [-4, 16] to [0, 20] to be force loaded
+[2512月2026 02:14:06.320] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_CATALOG builds=1 table=887 personal=357 unchanged=false revision=d803680d-f6d8-4a39-871e-32591ddba87c
+[2512月2026 02:14:09.107] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":100}
+[2512月2026 02:14:09.175] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_FIELD_START stage=S01-F version=0.4.0-alpha.22 requested=16 profile=FULL radius=24 origin=-32, 63, 288 dimension=minecraft:overworld server_tick=101 snapshot=true
+[2512月2026 02:14:09.179] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: SkyLyn S01-F spawned 0/16 working actors; profile=FULL; work radius=24; use designated fresh land
+[2512月2026 02:14:14.107] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":200}
+[2512月2026 02:14:19.107] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":300}
+[2512月2026 02:14:24.107] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":400}
+[2512月2026 02:14:29.106] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":500}
+[2512月2026 02:14:34.106] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":600}
+[2512月2026 02:14:39.106] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":700}
+[2512月2026 02:14:44.106] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":800}
+[2512月2026 02:14:49.107] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":900}
+[2512月2026 02:14:54.107] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":1000}
+[2512月2026 02:14:59.106] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":1100}
+[2512月2026 02:15:04.106] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":1200}
+[2512月2026 02:15:09.107] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":1300}
+[2512月2026 02:15:14.106] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":1400}
+[2512月2026 02:15:19.107] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":1500}
+[2512月2026 02:15:24.106] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":1600}
+[2512月2026 02:15:29.106] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":1700}
+[2512月2026 02:15:34.107] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":1800}
+[2512月2026 02:15:39.106] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":1900}
+[2512月2026 02:15:44.107] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":2000}
+[2512月2026 02:15:49.106] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":2100}
+[2512月2026 02:15:54.106] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":2200}
+[2512月2026 02:15:59.106] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":2300}
+[2512月2026 02:16:04.106] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":2400}
+[2512月2026 02:16:09.108] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":2500}
+[2512月2026 02:16:14.106] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":2600}
+[2512月2026 02:16:19.107] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":2700}
+[2512月2026 02:16:24.106] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":2800}
+[2512月2026 02:16:29.106] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":2900}
+[2512月2026 02:16:34.106] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":3000}
+[2512月2026 02:16:39.107] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":3100}
+[2512月2026 02:16:44.106] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":3200}
+[2512月2026 02:16:49.107] [Server thread/INFO] [SkyLynMinecraft/]: SKYLYN_STATE {"groups":[],"actors":[],"schema":1,"server_tick":3300}

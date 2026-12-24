@@ -1,0 +1,42 @@
+{
+  "task": "SkyLyn-Minecraft S01-F 实机研究",
+  "generated": "2026-12-25",
+  "version_under_test": "0.4.0-alpha.22 (S01-F)",
+  "baseline": "0.4.0-alpha.16 (AR4-14J)",
+  "build": {
+    "gate": "PASS (core 178/178, host_build PASS, jar PASS)",
+    "jar_sha256": "614638e6cbaf007117e611ead998bf8de1b361726eb0caedde7f1cadca29bb5e",
+    "receipt": "s01f-field/build-receipt.json"
+  },
+  "old_build": {
+    "gate": "PASS",
+    "jar_sha256": "9df9f62bb051385fc6af2d55267f59bade3d8358d8fad5aac7a556950155a777",
+    "receipt": "s01f-field/old14j-build-receipt.json"
+  },
+  "run": {
+    "mode": "manual dedicated server (16 FULL, 24000 ticks)",
+    "seed": 7142026, "origin": [-224, -160], "snapshot": true,
+    "ticks_observed": [100, 24200], "actors_alive_end": "16/16", "errors": 0,
+    "server_log": "s01f-field/s01f-run/server.log"
+  },
+  "archive": [
+    "s01f-field/REPORT.zh.md",
+    "s01f-field/FINDINGS.json",
+    "s01f-field/MANIFEST.json",
+    "s01f-field/SHA256SUMS.txt",
+    "s01f-field/build-receipt.json",
+    "s01f-field/old14j-build-receipt.json",
+    "s01f-field/suite/suite-plan.json",
+    "s01f-field/suite/build.log",
+    "s01f-field/s01f-run/server.log",
+    "s01f-field/s01f-run/debug.log",
+    "s01f-field/s01f-run/state.jsonl",
+    "s01f-field/s01f-run/effects.jsonl",
+    "s01f-field/s01f-run/server-trimmed.log"
+  ],
+  "notes": [
+    "playability_suite 首次 spawn 0/16 为地形/时序(原点海洋+5s区块未加载)，非 S01-F 回归",
+    "s01_field_review.py 因 32 条 REGISTER 被拒(要求16)，改用自建分析",
+    "旧 AR4-14J 为非受控对照(不同地形/长度)；旧 JAR 已构建可供受控对照"
+  ]
+}

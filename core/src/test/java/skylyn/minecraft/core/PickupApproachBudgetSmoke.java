@@ -7,8 +7,8 @@ public class PickupApproachBudgetSmoke {
    if(b.record(drop,"same","same"))throw new AssertionError("no-op arrival");
    if(!b.record(drop,"a","same")||b.record(drop,"a","same"))throw new AssertionError("duplicate station");
    for(String s:List.of("b","c","d"))if(!b.record(drop,s,"same"))throw new AssertionError();
-   if(b.record(drop,"e","same"))throw new AssertionError("bounded attempts");
-   if(!b.record(UUID.randomUUID(),"a","same"))throw new AssertionError("independent drop");
+   if(b.hasAttempts(drop)||b.record(drop,"e","same"))throw new AssertionError("bounded attempts");
+   if(!b.hasAttempts(UUID.randomUUID())||!b.record(UUID.randomUUID(),"a","same"))throw new AssertionError("independent drop");
    var fresh=new PickupApproachBudget<String>();
    if(!fresh.record(drop,"a","same"))throw new AssertionError("fresh pickup job");
    var bounded=new PickupApproachBudget<String>();

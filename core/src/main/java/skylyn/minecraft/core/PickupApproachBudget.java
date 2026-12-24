@@ -11,6 +11,10 @@ public final class PickupApproachBudget<T> {
    var sites=tried.get(drop);
    return sites==null?tried.size()<MAX_DROPS:sites.size()<MAX_STATIONS&&!sites.contains(station);
  }
+ public boolean hasAttempts(UUID drop){
+   var sites=tried.get(drop);
+   return sites==null?tried.size()<MAX_DROPS:sites.size()<MAX_STATIONS;
+ }
  public boolean record(UUID drop,T station,T current){
    if(!mayTry(drop,station,current))return false;
    return tried.computeIfAbsent(drop,k->new HashSet<>()).add(station);

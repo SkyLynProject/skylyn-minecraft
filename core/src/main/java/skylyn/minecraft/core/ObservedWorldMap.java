@@ -27,6 +27,17 @@ public final class ObservedWorldMap {
  private final LinkedHashMap<Cell,Long> surveyed=new LinkedHashMap<>();
  public ObservedWorldMap(int cap){if(cap<64||cap>65536)throw new IllegalArgumentException();this.cap=cap;}
  private static <K,V> void bounded(LinkedHashMap<K,V> m,K key,V v,int cap){m.remove(key);m.put(key,v);while(m.size()>cap)m.remove(m.keySet().iterator().next());}
+ /** Recent resource facts use insertion-ordered maps. A full cache may
+  * evict an old hint but must not reject a newly observed legal source.
+  * Older evidence cannot replace a newer observation of the same cell. */
+ public static <K,V> boolean rememberRecent(Map<K,V> facts,K key,V value,int limit,java.util.function.ToLongFunction<V> time){
+   if(limit<1)throw new IllegalArgumentException("capacity");
+   var old=facts.get(key);
+   if(old!=null&&time.applyAsLong(old)>time.applyAsLong(value))return false;
+   facts.remove(key);facts.put(key,value);
+   while(facts.size()>limit)facts.remove(facts.keySet().iterator().next());
+   return true;
+ }
  public record Observation(boolean newCell,boolean newResidentSector,boolean newDiscoveredSector){
    public Observation(boolean newCell,boolean newResidentSector){this(newCell,newResidentSector,false);}
  }
@@ -107,9 +118,12 @@ public final class ObservedWorldMap {
  }
  public List<Frontier> frontiers(Cell origin,long now,int limit){return frontiers(origin,now,limit,c->true);}
  public List<Frontier> frontiers(Cell origin,long now,int limit,java.util.function.Predicate<Cell> within){
+   return frontiers(origin,now,limit,within,c->true);
+ }
+ public List<Frontier> frontiers(Cell origin,long now,int limit,java.util.function.Predicate<Cell> within,java.util.function.Predicate<Cell> eligible){
    if(limit<=0)return List.of();
    var ranked=stands.entrySet().stream().filter(e->now>=e.getValue()&&now-e.getValue()<=1200&&retry(e.getKey(),now))
-    .map(e->e.getKey()).filter(within).filter(p->Math.abs((long)p.y()-origin.y())<=4)
+    .map(e->e.getKey()).filter(within).filter(eligible).filter(p->Math.abs((long)p.y()-origin.y())<=4)
     .filter(p->distance2(p,origin)>=9&&distance2(p,origin)<=144)
     .map(p->new Frontier(p,unknown(p,within),0)).filter(f->f.unknown()>=4)
     .map(f->new Frontier(f.cell(),f.unknown(),f.unknown()*1.8-Math.sqrt(distance2(f.cell(),origin))*.45))

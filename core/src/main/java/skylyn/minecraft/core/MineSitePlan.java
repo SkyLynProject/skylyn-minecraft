@@ -34,6 +34,13 @@ public final class MineSitePlan {
    return next().filter(cell::equals).isPresent()&&cells.contains(cell.offset(0,1,0))&&
      completedStands().stream().noneMatch(c->c.offset(0,-1,0).equals(cell));
  }
+ /** Active unbuilt intent and actual completed return geometry differ.
+  * A stopped project must not fence untouched mineral sources forever. */
+ public boolean reserves(Cell cell){
+   return !terminal()&&cells.contains(cell)
+     ||EngineeringKnowledge.returnClearance(completedStands()).contains(cell)
+     ||completedStands().stream().anyMatch(p->p.offset(0,-1,0).equals(cell));
+ }
  public boolean completed(){return !blocked&&progress==cells.size();}
  public void block(){blocked=true;}
 }

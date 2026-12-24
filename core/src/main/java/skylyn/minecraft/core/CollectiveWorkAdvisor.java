@@ -17,6 +17,13 @@ public final class CollectiveWorkAdvisor {
    int priority=Math.min(94,68+(!waterKnown?12:0)+(mapCells<members*96?8:0)+(mineralSites==0?4:0));
    return new Coverage(basic,iron,armed,survey,priority);
  }
+ /** A useful stone-tier upgrade opportunity need not wait until an iron
+  * deposit has already been discovered. Keep original evidence-driven iron
+  * coverage, and at most one initial upgrade opportunity from known stone
+  * and a real crafting service. This is a local strategy, not a quota. */
+ public static int upgradeCoverage(Coverage base,boolean basicReady,boolean observedStone,boolean tableReady){
+   return Math.max(base.iron(),basicReady&&observedStone&&tableReady?Math.min(1,base.basic()):0);
+ }
  /** Project only physically held excess that could be delivered; never a spendable inventory.
   * Personal reserves, reserved warehouse stock and hypothetical production are excluded by caller. */
  public static Map<String,Integer> projected(Map<String,Integer> shared,Map<String,Integer> inbound){

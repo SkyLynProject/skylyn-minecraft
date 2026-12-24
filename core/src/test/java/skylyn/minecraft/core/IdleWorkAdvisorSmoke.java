@@ -6,7 +6,9 @@ public final class IdleWorkAdvisorSmoke {
    assert reconcile(1,10,false,false,false,true)==Action.KEEP;
    assert reconcile(2,20,false,false,false,true)==Action.RELEASE;
    assert reconcile(4,40,false,false,false,false)==Action.KEEP;
-   assert reconcile(5,50,false,false,false,false)==Action.RELEASE;
+   assert reconcile(5,50,false,false,false,false)==Action.KEEP;
+   assert reconcile(40,600,false,false,false,false)==Action.KEEP;
+   assert reconcile(5,50,false,false,false,true)==Action.RELEASE;
    assert reconcile(5,100,true,false,false,true)==Action.WAIT;
    assert reconcile(5,200,true,false,false,true)==Action.RELEASE;
    assert reconcile(5,39,false,true,false,true)==Action.WAIT;

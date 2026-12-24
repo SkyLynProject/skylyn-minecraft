@@ -32,7 +32,7 @@ def preflight(template,output,seed,ticks,heap,port,repeats,x=0,z=0,actor_counts=
     if actor_counts not in ("all","1","4,16","4","16"):raise ValueError("Invalid actor counts")
     selected={1,4,16} if actor_counts=="all" else {int(n) for n in actor_counts.split(",")}
     cases=[{"actors":n,"repeat":r} for r in range(1,repeats+1) for n in ((1,4,16) if r%2 else (4,16,1)) if n in selected]
-    return {**info,"output":str(out),"seed":seed,"ticks":ticks,"heap_gb":heap,"port":port,"repeats":repeats,"cases":cases,"origin":[x,z],"version":VERSION,"standard":"AR4-14J-16" if actor_counts=="16" else "legacy-explicit"}
+    return {**info,"output":str(out),"seed":seed,"ticks":ticks,"heap_gb":heap,"port":port,"repeats":repeats,"cases":cases,"origin":[x,z],"version":VERSION,"standard":"S01-16" if actor_counts=="16" else "legacy-explicit"}
 
 def create_fixture(plan,folder,jar):
     folder=pathlib.Path(folder)
@@ -139,7 +139,7 @@ def main():
             and row["sample_metrics"]["organization"]["group_workload_missing_samples"]==0 for row in result["cases"])
         result["all_integration_receipts_consistent"]=len(result["cases"])==len(plan["cases"]) and all(
             row.get("settlement_evidence",{}).get("diagnostic_error_count")==0 and
-            (plan["standard"]!="AR4-14J-16" or row.get("integration_audit",{}).get("status")=="OBSERVED")
+            (plan["standard"]!="S01-16" or row.get("integration_audit",{}).get("status")=="OBSERVED")
             for row in result["cases"])
         result["note"]="Runtime/evidence coverage only. Missing ability evidence stays NOT_OBSERVED, never an autonomy pass. The standard uses 16 Actors; explicit legacy scale runs are not acceptance evidence."
         save()

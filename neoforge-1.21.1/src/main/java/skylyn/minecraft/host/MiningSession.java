@@ -72,6 +72,11 @@ final class MiningSession implements AutoCloseable {
  boolean assignEscapeGeometry(SkyLynMod.Actor a,BlockPos p,java.util.function.BooleanSupplier permitted){
    return assign(a,p,skylyn.minecraft.core.ToolAdvisor.Policy.delegated(),false,false,true,true,permitted);
  }
+ static boolean supportedTool(net.minecraft.world.item.ItemStack stack){
+   return !stack.isEmpty()&&skylyn.minecraft.core.ToolAdvisor.supportedVanillaTool(
+     BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace().equals("minecraft"),
+     stack.isEnchanted(),stack.getCount(),stack.isDamageableItem(),stack.getMaxDamage()-stack.getDamageValue());
+ }
  private boolean assign(SkyLynMod.Actor a,BlockPos p,skylyn.minecraft.core.ToolAdvisor.Policy policy,boolean support,boolean clearance,boolean excavation,boolean geometryOnly,java.util.function.BooleanSupplier permitted){
    stop(a);
    if(!(a.level() instanceof ServerLevel l)||!l.hasChunkAt(p))return false;
@@ -84,8 +89,7 @@ final class MiningSession implements AutoCloseable {
      var candidates=new ArrayList<skylyn.minecraft.core.ToolAdvisor.Tool>();
      for(int i=0;i<36;i++){
        var stack=a.inventory().toolAt(i);
-       if(stack.isEmpty()||!stack.isDamageableItem())continue;
-       if(!BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace().equals("minecraft")||stack.isEnchanted()||stack.getCount()!=1)continue;
+       if(!supportedTool(stack))continue;
        if(!state.requiresCorrectToolForDrops()&&stack.getDestroySpeed(state)<=1)continue;
        candidates.add(new skylyn.minecraft.core.ToolAdvisor.Tool(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),i,stack.getDestroySpeed(state),!state.requiresCorrectToolForDrops()||stack.isCorrectToolForDrops(state),stack.getMaxDamage()-stack.getDamageValue(),true));
      }
@@ -171,6 +175,17 @@ final class MiningSession implements AutoCloseable {
          result.contains("UNKNOWN")||result.contains("UNCONFIRMED")||result.contains("UNVERIFIED")?CapabilityProcess.State.UNCONFIRMED:CapabilityProcess.State.BLOCKED;
        j.process.finish(tick,outcome,outcome==CapabilityProcess.State.OBSERVED?1:0,result);
        jobs.remove(id);progress.remove(id);claims.release(j.claim);statuses.put(id,result);
+       // A diagnostic failure must not change the completed native receipt.
+       if(Boolean.getBoolean("skylyn.research.snapshot"))try{
+         String toolKey=j.slot<0?"hand":BuiltInRegistries.ITEM.getKey(j.tool.getItem()).toString();
+         var afterTool=j.slot<0?net.minecraft.world.item.ItemStack.EMPTY:j.actor.inventory().toolAt(j.slot);
+         int remainingBefore=j.slot<0?0:j.tool.getMaxDamage()-j.tool.getDamageValue();
+         int remainingAfter=afterTool.isEmpty()?0:Math.max(0,afterTool.getMaxDamage()-afterTool.getDamageValue());
+         SkyLynMod.LOG.info("SKYLYN_MINE_RESULT actor="+id+" process="+j.process.snapshot().id()+" site="+j.pos.toShortString()
+           +" block="+BuiltInRegistries.BLOCK.getKey(j.original.getBlock())+" tool="+toolKey+" durability_before="+remainingBefore
+           +" durability_after="+remainingAfter+" elapsed="+p.elapsed()+" outcome="+outcome+" detail="+result
+           +" drop_observed="+hasDropObservation(j.actor,j.process));
+       }catch(RuntimeException ignored){/* diagnostics only */}
        }catch(RuntimeException ex){terminal(j,CapabilityProcess.State.UNCONFIRMED,"EXECUTION_ERROR_EFFECT_UNKNOWN");}
      }else statuses.put(id,"MINING ticks="+p.elapsed());
    }

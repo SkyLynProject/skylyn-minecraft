@@ -54,7 +54,7 @@ def observe(lines):
         if row["actor"] in expected:counts.update(classify(row))
     audit=integrate(lines)
     review=[]
-    if not config:review.append("one matching AR4-14J start marker with research snapshot enabled required")
+    if not config:review.append("one matching current-version start marker with research snapshot enabled required")
     if not members:review.append("expected exactly 16 distinct FULL members in one group")
     if longest<24000:review.append("continuous matched 24000-tick state/performance window not observed")
     if invalid:review.append("invalid/duplicate native evidence")

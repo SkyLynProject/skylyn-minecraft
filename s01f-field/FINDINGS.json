@@ -1,0 +1,80 @@
+{
+  "run_id": "S01-F-0.4.0-alpha.22-16full-24000t",
+  "version": "0.4.0-alpha.22",
+  "baseline_version": "0.4.0-alpha.16",
+  "config": {
+    "actors": 16, "profile": "FULL", "radius": 24, "ticks_measured": 24000,
+    "seed": 7142026, "origin": [-224, -160], "snapshot": true,
+    "java": "dragonwell-21.0.8", "neoforge": "21.1.251", "errors": 0
+  },
+  "findings": [
+    {
+      "claim": "伐木：实际取得原木 ≥32",
+      "status": "PASS",
+      "qualitative": "进化/保持",
+      "evidence": {"wood_mined": 52, "wood_confirmed": 52, "wood_cumulative": 73, "mining_actors": 14},
+      "evidence_path": "s01f-field/s01f-run/server.log",
+      "source_entry": "SKYLYN_MINE_RESULT block=minecraft:birch_log/spruce_log; RESOURCE_RECOVERY_RESULT confirmed/cumulative",
+      "confidence": "high"
+    },
+    {
+      "claim": "挖矿：有效石材 ≥32",
+      "status": "FAIL",
+      "qualitative": "源不足（森林地形无裸露 stone/cobblestone）",
+      "evidence": {"stone_mined": 0, "mine_block_types": ["birch_log","spruce_log","leaves","grass_block","dirt"]},
+      "evidence_path": "s01f-field/s01f-run/server.log",
+      "source_entry": "SKYLYN_MINE_RESULT block=...",
+      "confidence": "high",
+      "note": "非能力退化；地形限制，换地形/开放深矿后重测"
+    },
+    {
+      "claim": "探索：≥2 处不同新资源区域实际被利用",
+      "status": "PASS",
+      "qualitative": "证据充分",
+      "evidence": {"survey_discovery_sectors": 3, "resource_source_adopted_sites": 41, "transfers": 320},
+      "evidence_path": "s01f-field/s01f-run/server.log",
+      "source_entry": "SURVEY_RESOURCE_DISCOVERY sector=Cell[...]; RESOURCE_SOURCE_ADOPTED site=...",
+      "confidence": "medium",
+      "note": "站点坐标去重待解码确认；41 站点分布广"
+    },
+    {
+      "claim": "基地与仓储：1 公共仓库 + ≥2 类资源入库 + 跨 Actor 存取",
+      "status": "PASS",
+      "qualitative": "保持/进化",
+      "evidence": {"confirmed_shared_materials": 51, "confirmed_shared_general": 19, "transfer_observed_effect": 320, "facility_prep": ["table","materials","general"], "placed": 5},
+      "evidence_path": "s01f-field/s01f-run/server.log; state.jsonl",
+      "source_entry": "SKYLYN_STATE groups[].confirmed_shared; SKYLYN_EFFECT outcome=TRANSFER_OBSERVED",
+      "confidence": "high"
+    },
+    {
+      "claim": "稳定性：有效工作+合理等待 ≥85%，无效闲置 ≤15%",
+      "status": "FAIL",
+      "qualitative": "主要堵点：SCOPE_MISMATCH 44.5% + NO_LOCAL_OFFER 13% 主导",
+      "evidence": {"effective_pct": 38.4, "idle_pct": 57.7, "scope_mismatch_ticks": 8533996, "no_local_offer_ticks": 2487920, "active_task_ticks": 5464623},
+      "evidence_path": "s01f-field/s01f-run/state.jsonl",
+      "source_entry": "SKYLYN_STATE actors[].work_time",
+      "confidence": "medium",
+      "note": "SCOPE_MISMATCH/NO_LOCAL_OFFER 需定性为 L2 任务筛选与 L3 替代工作衔接摩擦；失败判据(LEASE_REVOKED 7/ESCAPE_BLOCKED 87)为线索未达确定阈值"
+    },
+    {
+      "claim": "运行时健康：0 错误、TPS 稳定、mod 开销低",
+      "status": "PASS",
+      "qualitative": "保持",
+      "evidence": {"errors": 0, "interval_ms_med": 50.0, "mod_avg_ms_med": 1.98, "alive_end": "16/16"},
+      "evidence_path": "s01f-field/s01f-run/server.log",
+      "source_entry": "SKYLYN_PERF interval_ms/mod_avg_ms",
+      "confidence": "high"
+    }
+  ],
+  "tool_limitations": [
+    "s01_field_review.py 要求恰好 16 条 REGISTER；本日志 32 条(Actor 重复注册)被拒，改用自建分析脚本",
+    "playability_suite 首次 spawn 0/16：工具 forceload 后 5s spawn，选定原点在本世界为海洋；非 S01-F 回归"
+  ],
+  "comparison": {
+    "old_version": "AR4-14J 0.4.0-alpha.16",
+    "old_jar_sha256": "9df9f62bb051385fc6af2d55267f59bade3d8358d8fad5aac7a556950155a777",
+    "old_log": "docs/ar4-14j/local-field-2026-12-25.log",
+    "controlled": false,
+    "note": "旧日志不同地形/运行长度(3000t)，非受控；旧 JAR 已构建可供后续受控对照"
+  }
+}

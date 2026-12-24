@@ -5,18 +5,25 @@ import java.util.*;
 public final class ResourceRecovery {
  private final Map<UUID,Integer> pending=new LinkedHashMap<>();
  private int recovered;
- private final Set<UUID> seen=new HashSet<>();
+ private final Set<UUID> seen=new HashSet<>(),deferred=new HashSet<>();
  public boolean add(UUID drop,int observed){
    Objects.requireNonNull(drop);
    if(observed<=0||pending.size()>=32||seen.contains(drop))return false;
    seen.add(drop);pending.put(drop,Math.min(16,observed));return true;
  }
  public Map<UUID,Integer> pending(){return Map.copyOf(pending);}
+ /** Unrecovered identities survive a productive intermediate slice.
+  * Do not repeatedly chase them between every two cuts. A later final
+  * recovery after more work can reconsider their actual live positions. */
+ public Map<UUID,Integer> freshPending(){
+   var out=new LinkedHashMap<>(pending);deferred.forEach(out::remove);return Map.copyOf(out);
+ }
+ public void deferPending(){deferred.addAll(pending.keySet());}
  public int recovered(){return recovered;}
  public int allowance(){return Math.max(0,16-recovered);}
  public void closeSlice(int confirmed){
    if(confirmed<0||confirmed>allowance()||confirmed>pending.values().stream().mapToInt(Integer::intValue).sum())throw new IllegalArgumentException();
-   recovered+=confirmed;pending.clear();
+   recovered+=confirmed;pending.clear();deferred.clear();
  }
  /** Exact native transfers retain outstanding identities after a partial slice. */
  public void closeSliceExact(Map<UUID,Integer> confirmed){
@@ -30,9 +37,10 @@ public final class ResourceRecovery {
    confirmed.forEach((id,n)->pending.computeIfPresent(id,(k,v)->v==n?null:v-n));
  }
  /** Ends this local recovery attempt, without asserting that unresolved drops disappeared. */
- public void discardPending(){pending.clear();}
+ public void discardPending(){pending.clear();deferred.clear();}
  public boolean shouldRecover(int removedSincePickup,boolean onPlatform){
-   return allowance()>0&&!onPlatform&&!pending.isEmpty()&&(removedSincePickup>=2||pending.values().stream().mapToInt(Integer::intValue).sum()>=allowance());
+   var fresh=freshPending();
+   return allowance()>0&&!onPlatform&&!fresh.isEmpty()&&(removedSincePickup>=2||fresh.values().stream().mapToInt(Integer::intValue).sum()>=allowance());
  }
- public void reset(){pending.clear();seen.clear();recovered=0;}
+ public void reset(){pending.clear();seen.clear();deferred.clear();recovered=0;}
 }

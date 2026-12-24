@@ -9,6 +9,14 @@ public final class PickupAdvisor {
    public Query{Objects.requireNonNull(actor);Objects.requireNonNull(item);drops=List.copyOf(drops);}
  }
  public record Intent(UUID actor,long epoch,long expires,UUID drop,String item){}
+ /** Distances refer to the actual visible drop and proposed safe stand,
+  * not an estimated inventory effect. A nearer stand can expose a direct
+  * pickup pose that cannot be seen from the current hillside position. */
+ public static boolean approachProgress(double currentSquared,double proposedSquared){
+   return Double.isFinite(currentSquared)&&Double.isFinite(proposedSquared)
+     &&currentSquared>=0&&proposedSquared>=0
+     &&Math.sqrt(currentSquared)-Math.sqrt(proposedSquared)>=0.75;
+ }
  public static Optional<Intent> choose(Query q){
    return q.drops().stream().filter(d->d.item().equals(q.item())&&d.distanceSquared()<=2.25)
      .min(Comparator.comparingDouble(Drop::distanceSquared).thenComparing(Drop::id))

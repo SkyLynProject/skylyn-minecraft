@@ -1,0 +1,55 @@
+{
+  "version": "0.4.0-alpha.16",
+  "mode": "MANUAL_OBSERVATION_ONLY",
+  "start_markers": [
+    {
+      "stage": "AR4-14J",
+      "version": "0.4.0-alpha.16",
+      "requested": "16",
+      "profile": "FULL",
+      "radius": "24",
+      "origin": "-32,",
+      "dimension": "minecraft:overworld",
+      "server_tick": "500",
+      "snapshot": "true"
+    }
+  ],
+  "registered": 16,
+  "matching_samples": 20,
+  "longest_matched_ticks": 1900,
+  "matched_end_tick": 2500,
+  "effect_records": 471,
+  "classified_observations": {
+    "gathering": 39,
+    "crafting": 68,
+    "facility_placement": 3
+  },
+  "evidence_errors": [],
+  "integration_audit": {
+    "status": "OBSERVED",
+    "events": {
+      "L1_STOCK_STATE": 5,
+      "L1_RELAY_POLICY": 1,
+      "FORESTRY_PROJECT_BEGIN": 43,
+      "FORESTRY_PROJECT_RESULT": 58,
+      "FORESTRY_REMOVAL_SETTLED": 130,
+      "FORESTRY_PICKUP_SETTLED": 68,
+      "FORESTRY_PROJECT_REATTACHED": 16,
+      "L1_MISSION_RETAINED": 3
+    },
+    "receipt_count": 198,
+    "project_count": 43,
+    "completed": 12,
+    "active_at_end": 1,
+    "errors": [],
+    "reviews": [],
+    "note": "Whole-log consistency only; active end-of-window work is not a failure or acceptance. Missing observations do not prove absence of an ability."
+  },
+  "review": [
+    "continuous matched 24000-tick state/performance window not observed"
+  ],
+  "status": "REVIEW_REQUIRED",
+  "autonomy_pass": null,
+  "non_regression_pass": null,
+  "note": "Manual log is not a source-locked automated suite. Classified effects cover the supplied whole log, not just the matched window; counts are observations, not quantities or proof of causality."
+}

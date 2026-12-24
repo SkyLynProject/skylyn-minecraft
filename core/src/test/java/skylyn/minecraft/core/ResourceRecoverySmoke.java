@@ -10,6 +10,19 @@ public final class ResourceRecoverySmoke {
    r.closeSlice(15);assert r.allowance()==0;
    boolean rejected=false;try{r.closeSlice(1);}catch(IllegalArgumentException e){rejected=true;}assert rejected;
    r.reset();assert r.recovered()==0&&r.allowance()==16;
+   // A partially collected ground slice retains exact identities while
+   // the same tree continues, without chasing them on every new cut.
+   var oldDrop=UUID.randomUUID();var freshDrop=UUID.randomUUID();
+   assert r.add(oldDrop,3);
+   r.closeSliceExact(Map.of(oldDrop,1));r.deferPending();
+   assert r.pending().get(oldDrop)==2&&r.freshPending().isEmpty();
+   assert !r.shouldRecover(2,false);
+   assert r.add(freshDrop,2)&&r.shouldRecover(2,false);
+   assert r.freshPending().equals(Map.of(freshDrop,2));
+   r.closeSliceExact(Map.of(freshDrop,2));
+   assert r.pending().equals(Map.of(oldDrop,2));
+   r.closeSliceExact(Map.of(oldDrop,2));assert r.recovered()==5;
+   r.reset();
    var l=new WorkDirector.Ledger();
    var offer=new WorkDirector.Offer(WorkDirector.Kind.ACQUIRE,"tree",10,1,true,true);
    var other=new WorkDirector.Offer(WorkDirector.Kind.PICKUP,"drop",10,1,true,true);

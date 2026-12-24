@@ -9,7 +9,10 @@ public final class IdleWorkAdvisor {
    if(checks<0||waitAge<0)throw new IllegalArgumentException();
    if(pendingHeat)return Action.WAIT; // native output must remain bound to its owner
    if(pendingMaterial&&waitAge<200||pendingRecipe&&waitAge<40)return Action.WAIT;
-   if(checks>=5||alternative&&checks>=2)return Action.RELEASE;
+   // A count of unsuccessful queries is not a replacement job. Keep the
+   // current goal while its local conditions are investigated; a separate
+   // task boundary may still close a completed, invalid or exhausted goal.
+   if(alternative&&checks>=2)return Action.RELEASE;
    return Action.KEEP;
  }
  /** Short opportunity to consume an already submitted advice result before

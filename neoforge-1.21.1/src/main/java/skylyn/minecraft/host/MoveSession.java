@@ -93,6 +93,13 @@ final class MoveSession implements AutoCloseable {
        ||state.is(net.minecraft.world.level.block.Blocks.POWDER_SNOW)
        ||state.getFluidState().is(FluidTags.LAVA)||state.getFluidState().is(FluidTags.WATER);
  }
+ /** Same collision and hazard semantics as native movement, reused for
+  * auditing already-observed mine return geometry. No hidden ore discovery. */
+ static boolean mineBodyClear(ServerLevel l,BlockPos p){
+   if(!known(l,p))return false;
+   var state=l.getBlockState(p);
+   return clearBody(l,p,state)&&state.getFluidState().isEmpty()&&!hazardous(state);
+ }
  private static boolean visibleCell(SkyLynMod.Actor a,ServerLevel l,BlockPos p){
    if(!known(l,p))return false;
    var from=a.blockPosition();
@@ -290,16 +297,37 @@ final class MoveSession implements AutoCloseable {
    var threats=observeHostiles(level,actor,null);if(threats.saturated())return Optional.empty();
    var sources=threatSources(threats.hostiles(),actor);
    var stands=new ArrayList<BlockPos>();
-   for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++)for(int dy=-1;dy<=1;dy++){
+   for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++)for(int dy=-2;dy<=2;dy++){
      var q=drop.blockPosition().offset(dx,dy,dz);
      double x=q.getX()+.5-drop.getX(),y=q.getY()-drop.getY(),z=q.getZ()+.5-drop.getZ();
      if(x*x+y*y+z*z>2.25||q.equals(actor.blockPosition())||!admissibleStation.test(q)
          ||!destinationAvailable(actor,q)||!supported(actor.blockPosition(),q)||!stand(level,q)||!visibleCell(actor,level,q)||!outsideThreats(q,sources))continue;
      stands.add(q);
    }
-   stands.sort(Comparator.comparingDouble(q->actor.blockPosition().distSqr(q)));
+   // Prefer poses with pickup margin, not just the nearest grid cell:
+   // a character arriving near a cell edge may still be outside pickup reach.
+   stands.sort(Comparator.comparingDouble((BlockPos q)->Vec3.atBottomCenterOf(q).distanceToSqr(drop.position())+0.08*actor.blockPosition().distSqr(q))
+     .thenComparingLong(BlockPos::asLong));
    for(var best:stands.stream().limit(4).toList())if(start(actor,level,best,null))
      return Optional.of(new DropApproach(jobs.get(actor.getUUID()),best.immutable()));
+   // No directly observable pickup station. Try a visible, safe intermediate
+   // stand that makes real geometric progress toward this same visible drop.
+   // Native navigation must still find and execute a legal route. No swimming,
+   // teleporting, hidden-state search, or change to the actual pickup radius.
+   var origin=actor.blockPosition();double before=actor.distanceToSqr(drop);
+   var intermediate=new ArrayList<BlockPos>();
+   for(int dx=-3;dx<=3;dx++)for(int dz=-3;dz<=3;dz++)for(int dy=-2;dy<=2;dy++){
+     var q=origin.offset(dx,dy,dz);
+     if(q.equals(origin)||!PickupAdvisor.approachProgress(before,Vec3.atBottomCenterOf(q).distanceToSqr(drop.position())))continue;
+     intermediate.add(q);
+   }
+   intermediate.sort(Comparator.comparingDouble((BlockPos q)->Vec3.atBottomCenterOf(q).distanceToSqr(drop.position())+0.08*origin.distSqr(q))
+     .thenComparingLong(BlockPos::asLong));
+   for(var best:intermediate.stream().limit(48).filter(q->admissibleStation.test(q)&&destinationAvailable(actor,q)
+       &&supported(origin,q)&&stand(level,q)&&visibleCell(actor,level,q)&&outsideThreats(q,sources)).limit(4).toList())if(start(actor,level,best,null)){
+     SkyLynMod.LOG.info("SKYLYN_PICKUP_APPROACH actor="+actor.getUUID()+" drop="+drop.getUUID()+" method=visible_intermediate station="+best.toShortString());
+     return Optional.of(new DropApproach(jobs.get(actor.getUUID()),best.immutable()));
+   }
    return Optional.empty();
  }
  Optional<Object> retreatOwned(SkyLynMod.Actor actor,boolean projectile){

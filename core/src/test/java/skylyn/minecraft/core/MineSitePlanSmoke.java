@@ -15,6 +15,16 @@ public final class MineSitePlanSmoke{
    for(int i=2;i<6;i++)assert p.observed(p.id(),p.cells().get(i),true);
    assert p.terminal()&&p.progress()==6;
    var q=new MineSitePlan(entrance,0,-1);q.block();assert q.terminal()&&q.next().isEmpty();
+   var stairs=new MineSitePlan(entrance,1,0,true);
+   var unfinished=stairs.cells().get(8);
+   assert stairs.reserves(unfinished);
+   for(int i=0;i<3;i++)assert stairs.observed(stairs.id(),stairs.cells().get(i),true);
+   var completeStand=stairs.service();
+   stairs.block();
+   assert !stairs.reserves(unfinished);
+   assert stairs.reserves(completeStand)&&stairs.reserves(completeStand.offset(0,-1,0));
+   assert stairs.reserves(completeStand.offset(0,2,0));
+   assert stairs.removed()==3&&!stairs.completed();
    System.out.println("PASS: exact excavation order, project identity, observed removal, service stand and stop");
  }
 }

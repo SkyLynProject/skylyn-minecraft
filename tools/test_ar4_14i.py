@@ -35,7 +35,7 @@ class IntegrationTest(unittest.TestCase):
             (t/"eula.txt").write_text("eula=true")
             plan=preflight(t,p/"out",71,24000,4,25575,3)
             self.assertEqual(plan["cases"],[{"actors":16,"repeat":i} for i in range(1,4)])
-            self.assertEqual(plan["standard"],"AR4-14J-16")
+            self.assertEqual(plan["standard"],"S01-16")
             self.assertEqual(len(preflight(t,p/"out",71,24000,4,25575,1,actor_counts="all")["cases"]),3)
     def test_source_digest_and_removed_class(self):
         self.assertNotIn("core/ProjectActionPermit",REQUIRED_CLASSES)
@@ -48,7 +48,7 @@ class IntegrationTest(unittest.TestCase):
             a=source_fingerprint(p);(host/"build.gradle").write_text("modified")
             self.assertNotEqual(a,source_fingerprint(p))
     def test_standard_gate_fail_closed(self):
-        plan={"version":"test","standard":"AR4-14J-16","ticks":24000,"cases":[{"actors":16,"repeat":1}]}
+        plan={"version":"test","standard":"S01-16","ticks":24000,"cases":[{"actors":16,"repeat":1}]}
         fp={"scheme":"skylyn-build-input-v1","sha256":"a"*64,"files":1}
         build={"version":"test","host_build":"PASS","jar":"PASS","rebuilt":True,"jar_sha256":"a","inputs_before":fp,"inputs_after":dict(fp)}
         row={"case":plan["cases"][0],"exit_code":0,"integration_audit":{"status":"OBSERVED","errors":[],"reviews":[]},

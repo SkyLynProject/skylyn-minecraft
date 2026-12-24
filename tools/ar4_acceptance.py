@@ -10,7 +10,7 @@ def assess(plan,results,build):
     if build.get("host_build")!="PASS" or build.get("jar")!="PASS" or results.get("build_exit")!=0:
         findings.append("native build/JAR gate not passed")
     before=build.get("source_before",{});after=build.get("source_after",{})
-    modern=plan.get("standard")=="AR4-14J-16"
+    modern=plan.get("standard") in {"AR4-14J-16","S01-16"}
     if modern:
         inputs=build.get("inputs_before",{})
         if not (inputs==build.get("inputs_after") and inputs.get("scheme")=="skylyn-build-input-v1"
