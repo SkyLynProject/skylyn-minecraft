@@ -141,7 +141,7 @@ public final class SkyLynMod {
  private void commands(RegisterCommandsEvent e){
    e.getDispatcher().register(Commands.literal("skylyn").requires(s->s.hasPermission(2))
      .then(Commands.literal("version").executes(c->{
-       c.getSource().sendSuccess(()->Component.literal("SkyLyn AR4-09 / 0.4.0-alpha.9; action economics and durable engineering experience candidate"),false);
+       c.getSource().sendSuccess(()->Component.literal("SkyLyn AR4-10 / 0.4.0-alpha.10; AR4 integration and acceptance candidate"),false);
        return 1;
      }))
      .then(Commands.literal("cx0").requires(c->Boolean.getBoolean("skylyn.research.cx0")&&c.hasPermission(2))
@@ -638,7 +638,7 @@ public final class SkyLynMod {
      }
    }
    final int actual=spawned;
-   source.sendSuccess(()->Component.literal("SkyLyn AR4-09 spawned "+actual+"/"+requested+" working actors; profile="+profile+"; work radius="+radius+"; use designated fresh land"),false);
+   source.sendSuccess(()->Component.literal("SkyLyn AR4-10 spawned "+actual+"/"+requested+" working actors; profile="+profile+"; work radius="+radius+"; use designated fresh land"),false);
    return actual;
  }
  private void attributes(EntityAttributeCreationEvent e){e.put(ACTOR.get(),Mob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,0.32).add(Attributes.ATTACK_DAMAGE,2.0).build());}

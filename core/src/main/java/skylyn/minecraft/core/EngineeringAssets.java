@@ -27,6 +27,7 @@ public final class EngineeringAssets {
   * documented road; returns the asset identity on first observed use by actor. */
  public Optional<UUID> roadUse(Cell floor,UUID actor,long now){
    Objects.requireNonNull(actor);
+   if(!intact(Kind.ROAD,floor,now))return Optional.empty();
    for(var a:assets.values())if(a.kind()==Kind.ROAD&&state(a.id(),floor,now)==State.INTACT){
      var u=users.computeIfAbsent(a.id(),k->new LinkedHashSet<>());
      transitions.merge(a.id(),1L,(x,y)->Math.min(1_000_000L,x+y));
@@ -49,7 +50,9 @@ public final class EngineeringAssets {
  }
  public void restoreHistory(Collection<Asset> list){
    if(!assets.isEmpty()||list.size()>MAX_ASSETS)throw new IllegalArgumentException();
-   for(var a:list)if(assets.putIfAbsent(a.id(),a)!=null)throw new IllegalArgumentException("duplicate asset");
+   var checked=new LinkedHashMap<UUID,Asset>();
+   for(var a:list)if(checked.putIfAbsent(a.id(),a)!=null)throw new IllegalArgumentException("duplicate asset");
+   assets.putAll(checked);
  }
  public List<Asset> snapshot(){return List.copyOf(assets.values());}
  public boolean observe(UUID id,CellSpec spec,boolean matches,long now){
@@ -68,10 +71,14 @@ public final class EngineeringAssets {
  }
  /** Advisory repair needs only. No permission to replace another's block. */
  public List<CellSpec> maintenance(Asset a,long now){return a.cells().stream().filter(c->state(a.id(),c.cell(),now)==State.CHANGED).toList();}
- public boolean changed(Kind kind,Cell cell,long now){
-   return assets.values().stream().filter(a->a.kind()==kind).anyMatch(a->state(a.id(),cell,now)==State.CHANGED);
+ private State latest(Kind kind,Cell cell,long now){
+   Observation best=null;
+   for(var a:assets.values())if(a.kind()==kind){
+     var o=current.getOrDefault(a.id(),Map.of()).get(cell);
+     if(o!=null&&now>=o.at()&&now-o.at()<=600&&(best==null||o.at()>best.at()||o.at()==best.at()&&o.state()==State.CHANGED))best=o;
+   }
+   return best==null?State.UNKNOWN:best.state();
  }
- public boolean intact(Kind kind,Cell cell,long now){
-   return assets.values().stream().filter(a->a.kind()==kind).anyMatch(a->state(a.id(),cell,now)==State.INTACT);
- }
+ public boolean changed(Kind kind,Cell cell,long now){return latest(kind,cell,now)==State.CHANGED;}
+ public boolean intact(Kind kind,Cell cell,long now){return latest(kind,cell,now)==State.INTACT;}
 }

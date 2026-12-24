@@ -1,3 +1,7 @@
+# AR4-10 / 0.4.0-alpha.10 — 实机验收候选
+
+参见 `docs/ar4-10/README.md`、`docs/ar4-10/FIELD-TEST.md`。核心与工具通过离线回归；完整 NeoForge 构建受阻，尚未完成实机验收。先备份世界。
+
 # M76e / alpha.76.4 — 任务阻塞释放与闲置诊断候选
 
 参见 `M76E-STATUS.md`、`M76E-VALIDATION.txt`。未完成宿主类型编译及实机验证；任务占用率不代表生产效率。

@@ -1,0 +1,9 @@
+{
+  "archive": "skylyn.zip",
+  "sha256": "ac041a6d0412246988c06c7113452b62044d81644be817afced7caf2effefa0c",
+  "canonical": {
+    "CONTRACTS.md": "584305381031347c2fa9c7a19c6baf8a30dc732e32138feff89f8066e9ef8bfc",
+    "INVARIANTS.md": "8526e61cd23d9dd3fbd760b60a4b20cd236cdc88a7c840bfd74ce664730ad44e",
+    "L0-SDK.md": "66ae4faea6c6dd8cc9556b8494561cb9311057f1081a5c57b05c8cf84cde5bd0"
+  }
+}

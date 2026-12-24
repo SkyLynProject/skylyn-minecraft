@@ -1526,7 +1526,8 @@ final class SettlementSession {
    rememberProject(w,g.accessProject,EngineeringAssets.Kind.ROAD);
    rememberProject(w,g.shelterProject,EngineeringAssets.Kind.SHELTER);
    rememberProject(w,g.lightProject,EngineeringAssets.Kind.LIGHT);
-   if(g.baseSite!=null&&walkStand(w,g.baseSite)&&walkSight(w,g.baseSite)&&land(w,g.baseSite)){
+   if(g.baseSite!=null&&walkStand(w,g.baseSite)&&walkSight(w,g.baseSite)&&land(w,g.baseSite)
+       &&w.level.getBlockState(g.baseSite).isAir()&&w.level.getBlockState(g.baseSite.above()).isAir()){
      var c=resourceCell(g.baseSite);
      g.engineering.record(new EngineeringAssets.Asset(engineeringIdentity(g,"base",g.baseSite),EngineeringAssets.Kind.BASE,c,now,false,
        List.of(new EngineeringAssets.CellSpec(c,EngineeringAssets.Requirement.AIR,""),new EngineeringAssets.CellSpec(c.offset(0,1,0),EngineeringAssets.Requirement.AIR,""),new EngineeringAssets.CellSpec(c.offset(0,-1,0),EngineeringAssets.Requirement.STABLE_FLOOR,""))));
@@ -1541,7 +1542,8 @@ final class SettlementSession {
    }
    var mine=g.mineSite;
    if(mine!=null){
-     var stands=mine.completedStands().stream().filter(c->g.mineSupports.contains(c.offset(0,-1,0))).toList();
+     var stands=mine.completedStands().stream().takeWhile(c->g.mineSupports.contains(c.offset(0,-1,0))
+       &&g.excavatedMineCells.contains(c)&&g.excavatedMineCells.contains(c.offset(0,1,0))).toList();
      if(!stands.isEmpty()){
        var cells=new LinkedHashMap<VoxelTerrain.Cell,EngineeringAssets.CellSpec>();
        for(var c:EngineeringKnowledge.returnClearance(stands))if(g.excavatedMineCells.contains(c))cells.put(c,new EngineeringAssets.CellSpec(c,EngineeringAssets.Requirement.AIR,""));
@@ -2968,12 +2970,9 @@ final class SettlementSession {
  }
  private void rememberTravelExperience(Worker w,boolean ok,String outcome){
    if(w.task==null||w.experienceKey==null||w.selected==null||!directedTrip(w.selected)||!live(w)||!processLive(w))return;
-   if(outcome.startsWith("PREEMPTED_BY_")||outcome.contains("AUTHORITY")||outcome.contains("UNKNOWN")||outcome.contains("UNCONFIRMED")||outcome.contains("REVOKED")||outcome.contains("CHANGED"))return;
-   // Only confirmed approach or explicit movement insufficiency; never use
-   // generic task errors or transient claim conflicts as terrain failures.
-   boolean success=ok&&w.verifiedApproach;
-   boolean failure=!ok&&!w.verifiedApproach&&(outcome.contains("INSUFFICIENT_PROGRESS")||outcome.contains("NO_ROUTE")||outcome.contains("APPROACH_FAILED"));
-   if(!success&&!failure)return;
+   var evidence=WorkExperience.movementOutcome(ok,w.verifiedApproach,outcome);
+   if(evidence.isEmpty())return;
+   boolean success=evidence.get();
    long now=w.level.getGameTime(),duration=now-w.task.issued();
    if(w.group.experience.observeCurrent(w.task.id(),w.actor.getUUID(),w.experienceKey,now,duration,success))
      report(w,"SHARED_TRAVEL_EXPERIENCE","purpose="+w.experienceKey.purpose()+" success="+success+" ticks="+duration+" physical_progress="+w.verifiedApproach+" stock_credit=0");
@@ -3483,7 +3482,7 @@ final class SettlementSession {
    var stands=project.completedStands();var body=new HashMap<VoxelTerrain.Cell,Boolean>();var floors=new HashMap<VoxelTerrain.Cell,Boolean>();
    // Only re-check geometry of already observed/built route, not hidden ore.
    for(var c:EngineeringKnowledge.returnClearance(stands)){
-     var q=pos(c);if(known(w,q))body.put(c,w.level.getBlockState(q).isAir()&&land(w,q));
+     var q=pos(c);if(known(w,q)&&w.group.excavatedMineCells.contains(c))body.put(c,w.level.getBlockState(q).isAir()&&land(w,q));
    }
    for(var c:stands){
      var q=pos(c);var floor=q.below();
@@ -3590,7 +3589,7 @@ final class SettlementSession {
      ||EngineeringKnowledge.returnClearance(project.completedStands()).contains(resourceCell(p))
      ||project.completedStands().stream().anyMatch(c->c.offset(0,-1,0).equals(resourceCell(p))));
  }
- private boolean mineTask(Candidate c){return c.offer().kind()==WorkDirector.Kind.ACQUIRE&&c.offer().target().startsWith("mine-project:");}
+ private boolean mineTask(Candidate c){return c!=null&&c.offer().kind()==WorkDirector.Kind.ACQUIRE&&c.offer().target().startsWith("mine-project:");}
  private boolean mineServiceAvailable(Worker w){
    var project=w.group.mineSite;if(project==null)return false;
    var dest=pos(project.service());
@@ -4575,13 +4574,16 @@ final class SettlementSession {
 
    if(w.activeAidDependency!=null)report(w,"AID_DEPENDENCY_RESULT","request="+w.activeAidDependency.request()+" mode="+w.activeAidDependency.step().mode()+" item="+w.activeAidDependency.step().item()+" outcome="+outcome+" confirmed="+ok);
    if(w.selected.offer().kind()==WorkDirector.Kind.SCOUT&&!outcome.startsWith("PREEMPTED_BY_")){
-     if(ordinarySurvey(w.selected)&&w.selected.pos()!=null&&w.phase.equals("SURVEY_SAMPLE")&&w.surveyEvidence!=null&&w.surveyEvidence.samples()>w.surveyArrivalSamples){
+     if(ordinarySurvey(w.selected)&&w.selected.pos()!=null&&w.phase.equals("SURVEY_SAMPLE")&&w.surveyEvidence!=null&&w.surveyEvidence.samples()>w.surveyArrivalSamples
+         &&(ok||outcome.equals("SURVEY_NO_NEW_EVIDENCE")||outcome.equals("SURVEY_MAP_ONLY"))&&processLive(w)){
        w.group.observedMap.surveyed(resourceCell(w.selected.pos()),w.level.getGameTime());
        report(w,"SHARED_SURVEY_PUBLISHED","group="+w.group.id+" sector="+ObservedWorldMap.surveySector(resourceCell(w.selected.pos()))+" focus="+w.surveyEvidence.focus()+" observations="+(w.surveyEvidence.samples()-w.surveyArrivalSamples));
      }
-     if(districtTrip(w.selected)){/* directed logistics does not mark frontier coverage */}
-     else if(ok||outcome.equals("SURVEY_NO_NEW_EVIDENCE")||outcome.equals("SURVEY_MAP_ONLY"))w.group.frontier.surveyed(w.selected.pos(),w.level.getGameTime());
-     else w.group.frontier.blocked(w.selected.pos(),w.level.getGameTime());
+     if(ordinarySurvey(w.selected)&&w.selected.pos()!=null){
+       boolean sampled=w.phase.equals("SURVEY_SAMPLE")&&w.surveyEvidence!=null&&w.surveyEvidence.samples()>w.surveyArrivalSamples;
+       if(sampled&&(ok||outcome.equals("SURVEY_NO_NEW_EVIDENCE")||outcome.equals("SURVEY_MAP_ONLY")))w.group.frontier.surveyed(w.selected.pos(),w.level.getGameTime());
+       else if(!ok)w.group.frontier.blocked(w.selected.pos(),w.level.getGameTime());
+     }
    }
    if(!ok&&(outcome.contains("NO_REACHABLE_DROP")||outcome.contains("APPROACH_TIMEOUT")||outcome.contains("PICKUP_BLOCKED"))){
      if(w.selected.drop()!=null&&w.group.dropRetry.size()<256){

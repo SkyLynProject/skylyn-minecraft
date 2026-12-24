@@ -16,6 +16,8 @@ public final class WorkExperience {
  private final LinkedHashSet<UUID> receipts=new LinkedHashSet<>();
  public boolean observe(UUID task,UUID actor,Key key,long now,long duration,boolean success){
    if(task==null||actor==null||key==null||now<0||duration<1||duration>2400||receipts.contains(task))return false;
+   var prior=samples.get(key);
+   if(prior!=null&&now<prior.at())return false;
    if(historical.remove(key))samples.remove(key);
    var old=recent(key,now).orElse(null);
    if(old!=null&&old.attempts()==16)old=null;
@@ -25,6 +27,17 @@ public final class WorkExperience {
    while(receipts.size()>512)receipts.remove(receipts.iterator().next());
    return true;
  }
+ /** Classifies a confirmed local movement outcome, not permanent reachability.
+  * Missing observation, changed authority and cancellation are not terrain failures. */
+ public static Optional<Boolean> movementOutcome(boolean ok,boolean verifiedApproach,String outcome){
+   Objects.requireNonNull(outcome);
+   if(outcome.startsWith("PREEMPTED_BY_")||outcome.contains("AUTHORITY")||outcome.contains("UNKNOWN")||
+      outcome.contains("UNCONFIRMED")||outcome.contains("REVOKED")||outcome.contains("CHANGED")||outcome.contains("INSUFFICIENT_EVIDENCE"))return Optional.empty();
+   if(ok&&verifiedApproach)return Optional.of(true);
+   if(!ok&&!verifiedApproach&&(outcome.contains("INSUFFICIENT_PROGRESS")||outcome.contains("NO_ROUTE")||
+      outcome.contains("APPROACH_FAILED")||outcome.endsWith("BLOCKED_RETRY_LIMIT")))return Optional.of(false);
+   return Optional.empty();
+ }
  public Optional<Sample> recent(Key key,long now){
    var s=samples.get(key);return s==null||now<s.at()||now-s.at()>FRESH?Optional.empty():Optional.of(s);
  }
@@ -33,8 +46,9 @@ public final class WorkExperience {
   * penalty after restart until fresh native observations have been collected. */
  public void restoreHistory(Collection<Sample> history){
    if(!samples.isEmpty()||history.size()>MAX)throw new IllegalArgumentException();
-   for(var e:history)if(samples.putIfAbsent(e.key(),e)!=null)throw new IllegalArgumentException("duplicate");
-   historical.addAll(samples.keySet());
+   var checked=new LinkedHashMap<Key,Sample>();
+   for(var e:history)if(checked.putIfAbsent(e.key(),e)!=null)throw new IllegalArgumentException("duplicate");
+   samples.putAll(checked);historical.addAll(samples.keySet());
  }
  private final Set<Key> historical=new HashSet<>();
  public Optional<Sample> current(Key key,long now){return historical.contains(key)?Optional.empty():recent(key,now);}

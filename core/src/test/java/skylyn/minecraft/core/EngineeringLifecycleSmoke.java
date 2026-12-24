@@ -67,6 +67,27 @@ public final class EngineeringLifecycleSmoke{
      byte[] corrupt=Files.readAllBytes(file);corrupt[25]^=1;
      try{OrganizationArchive.decode(corrupt);throw new AssertionError("CRC");}catch(IOException expected){}
    }finally{Files.deleteIfExists(file);Files.deleteIfExists(dir);}
-   System.out.println("PASS: scoped economic ranking, measured use, fresh/historic isolation, engineering lifecycle and schema 4");
+   assert WorkExperience.movementOutcome(false,false,"EXPEDITION_BLOCKED_RETRY_LIMIT").orElseThrow()==false;
+   assert WorkExperience.movementOutcome(false,false,"EXPEDITION_INSUFFICIENT_EVIDENCE").isEmpty();
+   assert WorkExperience.movementOutcome(false,false,"AID_AUTHORITY_LOST").isEmpty();
+   assert WorkExperience.movementOutcome(true,true,"DISTRICT_APPROACH").orElseThrow();
+   assert WorkExperience.movementOutcome(true,false,"DISTRICT_APPROACH").isEmpty();
+   assert !exp.observeCurrent(UUID.randomUUID(),peer,key,109,10,true);
+   assert exp.current(key,110).orElseThrow().attempts()==2;
+   var overlap=new EngineeringAssets();overlap.record(asset);
+   var second=new EngineeringAssets.Asset(UUID.randomUUID(),EngineeringAssets.Kind.ROAD,p,101,true,List.of(spec));
+   overlap.record(second);
+   assert overlap.observe(asset.id(),spec,true,110);
+   assert overlap.observe(second.id(),spec,false,120);
+   assert overlap.changed(EngineeringAssets.Kind.ROAD,p,120)&&!overlap.intact(EngineeringAssets.Kind.ROAD,p,120);
+   assert overlap.roadUse(p,actor,120).isEmpty();
+   assert overlap.observe(second.id(),spec,true,121)&&overlap.intact(EngineeringAssets.Kind.ROAD,p,121);
+   var duplicateAssets=new EngineeringAssets();
+   try{duplicateAssets.restoreHistory(List.of(asset,asset));throw new AssertionError("duplicate");}catch(IllegalArgumentException expected){}
+   assert duplicateAssets.snapshot().isEmpty();
+   var duplicateExperience=new WorkExperience();
+   try{duplicateExperience.restoreHistory(List.of(sample,sample));throw new AssertionError("duplicate");}catch(IllegalArgumentException expected){}
+   assert duplicateExperience.snapshot().isEmpty();
+   System.out.println("PASS: scoped economic ranking, measured use, fresh/historic isolation, engineering lifecycle and schema 4, native outcome and overlap regressions");
  }
 }
