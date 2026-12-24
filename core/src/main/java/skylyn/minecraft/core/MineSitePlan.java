@@ -9,13 +9,7 @@ public final class MineSitePlan {
  public MineSitePlan(Cell entrance,int dx,int dz,boolean descending){
    if(Math.abs(dx)+Math.abs(dz)!=1)throw new IllegalArgumentException();
    this.entrance=Objects.requireNonNull(entrance);this.descending=descending;
-   var c=new ArrayList<Cell>();
-   for(int i=1;i<=3;i++){
-     int y=descending?-i:0;
-     if(descending)c.add(entrance.offset(dx*i,y+2,dz*i));
-     c.add(entrance.offset(dx*i,y+1,dz*i));c.add(entrance.offset(dx*i,y,dz*i));
-   }
-   cells=List.copyOf(c);
+   cells=EngineeringTemplates.mineCells(entrance,dx,dz,descending);
  }
  public boolean descending(){return descending;}
  public int removed(){return removed;}
@@ -33,8 +27,13 @@ public final class MineSitePlan {
  public boolean observed(UUID project,Cell cell,boolean removed){if(!id.equals(project)||!removed||!next().filter(cell::equals).isPresent())return false;progress++;this.removed++;return true;}
  /** The next planned cell is actually observed air. Not a removal receipt. */
  public boolean observedAir(UUID project,Cell cell,boolean visibleAir){
-   if(!descending||!id.equals(project)||!visibleAir||!next().filter(cell::equals).isPresent())return false;
+   if(!id.equals(project)||!visibleAir||!next().filter(cell::equals).isPresent())return false;
    progress++;return true;
  }
+ public boolean ownsIncompleteColumn(Cell cell){
+   return next().filter(cell::equals).isPresent()&&cells.contains(cell.offset(0,1,0))&&
+     completedStands().stream().noneMatch(c->c.offset(0,-1,0).equals(cell));
+ }
+ public boolean completed(){return !blocked&&progress==cells.size();}
  public void block(){blocked=true;}
 }

@@ -47,7 +47,7 @@ final class SettlementSession {
   }
   private record Relay(Warehouse from,Warehouse to,HaulTicket ticket,RelayReservations.Lease lease,UUID mission,int baseline){}
  static final class Group {
-   final UUID id;final ServerLevel level;final DelegationProfile profile;final UUID sponsor;final SharedFacilityBoard<BlockPos> board=new SharedFacilityBoard<>();final ExpeditionHints expeditionHints=new ExpeditionHints();MineSitePlan mineSite;final Set<String> mineEntrances=new HashSet<>();final Set<VoxelTerrain.Cell> excavatedMineCells=new HashSet<>();long mineProgressAt;int workRadius=HORIZONTAL;final FacilitySitePlan<BlockPos> facilityPlan=new FacilitySitePlan<>();final ProductionDistricts districts=new ProductionDistricts();
+   final UUID id;final ServerLevel level;final DelegationProfile profile;final UUID sponsor;final SharedFacilityBoard<BlockPos> board=new SharedFacilityBoard<>();final ExpeditionHints expeditionHints=new ExpeditionHints();MineSitePlan mineSite;final Set<String> mineEntrances=new HashSet<>();final Set<VoxelTerrain.Cell> excavatedMineCells=new HashSet<>(),mineSupports=new HashSet<>();long mineProgressAt,mineServiceRetryAt;int workRadius=HORIZONTAL;final FacilitySitePlan<BlockPos> facilityPlan=new FacilitySitePlan<>();final ProductionDistricts districts=new ProductionDistricts();
    final Map<String,Warehouse> warehouses=new HashMap<>();
    Heating heat;UUID aidHeatRequest;UUID furnaceToken;boolean recoveryEnabled,archiveRestored;final Set<UUID> recoveryDeferred=new HashSet<>();String toolRevision="";List<String> pickOutputs=List.of();
    FacilityCommitment facilityTasks; final SettlementCommitments commitments=new SettlementCommitments();final MaterialDemandBoard materialDemands=new MaterialDemandBoard();EngineeringProject accessProject,shelterProject,lightProject;WorkshopShelter.Plan shelterPlan;boolean standaloneShelter;long lightPlanAt=-100,lightProgressAt;int roadRounds;final Set<VoxelTerrain.Cell> roadHistory=new HashSet<>();long shelterPlanAt=-100,shelterProgressAt;boolean accessTerminalReported;long accessAuditAt=-100;
@@ -55,7 +55,7 @@ final class SettlementSession {
    final WarehouseLedger stock=new WarehouseLedger();final OrganizationKnowledge knowledge=new OrganizationKnowledge();final RelayReservations relayLocks=new RelayReservations();final Map<UUID,Integer> emptySlots=new HashMap<>();final Map<UUID,WarehouseCapacityAdvisor.Capacity> capacities=new HashMap<>();List<RelayAdvisor.Proposal> relayAdvice=List.of();PlayerAidRequest aidRequest;UUID aidExpiryReported;long lastAidInteraction=-100;Map<String,Integer> aidFloor=Map.of();final FarmLedger<BlockPos> farm=new FarmLedger<>();
    final ContextJournal context=new ContextJournal();final FrontierMemory<BlockPos> frontier=new FrontierMemory<>(2048);final TravelMemory<BlockPos> travel=new TravelMemory<>(4096,12);List<ContextJournal.Opportunity> opportunities=List.of();final Set<String> reviewed=new HashSet<>();
    final Map<BlockPos,Long> water=new LinkedHashMap<>(),seeds=new LinkedHashMap<>();
-   BlockPos anchor,memoryAnchor,baseSite;boolean cx0,cx4,cx5;SettlementSpaceAdvisor.Layout layout;Set<VoxelTerrain.Cell> layoutStands=Set.of();long layoutAt=-100,facilityPlanAt=-100,baseSearchAt=-1;int layoutProbe;WorldMemory.Key memoryKey;String foodRevision="";List<String> foodOutputs=List.of();Map<String,Integer> foodEffects=Map.of();RecipeNeedAdvisor.Index foodIndex;
+   BlockPos anchor,memoryAnchor,baseSite;boolean cx0,cx4,cx5;SettlementSpaceAdvisor.Layout layout;EngineeringTemplates.BasePlan baseTemplate;Set<VoxelTerrain.Cell> layoutStands=Set.of();long layoutAt=-100,facilityPlanAt=-100,baseSearchAt=-1;int layoutProbe,templateProbe;WorldMemory.Key memoryKey;String foodRevision="";List<String> foodOutputs=List.of();Map<String,Integer> foodEffects=Map.of();RecipeNeedAdvisor.Index foodIndex;
    final Map<UUID,Long> playerAccess=new HashMap<>();final Set<UUID> saturatedStores=new HashSet<>();int desiredPlots,foodNeed,materialNeed,mineralNeed,memberCount,heldSeeds,sharedSeeds;
    List<Goal> goals=List.of();boolean bucketReady;BlockPos irrigationBasin;OpportunityWindow<BlockPos> irrigationWindow;final Map<BlockPos,Long> irrigationRetry=new HashMap<>();final Set<BlockPos> irrigationSites=new HashSet<>();long portfolioRevision;long planned=-100,lastWorkload=-100;boolean planDirty=true,explorationPressure;int surveyLimit=1,toolGap,toolInbound;Map<String,Integer> inbound=Map.of(),confirmedShared=Map.of();CollectiveWorkAdvisor.Coverage coverage;
    final Map<UUID,Long> seenDrops=new LinkedHashMap<>(),dropRetry=new LinkedHashMap<>();
@@ -72,7 +72,7 @@ final class SettlementSession {
    final SkyLynMod.Actor actor;final ServerLevel level;final BlockPos home;long expires;final Group group;
    // Per-registration identities: a new grant must never revive an earlier placement proposal.
    final UUID interactionGeneration=UUID.randomUUID(),interactionEpoch=UUID.randomUUID();
-   long lastAssetAt=-100,lastAssetReport=-100,lastMinePlanning=-100;
+   long lastAssetAt=-100,lastAssetReport=-100,lastMinePlanning=-100,lastMineBlockedReport=-100;
    UUID sharedDiscoveryObserver;long sharedDiscoveryAt;
    FacilityIntent facilityIntent;MissionIntent intent;int tableHeld;
    final Map<String,Long> cooldown=new HashMap<>();final Map<BlockPos,Integer> traffic=new LinkedHashMap<>();
@@ -510,6 +510,12 @@ final class SettlementSession {
        return sourceRow;
      }).toList());
      group.put("shelter_project_present",g.shelterProject!=null);
+     if(g.baseTemplate!=null){
+       int matched=0;
+       for(var e:g.baseTemplate.slots().entrySet())if(g.board.site(e.getKey()).filter(pos(e.getValue())::equals).isPresent())matched++;
+       group.put("base_template",Map.of("id","starter_base","rotation",g.baseTemplate.rotation(),"slots",g.baseTemplate.slots().size(),"registered_matched",matched));
+     }
+     group.put("mine_support_cells",g.mineSupports.size());
      group.put("road_rounds",g.roadRounds);
      group.put("road_history_cells",g.roadHistory.size());
      if(g.lightProject!=null){
@@ -787,7 +793,9 @@ final class SettlementSession {
      if(w.task!=null&&w.harvestProcess!=null&&w.phase.equals("MINING")&&(!processLive(w)||w.activeResourcePos==null||!resourceSurfaceSafe(w,w.activeResourcePos))){
        finish(w,false,"RESOURCE_PROCESS_AUTHORITY_LOST");continue;
      }
-     if(w.task!=null&&w.activeResourcePos!=null&&(w.phase.equals("MINING")||w.phase.equals("RESOURCE_APPROACH")||w.phase.equals("SUPPORT_ASCEND"))&&(!land(w,w.activeResourcePos)||!resourceSurfaceSafe(w,w.activeResourcePos))){
+     if(w.task!=null&&w.activeResourcePos!=null&&(w.phase.equals("MINING")||w.phase.equals("RESOURCE_APPROACH")||w.phase.equals("SUPPORT_ASCEND"))
+       &&!(w.selected!=null&&mineTask(w.selected)&&w.phase.equals("MINING")&&w.miningProcess!=null&&w.miningProcess.snapshot().state()==CapabilityProcess.State.OBSERVED)
+       &&(!land(w,w.activeResourcePos)||!resourceSurfaceSafe(w,w.activeResourcePos))){
        finish(w,false,"RESOURCE_LAND_REVOKED");continue;
      }
      if(w.task!=null&&w.selected.pos()!=null&&w.selected.offer().kind()!=WorkDirector.Kind.SCOUT&&!(w.harvestProcess!=null&&w.batchRemoved>0)&&!land(w,w.selected.pos())){
@@ -1036,6 +1044,10 @@ final class SettlementSession {
  private BlockPos mapProbe(Worker w,BlockPos origin,int index){
    var g=w.group;var center=g.baseSite==null?g.anchor:g.baseSite;
    if(center!=null&&origin.distSqr(center)<=100&&index<4){
+     if(index<2&&g.baseSite!=null&&!g.cx0){
+       var candidates=EngineeringTemplates.probes(resourceCell(center),g.baseTemplate);
+       if(!candidates.isEmpty())return pos(candidates.get(Math.floorMod(g.templateProbe++,candidates.size())));
+     }
      int q=Math.floorMod(g.layoutProbe++,15*15*3);
      int dx=q%15-7,dz=q/15%15-7,dy=q/225==0?0:q/225==1?-1:1;
      return center.offset(dx,dy,dz);
@@ -1740,7 +1752,9 @@ final class SettlementSession {
  private boolean districtDestinationLive(Worker w,Goal goal,BlockPos dest){
    if(dest==null||!inside(w,dest)||!currentObjective(w,goal)||!w.group.profile.permits(goal))return false;
    if(goal.key().equals("SUPPLY:minerals")&&w.group.mineSite!=null&&!w.group.mineSite.terminal()){
-     return dest.equals(pos(w.group.mineSite.service()))&&supports(w,Blocks.STONE.defaultBlockState())&&land(w,dest)&&walkStand(w,dest);
+     return dest.equals(pos(w.group.mineSite.service()))&&supports(w,Blocks.STONE.defaultBlockState())&&land(w,dest)&&walkStand(w,dest)&&mineRouteUsable(w,w.group.mineSite)&&mineServiceAvailable(w)
+       &&w.level.getGameTime()>=w.group.mineServiceRetryAt
+       &&(w.level.getBrightness(LightLayer.BLOCK,dest)>=8||w.level.getBrightness(LightLayer.SKY,dest)>=8);
    }
    if(goal.purpose()==Purpose.FACILITY){
      String item=goal.subject().equals("table")?"minecraft:crafting_table":goal.subject().equals("furnace")?"minecraft:furnace":"minecraft:chest";
@@ -1787,8 +1801,9 @@ final class SettlementSession {
      else if(goal.purpose()==Purpose.CULTIVATE)w.group.farm.snapshot().stream().filter(plot->plot.stage()!=FarmLedger.Stage.PLANTED).map(FarmLedger.Plot::cell).forEach(destinations::add);
      else w.warehouses.values().stream().filter(wh->wh.category().equals(goal.key().equals("SUPPLY:tools")?"general":goal.subject())).map(Warehouse::pos).forEach(destinations::add);
      for(var dest:destinations.stream().sorted(Comparator.comparingDouble(q->q.distSqr(origin))).limit(3).toList()){
-       if(dest.distSqr(origin)<=(goal.purpose()==Purpose.INFRASTRUCTURE?36:4)||!districtDestinationLive(w,goal,dest))continue;
-       var next=nextDistrictLeg(w,dest);if(next==null)continue;
+       boolean mineService=goal.key().equals("SUPPLY:minerals")&&w.group.mineSite!=null&&!w.group.mineSite.terminal()&&dest.equals(pos(w.group.mineSite.service()));
+       if(dest.distSqr(origin)<=(mineService?0:goal.purpose()==Purpose.INFRASTRUCTURE?36:4)||!districtDestinationLive(w,goal,dest))continue;
+       var next=mineService&&dest.distSqr(origin)<=64&&expeditionStand(w,dest)?dest:nextDistrictLeg(w,dest);if(next==null)continue;
        int before=out.size();String target="district-trip:"+goal.key()+":"+dest.asLong()+":"+next.asLong();
        if(!w.directedWork.allowed("district-trip:"+goal.key()+":"+dest.asLong(),w.level.getGameTime()))continue;
        offer(out,w,WorkDirector.Kind.SCOUT,target,next,null,0,85,Math.sqrt(next.distSqr(origin))/8,null,null,true);
@@ -3193,7 +3208,7 @@ final class SettlementSession {
      int gain=c.item()==null?0:Math.max(0,count(CraftBackend.plainStock(w.actor.inventory().stage()),c.item())-w.beforeItem);
      if(c.offer().kind()==WorkDirector.Kind.ACQUIRE)gain=Math.min(gain,w.recovery.recovered());
      if(collectHeat(c))gain=outcome.equals("HEAT_COLLECTED")?c.quantity():0;
-     if(mineTask(c)&&"minecraft:dirt".equals(c.item()))gain=0;
+     if(mineTask(c)&&("minecraft:dirt".equals(c.item())||w.resourceExpected!=null&&w.resourceExpected.is(BlockTags.LEAVES)))gain=0;
      if(gain>0&&scoped(w,g,c)&&c.item()!=null)dependencyGain=gain;
      boolean matching=Objects.equals(g.subject(),o.role());
      credit=switch(g.purpose()){
@@ -3290,22 +3305,84 @@ final class SettlementSession {
    var stands=g.observedMap.stands(now,c->BaseSiteAdvisor.inDistrict(center,c,10));
    var old=g.layout;g.layoutStands=stands;
    g.layout=SettlementSpaceAdvisor.layout(center,stands,facilityCells(g),farmCells(g));g.layoutAt=now;
+   if(g.baseTemplate==null&&!g.cx0){
+     var fixed=intendedFacilityCells(g);var excluded=new HashSet<>(farmCells(g));excluded.addAll(g.excavatedMineCells);excluded.addAll(g.mineSupports);
+     for(var plan:EngineeringTemplates.fit(center,g.layout.connected(),fixed,excluded)){
+       if(plan.slots().values().stream().anyMatch(c->!inside(w,pos(c)))||plan.aisle().stream().anyMatch(c->!inside(w,pos(c))))continue;
+       g.baseTemplate=plan;
+       report(w,"L2_BASE_TEMPLATE_SELECTED","template=starter_base rotation="+plan.rotation()+" center="+g.baseSite.toShortString()+" slots="+plan.slots().size()+" evidence=observed_fit");break;
+     }
+   }
    if(old==null||!old.service().equals(g.layout.service())||!old.disconnected().equals(g.layout.disconnected()))
      report(w,"BASE_LAYOUT","center="+g.baseSite.toShortString()+" connected="+g.layout.connected().size()+" access="+g.layout.access().size()+" warehouse="+g.layout.warehouse().size()+" workshop="+g.layout.workshop().size()+" disconnected="+g.layout.disconnected());
  }
  private static boolean mineStone(BlockState state){return state.is(Blocks.STONE)||state.is(Blocks.DEEPSLATE);}
+ private boolean plannedTerrainCut(Worker w,BlockPos p){
+   if(!land(w,p)||inBase(w,p)||siteFenced(interactionSite(w,p))
+       ||p.equals(w.actor.blockPosition().below())||p.equals(w.actor.blockPosition())||shelterReserved(w,p)||shelterReserved(w,p.above())
+       ||farmNear(w,p,1)||farmNear(w,p.above(),1)||baseAccess(w,p,true)||baseAccess(w,p.above(),true)
+       ||w.group.excavatedMineCells.contains(resourceCell(p))||w.group.mineSupports.contains(resourceCell(p)))return false;
+   var project=w.group.mineSite;
+   if(w.group.excavatedMineCells.contains(resourceCell(p.above()))&&
+       (project==null||!project.ownsIncompleteColumn(resourceCell(p))))return false;
+   if(w.group.facilityPlan.snapshot().values().stream().anyMatch(q->q.distSqr(p)<=4)||w.group.board.snapshot().values().stream().anyMatch(q->q.distSqr(p)<=4))return false;
+   if(w.group.roadHistory.contains(resourceCell(p))||w.group.accessProject!=null&&w.group.accessProject.entries().stream().anyMatch(e->e.work().cell().equals(resourceCell(p))))return false;
+   if(workers.values().stream().anyMatch(x->x.level==w.level&&live(x)&&x.movementDestination!=null&&(x.movementDestination.equals(p)||x.movementDestination.equals(p.above()))))return false;
+   return w.level.getEntities(w.actor,new AABB(p).inflate(.05,1,.05)).stream().noneMatch(e->e instanceof net.minecraft.world.entity.LivingEntity);
+ }
+ private static EngineeringKnowledge.Surface engineeringSurface(BlockState state){
+   if(state.isAir())return EngineeringKnowledge.Surface.AIR;
+   if(state.is(Blocks.DIRT)||state.is(Blocks.GRASS_BLOCK))return EngineeringKnowledge.Surface.SOIL;
+   if(state.is(BlockTags.LEAVES)&&MiningResources.clearance(state))return EngineeringKnowledge.Surface.NATURAL_LEAVES;
+   if(mineStone(state))return EngineeringKnowledge.Surface.ROCK;
+   return EngineeringKnowledge.Surface.OTHER;
+ }
+ private static String mineOutput(BlockState state,boolean descending){
+   String item=MiningResources.mineral(state);
+   if(item!=null)return item;
+   if(descending&&(state.is(Blocks.DIRT)||state.is(Blocks.GRASS_BLOCK)))return "minecraft:dirt";
+   if(descending&&state.is(BlockTags.LEAVES)&&MiningResources.clearance(state))return id(state);
+   return null;
+ }
+ private EngineeringKnowledge.RouteCheck mineRouteCheck(Worker w,MineSitePlan project){
+   var stands=project.completedStands();var body=new HashMap<VoxelTerrain.Cell,Boolean>();var floors=new HashMap<VoxelTerrain.Cell,Boolean>();
+   // Only re-check geometry of already observed/built route, not hidden ore.
+   for(var c:EngineeringKnowledge.returnClearance(stands)){
+     var q=pos(c);if(known(w,q))body.put(c,w.level.getBlockState(q).isAir()&&land(w,q));
+   }
+   for(var c:stands){
+     var q=pos(c);var floor=q.below();
+     if(known(w,q)&&known(w,q.above())&&known(w,floor)){
+       var st=w.level.getBlockState(floor);
+       floors.put(resourceCell(floor),walkStand(w,q)&&land(w,q)&&land(w,floor)&&st.isFaceSturdy(w.level,floor,Direction.UP)&&st.getFluidState().isEmpty()&&!(st.getBlock() instanceof net.minecraft.world.level.block.FallingBlock));
+     }
+   }
+   return EngineeringKnowledge.route(stands,body,floors);
+ }
+ private boolean mineRouteUsable(Worker w,MineSitePlan project){return mineRouteCheck(w,project).state()==EngineeringKnowledge.RouteState.USABLE_GEOMETRY;}
+ private void auditMineRoute(Worker w,MineSitePlan project){
+   var audit=mineRouteCheck(w,project);
+   report(w,"MINE_RETURN_GEOMETRY","project="+project.id()+" state="+audit.state()+" stands="+project.completedStands().size()+" missing="+audit.missing().size()+" blocked="+audit.blocked().size()+" traversal_proven=false");
+   if(audit.state()!=EngineeringKnowledge.RouteState.USABLE_GEOMETRY){project.block();w.group.planDirty=true;}
+   else {
+     w.group.mineSupports.addAll(project.completedStands().stream().map(c->c.offset(0,-1,0)).toList());
+     w.group.excavatedMineCells.addAll(EngineeringKnowledge.returnClearance(project.completedStands()));
+   }
+ }
  private boolean mineCellSafe(Worker w,BlockPos p,BlockPos service){
    if(!land(w,p)||siteFenced(interactionSite(w,p))||!resourceSurfaceSafe(w,p)||!land(w,service)||!walkStand(w,service)||!sight(w,p,false))return false;
    var project=w.group.mineSite;
-   if(project!=null&&project.next().filter(resourceCell(p)::equals).isPresent()){
-     for(var c:project.completedStands()){
-       var q=pos(c);
-       if(q.distSqr(w.actor.blockPosition())<=100&&known(w,q)&&sight(w,q,w.level.getBlockState(q).isAir())&&!walkStand(w,q))return false;
-     }
-   }
-   boolean stairs=project!=null&&project.descending()&&project.next().filter(resourceCell(p)::equals).isPresent();
+   boolean exact=project!=null&&project.next().filter(resourceCell(p)::equals).isPresent();
+   if(exact&&!mineRouteUsable(w,project))return false;
+   boolean stairs=exact&&project.descending();
    var state=w.level.getBlockState(p);
-   if(!(stairs?MiningResources.excavation(state):mineStone(state))||!canMine(w,state))return false;
+   var surface=engineeringSurface(state);
+   if(!stairs&&surface!=EngineeringKnowledge.Surface.ROCK)return false;
+   if(stairs&&!MiningResources.excavation(state))return false;
+   boolean reachable=reach(w,p,false);
+   var advice=EngineeringKnowledge.clear(new EngineeringKnowledge.CellEvidence(surface,true,reachable,canMine(w,state)));
+   if(!canMine(w,state)||!advice.contains(EngineeringKnowledge.Need.CLEAR)&&!advice.contains(EngineeringKnowledge.Need.EXCAVATE)
+       &&!(advice.contains(EngineeringKnowledge.Need.VERIFY)&&!reachable&&surface!=EngineeringKnowledge.Surface.UNKNOWN&&surface!=EngineeringKnowledge.Surface.OTHER))return false;
    int dy=p.getY()-service.getY();if(stairs?dy< -1||dy>1:dy<0||dy>1)return false;
    var floor=stairs?pos(project.sectionStand()).below():p.below(dy+1);
    if(!known(w,floor))return false;
@@ -3318,7 +3395,7 @@ final class SettlementSession {
      var neighbor=w.level.getBlockState(q);
      if(!neighbor.getFluidState().isEmpty()||neighbor.getBlock() instanceof net.minecraft.world.level.block.FallingBlock)return false;
    }
-   if(stairs&&(inBase(w,p)||baseAccess(w,p)||farmNear(w,p,1)||siteFenced(interactionSite(w,p))))return false;
+   if(stairs&&(inBase(w,p)||baseAccess(w,p,true)||farmNear(w,p,1)||siteFenced(interactionSite(w,p))))return false;
    return true;
  }
  private void planMineSite(Worker w){
@@ -3348,8 +3425,8 @@ final class SettlementSession {
        var plan=new MineSitePlan(resourceCell(entry),d.getStepX(),d.getStepZ());
        String entranceKey=entry.asLong()+":"+d.name();
        if(g.mineEntrances.contains(entranceKey)||g.mineEntrances.size()>=16)continue;
-       if(plan.cells().stream().anyMatch(c->g.excavatedMineCells.contains(c)||siteFenced(interactionSite(w,pos(c)))||!inside(w,pos(c))||g.facilityPlan.snapshot().containsValue(pos(c))||!ledger.free(claim(w,pos(c)))))continue;
-       g.mineEntrances.add(entranceKey);g.mineSite=plan;g.mineProgressAt=now;g.planDirty=true;observeDistrict(w,foot,entry,"minerals",now);
+       if(plan.cells().stream().anyMatch(c->g.excavatedMineCells.contains(c)||g.mineSupports.contains(c)||siteFenced(interactionSite(w,pos(c)))||!inside(w,pos(c))||g.facilityPlan.snapshot().containsValue(pos(c))||!ledger.free(claim(w,pos(c)))))continue;
+       g.mineEntrances.add(entranceKey);g.mineSite=plan;g.mineProgressAt=now;g.mineServiceRetryAt=now;g.planDirty=true;g.mineSupports.add(resourceCell(entry.below()));g.excavatedMineCells.add(resourceCell(entry));g.excavatedMineCells.add(resourceCell(entry.above()));observeDistrict(w,foot,entry,"minerals",now);
        report(w,"L2_MINE_PLANNED","project="+plan.id()+" entrance="+entry.toShortString()+" sections=3 cells=6");return;
      }
    }
@@ -3362,41 +3439,61 @@ final class SettlementSession {
      if(inBase(w,entry)||!land(w,entry)||!walkStand(w,entry)||!walkSight(w,entry))continue;
      for(var d:Direction.Plane.HORIZONTAL){
        var face=entry.relative(d).below();
-       if(!known(w,face)||!sight(w,face,false)||!land(w,face)||!resourceSurfaceSafe(w,face))continue;
+       if(!known(w,face)||!sight(w,face,false)||!plannedTerrainCut(w,face))continue;
        var surface=w.level.getBlockState(face);
        if(!surface.is(Blocks.DIRT)&&!surface.is(Blocks.GRASS_BLOCK))continue;
        var plan=new MineSitePlan(resourceCell(entry),d.getStepX(),d.getStepZ(),true);
        String entranceKey=entry.asLong()+":"+d.name()+":stairs";
-       if(g.mineEntrances.contains(entranceKey)||plan.cells().stream().anyMatch(c->g.excavatedMineCells.contains(c)||siteFenced(interactionSite(w,pos(c)))||!inside(w,pos(c))||inBase(w,pos(c))||farmNear(w,pos(c),1)||g.facilityPlan.snapshot().containsValue(pos(c))||!ledger.free(claim(w,pos(c)))))continue;
-       g.mineEntrances.add(entranceKey);g.mineSite=plan;g.mineProgressAt=now;g.planDirty=true;
+       if(g.mineEntrances.contains(entranceKey)||plan.cells().stream().anyMatch(c->g.excavatedMineCells.contains(c)||g.mineSupports.contains(c)||siteFenced(interactionSite(w,pos(c)))||!inside(w,pos(c))||inBase(w,pos(c))||farmNear(w,pos(c),1)||g.facilityPlan.snapshot().containsValue(pos(c))||!ledger.free(claim(w,pos(c)))))continue;
+       g.mineEntrances.add(entranceKey);g.mineSite=plan;g.mineProgressAt=now;g.mineServiceRetryAt=now;g.planDirty=true;g.mineSupports.add(resourceCell(entry.below()));g.excavatedMineCells.add(resourceCell(entry));g.excavatedMineCells.add(resourceCell(entry.above()));
        report(w,"L2_MINE_PLANNED","project="+plan.id()+" entrance="+entry.toShortString()+" mode=descending sections=3 cells="+plan.cells().size()+" geology_unknown=true");return;
      }
    }
  }
  private static boolean plannedMineCell(Worker w,BlockPos p){
-   var project=w.group.mineSite;return w.group.excavatedMineCells.contains(resourceCell(p))||project!=null&&project.cells().contains(resourceCell(p));
+   var project=w.group.mineSite;return w.group.excavatedMineCells.contains(resourceCell(p))||w.group.mineSupports.contains(resourceCell(p))||project!=null&&(project.cells().contains(resourceCell(p))
+     ||EngineeringKnowledge.returnClearance(project.completedStands()).contains(resourceCell(p))
+     ||project.completedStands().stream().anyMatch(c->c.offset(0,-1,0).equals(resourceCell(p))));
  }
  private boolean mineTask(Candidate c){return c.offer().kind()==WorkDirector.Kind.ACQUIRE&&c.offer().target().startsWith("mine-project:");}
+ private boolean mineServiceAvailable(Worker w){
+   var project=w.group.mineSite;if(project==null)return false;
+   var dest=pos(project.service());
+   return workers.values().stream().noneMatch(x->x!=w&&x.group==w.group&&live(x)&&x.task!=null&&x.selected!=null&&
+     (mineTask(x.selected)||districtTrip(x.selected)&&x.selected.offer().target().startsWith("district-trip:SUPPLY:minerals:")&&dest.equals(districtDestination(x.selected))));
+ }
  private void mineOffers(Worker w,List<Candidate> out){
    var project=w.group.mineSite;
-   if(project==null||project.terminal()||w.group.mineralNeed<=0)return;
+   if(project==null||project.terminal()||w.group.mineralNeed<=0||!mineServiceAvailable(w))return;
    var next=project.next().orElseThrow();var p=pos(next);var service=pos(project.service());
    if(!supports(w,Blocks.STONE.defaultBlockState())||!known(w,p)||p.distSqr(w.actor.blockPosition())>100)return;
-   if(project.descending()&&land(w,p)&&walkStand(w,service)&&w.level.getBlockState(p).isAir()&&sight(w,p,true)
+   if(land(w,p)&&mineRouteUsable(w,project)&&walkStand(w,service)&&w.level.getBlockState(p).isAir()&&sight(w,p,true)
        &&(!next.equals(project.sectionStand())||walkStand(w,p))
        &&workers.values().stream().noneMatch(x->x.group==w.group&&x.selected!=null&&mineTask(x.selected))){
      if(project.observedAir(project.id(),next,true)){
-       w.group.mineProgressAt=w.level.getGameTime();w.group.excavatedMineCells.add(next);
+       w.group.mineProgressAt=w.level.getGameTime();w.group.mineServiceRetryAt=w.level.getGameTime();w.group.excavatedMineCells.add(next);
        report(w,"MINE_GEOMETRY_OBSERVED","project="+project.id()+" site="+p.toShortString()+" air=true resource_credit=0");
+       if(next.equals(project.service()))auditMineRoute(w,project);
      }
      return;
    }
-   if(!mineCellSafe(w,p,service))return;
-   var state=w.level.getBlockState(p);String item=MiningResources.mineral(state);
-   if(item==null&&project.descending()&&(state.is(Blocks.DIRT)||state.is(Blocks.GRASS_BLOCK)))item="minecraft:dirt";
+   if(!mineCellSafe(w,p,service)){
+     if(w.actor.blockPosition().equals(service)&&w.level.getGameTime()-w.lastMineBlockedReport>=100){
+       w.lastMineBlockedReport=w.level.getGameTime();w.group.mineServiceRetryAt=w.level.getGameTime()+100;
+       var audit=mineRouteCheck(w,project);
+       String reason=audit.state()!=EngineeringKnowledge.RouteState.USABLE_GEOMETRY?"return_"+audit.state():
+         !sight(w,p,w.level.getBlockState(p).isAir())?"not_visible":
+         !resourceSurfaceSafe(w,p)?"protected_surface":
+         w.level.getBrightness(LightLayer.BLOCK,service)<8&&w.level.getBrightness(LightLayer.SKY,service)<8?"lighting_needed":"native_geometry_or_material";
+       report(w,"MINE_CONDITION_BLOCKED","project="+project.id()+" site="+p.toShortString()+" reason="+reason+" credit=0");
+     }
+     return;
+   }
+   var state=w.level.getBlockState(p);String item=mineOutput(state,project.descending());
    if(item==null)return;
+   if(reach(w,p,false)&&EngineeringKnowledge.clearancePlan(new EngineeringKnowledge.CellEvidence(engineeringSurface(state),true,true,canMine(w,state))).candidates().isEmpty())return;
    var now=w.level.getGameTime();var seen=new Seen(p.immutable(),state,item,now,w.actor.getUUID(),w.interactionGeneration);
-   if(!"minecraft:dirt".equals(item)){w.resources.put(p.immutable(),seen);w.group.resources.put(p.immutable(),seen);}
+   if(MiningResources.mineral(state)!=null){w.resources.put(p.immutable(),seen);w.group.resources.put(p.immutable(),seen);}
    int before=out.size();
    offer(out,w,WorkDirector.Kind.ACQUIRE,"mine-project:"+project.id()+":"+p.toShortString(),p,item,1,112,Math.sqrt(w.actor.blockPosition().distSqr(p))/6,null,null,true);
    if(out.size()>before)w.scopes.computeIfAbsent(out.get(out.size()-1).offer().identity(),k->new HashMap<>()).put("SUPPLY:minerals",1);
@@ -3473,7 +3570,7 @@ final class SettlementSession {
    if(table!=null&&known(w,table)&&w.level.getBlockState(table).is(Blocks.CRAFTING_TABLE))anchors.add(table);
    g.layout.connected().stream().map(SettlementSession::pos).filter(q->q.distSqr(w.actor.blockPosition())<=64&&walkStand(w,q)&&walkSight(w,q)&&!baseAccess(w,q))
      .sorted(Comparator.comparingDouble(q->q.distSqr(w.actor.blockPosition()))).limit(6).forEach(anchors::add);
-   for(var anchor:anchors)for(var plan:WorkshopShelter.candidates(resourceCell(anchor),material)){
+   for(var anchor:anchors)for(var plan:EngineeringTemplates.shelters(resourceCell(anchor),material)){
      boolean standalone=!anchor.equals(table);
      var service=pos(plan.service());var entry=pos(plan.entrance());var outside=pos(plan.outside());
      if(!land(w,service)||!land(w,entry)||!land(w,outside)||!walkStand(w,service)||!walkStand(w,entry)||!walkStand(w,outside))continue;
@@ -3483,6 +3580,8 @@ final class SettlementSession {
      for(var cell:plan.work()){
        var q=pos(cell.cell());
        if(!land(w,q)||!inBase(w,q)||!sight(w,q,true)||!w.level.getBlockState(q).isAir()||farmNear(w,q,1)||plannedMineCell(w,q)
+           ||g.baseTemplate!=null&&(g.baseTemplate.slots().values().stream().anyMatch(c->c.x()==q.getX()&&c.z()==q.getZ()&&q.getY()>=c.y()&&q.getY()<=c.y()+1)
+              ||g.baseTemplate.aisle().contains(resourceCell(q))||g.baseTemplate.aisle().contains(resourceCell(q.below())))
            ||g.facilityPlan.snapshot().containsValue(q)||g.board.snapshot().containsValue(q)
            ||g.layout.access().contains(cell.cell())||g.layout.access().contains(resourceCell(q.below()))
            ||q.getY()==anchor.getY()&&!w.level.getBlockState(q.below()).isFaceSturdy(w.level,q.below(),Direction.UP)){
@@ -3658,6 +3757,7 @@ final class SettlementSession {
    var b=w.group.baseSite;
    if(b!=null&&BaseLayoutAdvisor.central(resourceCell(b),resourceCell(p)))return true;
    if(w.group.layout!=null&&w.group.layout.access().contains(resourceCell(p)))return true;
+   if(w.group.baseTemplate!=null&&w.group.baseTemplate.aisle().contains(resourceCell(p))&&w.group.layoutStands.contains(resourceCell(p)))return true;
    if(!plannedTable&&w.group.traffic.getOrDefault(p,0)>=2)return true;
    for(var q:w.group.board.snapshot().values()){
      if(q.equals(p))return true;
@@ -3668,6 +3768,7 @@ final class SettlementSession {
  private static boolean committedTable(Worker w,BlockPos p){return w.group.facilityPlan.site("table").filter(p::equals).isPresent();}
  private static double facilityScore(Worker w,BlockPos p,String role){
    boolean fixedTable=w.group.facilityPlan.site(role).filter(p::equals).isPresent();
+   if(w.group.baseTemplate!=null&&w.group.baseTemplate.slots().entrySet().stream().anyMatch(e->!e.getKey().equals(role)&&e.getValue().equals(resourceCell(p))))return Double.NEGATIVE_INFINITY;
    if(w.group.baseSite==null||baseAccess(w,p,fixedTable)||!placeable(w,p,false)||!w.group.facilityPlan.allows(role,p)||plannedMineCell(w,p))return Double.NEGATIVE_INFINITY;
    int faces=0;
    for(var d:Direction.Plane.HORIZONTAL)if(walkStand(w,p.relative(d))&&land(w,p.relative(d))&&!farmNear(w,p.relative(d),0))faces++;
@@ -3677,7 +3778,8 @@ final class SettlementSession {
    var layout=w.group.layout;
    if(layout==null||!layout.connected().contains(resourceCell(p)))return Double.NEGATIVE_INFINITY;
    return BaseLayoutAdvisor.score(resourceCell(w.group.baseSite),site,role,sites,layout.access())
-     +SettlementSpaceAdvisor.clustering(layout,role,resourceCell(p))+w.group.districts.facilityBias(role,resourceCell(p));
+     +SettlementSpaceAdvisor.clustering(layout,role,resourceCell(p))+w.group.districts.facilityBias(role,resourceCell(p))
+     +(w.group.baseTemplate!=null&&resourceCell(p).equals(w.group.baseTemplate.slots().get(role))?48:0);
  }
  private void planFacilitySlots(Worker w){
    var g=w.group;if(g.baseSite==null||g.layout==null||w.level.getGameTime()-g.facilityPlanAt<40)return;
@@ -3708,7 +3810,12 @@ final class SettlementSession {
        .filter(x->now>=x.at()&&now-x.at()<=400&&inside(w,x.pos())
          &&(role.equals("table")||storage?x.state().is(BlockTags.LOGS):role.equals("furnace")&&MiningResources.mineral(x.state())!=null))
        .sorted(Comparator.comparingDouble(x->x.pos().distSqr(g.baseSite))).limit(16).map(x->resourceCell(x.pos())).toList();
-     var candidates=sites.stream().filter(p->g.facilityPlan.mayRetry(role,p,now)&&!siteFenced(interactionSite(w,p))).filter(p->!storage||chestClear(w,p)&&known(w,p.above(2))&&w.level.getBlockState(p.above(2)).isAir())
+     var roleSites=new ArrayList<>(sites);
+     if(g.baseTemplate!=null&&g.baseTemplate.slots().containsKey(role)){
+       var preferred=pos(g.baseTemplate.slots().get(role));
+       if(preferred.distSqr(w.actor.blockPosition())<=100&&placeable(w,preferred,false)&&!roleSites.contains(preferred))roleSites.add(preferred);
+     }
+     var candidates=roleSites.stream().filter(p->g.facilityPlan.mayRetry(role,p,now)&&!siteFenced(interactionSite(w,p))).filter(p->!storage||chestClear(w,p)&&known(w,p.above(2))&&w.level.getBlockState(p.above(2)).isAir())
        .filter(p->!storage||g.facilityPlan.snapshot().entrySet().stream().noneMatch(e->WarehouseNetwork.storageRole(e.getKey())&&
          Math.abs(e.getValue().getY()-p.getY())==0&&Math.abs(e.getValue().getX()-p.getX())+Math.abs(e.getValue().getZ()-p.getZ())<=1))
        .filter(p->Double.isFinite(facilityScore(w,p,role)))
@@ -3719,7 +3826,8 @@ final class SettlementSession {
        if(!ProductionDistricts.admitsSlot(resourceCell(g.baseSite),g.layoutStands,real,planned,plots,role,resourceCell(p)))continue;
        if(g.facilityPlan.assign(role,p.immutable())){
          g.districts.establish(ProductionDistricts.facilityKind(role),resourceCell(p),w.level.getGameTime());
-         report(w,"L2_FACILITY_SITE","role="+role+" site="+p.toShortString()+" source=portfolio_plan district="+ProductionDistricts.facilityKind(role));return;
+         report(w,"L2_FACILITY_SITE","role="+role+" site="+p.toShortString()+" source=portfolio_plan district="+ProductionDistricts.facilityKind(role)
+           +" template_slot="+(g.baseTemplate!=null&&resourceCell(p).equals(g.baseTemplate.slots().get(role))));return;
        }
      }
    }
@@ -3740,7 +3848,7 @@ final class SettlementSession {
  }
  private static boolean placeable(Worker w,BlockPos p){return placeable(w,p,true);}
  private static boolean placeable(Worker w,BlockPos p,boolean requireReach){
-   return !shelterReserved(w,p)&&!farmNear(w,p,1)&&land(w,p)&&(requireReach?reach(w,p,true):sight(w,p,true))&&stand(w,p)&&!w.actor.getBoundingBox().intersects(new AABB(p))&&w.level.getEntities(w.actor,new AABB(p)).isEmpty();
+   return !plannedMineCell(w,p)&&!shelterReserved(w,p)&&!farmNear(w,p,1)&&land(w,p)&&(requireReach?reach(w,p,true):sight(w,p,true))&&stand(w,p)&&!w.actor.getBoundingBox().intersects(new AABB(p))&&w.level.getEntities(w.actor,new AABB(p)).isEmpty();
  }
  private static boolean chestClear(Worker w,BlockPos p){
    for(var d:Direction.Plane.HORIZONTAL){var q=p.relative(d);if(!known(w,q)||w.level.getBlockState(q).is(Blocks.CHEST))return false;}return true;
@@ -4000,7 +4108,8 @@ final class SettlementSession {
  }
  private void finishRecovered(Worker w,String reason){
    int actual=w.recovery.recovered();
-   completeResource(w,actual>0,actual>0?"PARTIAL_CONFIRMED amount="+actual+" reason="+reason:reason);
+   boolean geometry=w.selected!=null&&mineTask(w.selected)&&w.verifiedMineAdvance&&!reason.contains("UNKNOWN")&&!reason.contains("UNCONFIRMED");
+   completeResource(w,actual>0||geometry,actual>0?"PARTIAL_CONFIRMED amount="+actual+" reason="+reason:geometry?"MINE_GEOMETRY_CONFIRMED resource_credit=0 reason="+reason:reason);
  }
  private void collectResourceDrops(Worker w){
    if(!beginRecoverySlice(w,false))finishRecovered(w,"BLOCK_REMOVED_NO_ATTRIBUTABLE_DROP");
@@ -4057,7 +4166,12 @@ final class SettlementSession {
      &&(!tableGoal(m.goal())||w.facilityIntent!=null&&w.group.facilityTasks.owns(w.facilityIntent.task(),w.actor.getUUID(),m.id(),w.facilityIntent.site()));
  }
  /** Apply the same surface/plot/facility protection to each step of a batch. */
- private static boolean resourceSurfaceSafe(Worker w,BlockPos p){
+ private boolean resourceSurfaceSafe(Worker w,BlockPos p){
+   var project=w.group.mineSite;
+   if(project!=null&&project.descending()&&project.next().filter(resourceCell(p)::equals).isPresent()&&known(w,p)
+       &&Set.of(EngineeringKnowledge.Surface.SOIL,EngineeringKnowledge.Surface.ROCK,EngineeringKnowledge.Surface.NATURAL_LEAVES).contains(engineeringSurface(w.level.getBlockState(p))))
+     return plannedTerrainCut(w,p);
+   if(w.group.mineSupports.contains(resourceCell(p))||project!=null&&!project.next().filter(resourceCell(p)::equals).isPresent()&&plannedMineCell(w,p))return false;
    if(w.group.excavatedMineCells.contains(resourceCell(p))||w.group.excavatedMineCells.contains(resourceCell(p.above()))&&
        (w.group.mineSite==null||!w.group.mineSite.next().filter(resourceCell(p)::equals).isPresent())||
        shelterReserved(w,p)||shelterReserved(w,p.above())||p.equals(w.actor.blockPosition().below())||w.group.traffic.containsKey(p.above())
@@ -4095,6 +4209,7 @@ final class SettlementSession {
      ||!land(w,p)||siteFenced(interactionSite(w,p))||!resourceSurfaceSafe(w,p)||plannedMineCell(w,p)
      ||expected.is(Blocks.DIRT)&&inBase(w,p)||farmNear(w,p,1)||!MiningResources.clearance(expected)
      ||!w.level.getBlockState(p).equals(expected)||!reach(w,p,false)||!p.equals(firstObstruction(w,target)))return false;
+   if(!EngineeringKnowledge.clear(new EngineeringKnowledge.CellEvidence(engineeringSurface(expected),true,true,false)).contains(EngineeringKnowledge.Need.CLEAR))return false;
    if(w.group.board.snapshot().values().stream().anyMatch(q->q.distSqr(p)<=4)
      ||w.group.facilityPlan.snapshot().values().stream().anyMatch(q->q.distSqr(p)<=4))return false;
    if(w.level.getEntities(w.actor,new AABB(p).inflate(0.05,1,0.05)).stream().anyMatch(e->e instanceof net.minecraft.world.entity.LivingEntity))return false;
@@ -4614,11 +4729,12 @@ final class SettlementSession {
      var removed=w.activeResourcePos==null?c.pos():w.activeResourcePos;
      if(mineTask(c)){
        var project=w.group.mineSite;
-       if(project==null||!project.observed(project.id(),resourceCell(removed),known(w,removed)&&w.level.getBlockState(removed).isAir())){
+       if(project==null||!c.offer().target().startsWith("mine-project:"+project.id()+":")||!project.observed(project.id(),resourceCell(removed),known(w,removed)&&w.level.getBlockState(removed).isAir())){
          if(project!=null)project.block();finish(w,false,"MINE_PROJECT_RECEIPT_UNCONFIRMED");return;
        }
-       w.group.mineProgressAt=now;w.group.excavatedMineCells.add(resourceCell(removed));w.verifiedMineAdvance=true;
+       w.group.mineProgressAt=now;w.group.mineServiceRetryAt=now;w.group.excavatedMineCells.add(resourceCell(removed));w.verifiedMineAdvance=true;
        report(w,"MINE_CELL_REMOVED","project="+project.id()+" site="+removed.toShortString()+" progress="+project.progress()+"/"+project.cells().size()+" removed="+project.removed());
+       if(resourceCell(removed).equals(project.service()))auditMineRoute(w,project);
        if(project.terminal())report(w,"MINE_PROJECT_TERMINAL","project="+project.id()+" removed="+project.removed()+" geometry_progress="+project.progress()+" route_unverified=true");
      }
      if(w.resourceExpected!=null&&w.resourceExpected.is(BlockTags.LOGS)){
@@ -4732,8 +4848,7 @@ final class SettlementSession {
          var project=w.group.mineSite;
          if(project==null||!processLive(w)||!project.next().filter(resourceCell(c.pos())::equals).isPresent()
            ||!mineCellSafe(w,c.pos(),pos(project.service()))){finish(w,false,"MINE_PROJECT_STALE");return;}
-         var state=w.level.getBlockState(c.pos());String expected=MiningResources.mineral(state);
-         if(expected==null&&project.descending()&&(state.is(Blocks.DIRT)||state.is(Blocks.GRASS_BLOCK)))expected="minecraft:dirt";
+         var state=w.level.getBlockState(c.pos());String expected=mineOutput(state,project.descending());
          if(!Objects.equals(c.item(),expected)){finish(w,false,"MINE_PROJECT_RESOURCE_CHANGED");return;}
        }
        var seen=mineTask(c)?new Seen(c.pos(),w.level.getBlockState(c.pos()),c.item(),now,a.getUUID(),w.interactionGeneration):w.group.resources.get(c.pos());
@@ -4744,7 +4859,14 @@ final class SettlementSession {
        if(!sight(w,c.pos(),false)&&w.treeWork!=null&&tryClearance(w,c.pos(),seen.state(),"START"))return;
        if(!w.level.getBlockState(c.pos()).equals(seen.state())||seen.state().is(BlockTags.LOGS)&&!Objects.equals(resource(w,c.pos(),seen.state()),c.item())){finishResource(w,"RESOURCE_STALE");return;}
        if(!reach(w,c.pos(),false)){
-         if(mineTask(c)){if(approach(w,c.pos()))w.phase="APPROACH";else finish(w,false,"MINE_PROJECT_APPROACH_FAILED");return;}
+         if(mineTask(c)){
+           var station=pos(w.group.mineSite.service());
+           var attempted=w.approachTried.computeIfAbsent(c.pos(),k->new HashSet<>());
+           if(!station.equals(a.blockPosition())&&!attempted.contains(station)&&expeditionStand(w,station)&&startMove(w,station)){
+             attempted.add(station);w.phase="APPROACH";report(w,"MINE_SERVICE_APPROACH","site="+station.toShortString()+" target="+c.pos().toShortString());
+           }else finish(w,false,"MINE_PROJECT_APPROACH_FAILED");
+           return;
+         }
          if(w.support!=null){finishResource(w,"SUPPORT_TARGET_UNREACHABLE");return;}
          if(w.approachTried.getOrDefault(c.pos(),Set.of()).size()>=2&&tryVertical(w,c.pos()))return;
          if(approach(w,c.pos()))w.phase="APPROACH";

@@ -15,4 +15,12 @@ class CollectiveAudit(unittest.TestCase):
         self.assertEqual(r["report_counts"]["TOOL_ENABLEMENT_OBSERVED"],1)
         self.assertIsNone(r["autonomy_pass"])
         self.assertNotIn("TOOL_SUPPLY_OBSERVED",r["report_counts"])
+    def test_engineering_diagnostics(self):
+        r=audit([row("MINE_CONDITION_BLOCKED","project=p reason=lighting_needed credit=0"),
+                 row("MINE_RETURN_GEOMETRY","project=p state=USABLE_GEOMETRY traversal_proven=false"),
+                 row("L2_BASE_TEMPLATE_SELECTED","template=starter_base rotation=0")])
+        self.assertEqual(r["mine_blocked_reason_reports"],{"lighting_needed":1})
+        self.assertEqual(r["mine_return_geometry_reports"],{"USABLE_GEOMETRY":1})
+        self.assertEqual(r["engineering_report_counts"]["L2_BASE_TEMPLATE_SELECTED"],1)
+        self.assertIsNone(r["autonomy_pass"])
 if __name__=="__main__":unittest.main()
