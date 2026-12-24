@@ -7,6 +7,7 @@ public final class SharedFacilityBoard<T> {
  private final Map<String,T> facilities=new HashMap<>();
  private final Map<String,Lease> leases=new HashMap<>();
  public Optional<T> site(String role){return Optional.ofNullable(facilities.get(role));}
+ public boolean reserved(String role,long now){var lease=leases.get(role);return lease!=null&&lease.until>=now;}
  public boolean mayBuild(String role,UUID actor,long now){
    var p=leases.get(role);return !facilities.containsKey(role)&&(p==null||p.until<now||p.owner.equals(actor));
  }

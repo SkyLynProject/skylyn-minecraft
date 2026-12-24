@@ -4,7 +4,7 @@ Requires an already installed and EULA-accepted *disposable* server, with this b
 in mods/. Console never directs actor work. No client or RCON is needed.
 """
 import argparse, collections, hashlib, json, os, pathlib, platform, queue, re, subprocess, sys, threading, time, zipfile, uuid
-VERSION = "0.3.0-alpha.6"
+VERSION = "0.3.0-alpha.7"
 from state_evidence import summarize
 from movement_evidence import analyze as movement_evidence
 EVENT = re.compile(r"SKYLYN_WORK tick=(\d+) actor=([0-9a-f-]+) task=(\S+)(?: mission=(\S+))? event=(\S+) pos=([^\n]*)")

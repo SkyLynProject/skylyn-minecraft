@@ -1,0 +1,15 @@
+{
+  "version": "0.3.0-alpha.7",
+  "parent": "f9f77a0cc27cf7c5b7d22575d2ac9c949014b21a",
+  "core": "PASS",
+  "core_programs": 149,
+  "python": "PASS",
+  "python_tests": 120,
+  "host_build": "BLOCKED",
+  "jar": "UNTESTED",
+  "c2": "UNTESTED",
+  "e1": "UNTESTED",
+  "e2": "UNTESTED",
+  "syntax": "Parsed 352 Java sources; syntax errors=0",
+  "method": "javac --release 17 full core/test; 149 independent java -ea mains; Python unittest; syntax-only; offline wrapper preflight"
+}

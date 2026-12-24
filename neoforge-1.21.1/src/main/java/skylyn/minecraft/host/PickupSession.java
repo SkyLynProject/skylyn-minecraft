@@ -15,13 +15,15 @@ final class PickupSession implements AutoCloseable {
  private final Map<UUID,Job> jobs=new LinkedHashMap<>();
  private final Map<UUID,Future<Reply>> pending=new HashMap<>();
  private final Map<UUID,String> status=new HashMap<>();
- private record Approach(Object handle,UUID drop,long expires){}
+ private record Approach(Object handle,UUID drop,BlockPos station,long expires){}
  private final Map<UUID,Approach> approaches=new HashMap<>();
  private final Map<UUID,Long> roaming=new HashMap<>();
  private final Map<UUID,PickupApproachBudget<BlockPos>> attempts=new HashMap<>();
  private final Map<UUID,Integer> emptyPolls=new HashMap<>(),confirmed=new HashMap<>();
  private final Map<UUID,java.util.function.Predicate<ItemEntity>> limits=new HashMap<>();
  private final Map<UUID,Map<UUID,Integer>> budgets=new HashMap<>();
+ private final Map<UUID,java.util.function.Predicate<BlockPos>> stationLimits=new HashMap<>();
+ void stationLimit(SkyLynMod.Actor a,java.util.function.Predicate<BlockPos> limit){if(active(a))stationLimits.put(a.getUUID(),limit);}
  private final MoveSession move;
  private final ExecutorService worker;
  PickupSession(ExecutorService worker,MoveSession move){this.worker=Objects.requireNonNull(worker);this.move=Objects.requireNonNull(move);}
@@ -40,7 +42,7 @@ final class PickupSession implements AutoCloseable {
  }
  private boolean permitted(Job j,ItemEntity e){var f=limits.get(j.actor.getUUID());return allowedQuantity(j,e)>0&&(f==null||f.test(e));}
  private void clearApproach(SkyLynMod.Actor a){var x=approaches.remove(a.getUUID());if(x!=null)move.stopOwned(a,x.handle());}
- void stop(SkyLynMod.Actor a){clearApproach(a);roaming.remove(a.getUUID());attempts.remove(a.getUUID());limits.remove(a.getUUID());budgets.remove(a.getUUID());emptyPolls.remove(a.getUUID());confirmed.remove(a.getUUID());var removed=jobs.remove(a.getUUID());if(removed!=null)removed.process.cancel(tick,"STOPPED");var f=pending.remove(a.getUUID());if(f!=null)f.cancel(true);status.put(a.getUUID(),"STOPPED");}
+ void stop(SkyLynMod.Actor a){clearApproach(a);roaming.remove(a.getUUID());attempts.remove(a.getUUID());limits.remove(a.getUUID());stationLimits.remove(a.getUUID());budgets.remove(a.getUUID());emptyPolls.remove(a.getUUID());confirmed.remove(a.getUUID());var removed=jobs.remove(a.getUUID());if(removed!=null)removed.process.cancel(tick,"STOPPED");var f=pending.remove(a.getUUID());if(f!=null)f.cancel(true);status.put(a.getUUID(),"STOPPED");}
  boolean active(SkyLynMod.Actor a){return jobs.containsKey(a.getUUID());}
  CapabilityProcess process(SkyLynMod.Actor a){var j=jobs.get(a.getUUID());return j==null?null:j.process;}
  boolean ownsProcess(SkyLynMod.Actor a,CapabilityProcess p){return p!=null&&process(a)==p;}
@@ -81,7 +83,7 @@ final class PickupSession implements AutoCloseable {
      if(tick>entry.getValue()){endScoped(j,"APPROACH_TIMEOUT");continue;}
      var a=approaches.get(entry.getKey());if(a==null)continue;
      var entity=((ServerLevel)j.actor.level()).getEntity(a.drop());
-     if(!(entity instanceof ItemEntity e)||!e.isAlive()||!unrestricted(e)||!permitted(j,e)||!key(e).equals(j.item)||!j.actor.hasLineOfSight(e)||tick>a.expires()||eligible(j,e)||!move.owns(j.actor,a.handle()))clearApproach(j.actor);
+     if(!(entity instanceof ItemEntity e)||!e.isAlive()||!unrestricted(e)||!permitted(j,e)||!key(e).equals(j.item)||!stationLimits.getOrDefault(j.actor.getUUID(),x->true).test(a.station())||tick>a.expires()||eligible(j,e)||!move.owns(j.actor,a.handle()))clearApproach(j.actor);
    }
    // isDone before get: never wait for cognition.
    for(var entry:List.copyOf(pending.entrySet())){
@@ -156,11 +158,11 @@ final class PickupSession implements AutoCloseable {
      // Try another stand or another authorized drop; never repeat an already attempted stand.
      if(budget!=null)for(var e:candidates.stream().limit(4).toList()){
        var current=j.actor.blockPosition();
-       var approach=move.approachDrop(j.actor,e,q->budget.mayTry(e.getUUID(),q,current));
+       var approach=move.approachDrop(j.actor,e,q->budget.mayTry(e.getUUID(),q,current)&&stationLimits.getOrDefault(j.actor.getUUID(),x->true).test(q));
        if(approach.isEmpty())continue;
        var result=approach.get();
        if(!budget.record(e.getUUID(),result.station(),current)){move.stopOwned(j.actor,result.handle());continue;}
-       approaches.put(j.actor.getUUID(),new Approach(result.handle(),e.getUUID(),tick+200));status.put(j.actor.getUUID(),"APPROACHING");return;
+       approaches.put(j.actor.getUUID(),new Approach(result.handle(),e.getUUID(),result.station(),tick+200));status.put(j.actor.getUUID(),"APPROACHING");return;
      }
    }
    if(drops.isEmpty()&&limits.containsKey(j.actor.getUUID())&&!move.active(j.actor)&&!approaches.containsKey(j.actor.getUUID())){
