@@ -8,7 +8,9 @@ public final class WorkshopShelter {
  public record Plan(Cell table,Cell service,Cell entrance,Cell outside,List<EngineeringProject.Work> work){
    public Plan{work=List.copyOf(work);}
  }
- public static List<Plan> candidates(Cell table){
+ public static List<Plan> candidates(Cell table){return candidates(table,"minecraft:cobblestone");}
+ public static List<Plan> candidates(Cell table,String material){
+   if(material==null||material.isBlank())throw new IllegalArgumentException();
    var out=new ArrayList<Plan>();
    for(int[] d:new int[][]{{1,0},{-1,0},{0,1},{0,-1}}){
      int dx=d[0],dz=d[1],sx=-dz,sz=dx;
@@ -19,7 +21,7 @@ public final class WorkshopShelter {
        boolean boundary=a==-1||a==2||Math.abs(b)==1;
        if(y<2&&(!boundary||a==2&&b==0))continue;
        var cell=table.offset(a*dx+b*sx,y,a*dz+b*sz);
-       work.add(new EngineeringProject.Work(cell,"minecraft:air","minecraft:cobblestone","minecraft:cobblestone"));
+       work.add(new EngineeringProject.Work(cell,"minecraft:air",material,material));
      }
      out.add(new Plan(table,service,entrance,outside,work));
    }

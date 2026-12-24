@@ -289,17 +289,18 @@ final class MoveSession implements AutoCloseable {
    if(active(actor)||!(actor.level() instanceof ServerLevel level)||drop.level()!=level||!drop.isAlive()||!actor.hasLineOfSight(drop)||actor.distanceToSqr(drop)>64)return Optional.empty();
    var threats=observeHostiles(level,actor,null);if(threats.saturated())return Optional.empty();
    var sources=threatSources(threats.hostiles(),actor);
-   BlockPos best=null;double cost=Double.POSITIVE_INFINITY;
-   for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)for(int dy=-1;dy<=1;dy++){
+   var stands=new ArrayList<BlockPos>();
+   for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++)for(int dy=-1;dy<=1;dy++){
      var q=drop.blockPosition().offset(dx,dy,dz);
-     if(q.equals(actor.blockPosition())||!admissibleStation.test(q)||!destinationAvailable(actor,q)||!supported(actor.blockPosition(),q)||!stand(level,q)||!visibleCell(actor,level,q)||!outsideThreats(q,sources))continue;
      double x=q.getX()+.5-drop.getX(),y=q.getY()-drop.getY(),z=q.getZ()+.5-drop.getZ();
-     if(x*x+y*y+z*z>2.25)continue;
-     double d=actor.blockPosition().distSqr(q);
-     if(d<cost){cost=d;best=q;}
+     if(x*x+y*y+z*z>2.25||q.equals(actor.blockPosition())||!admissibleStation.test(q)
+         ||!destinationAvailable(actor,q)||!supported(actor.blockPosition(),q)||!stand(level,q)||!visibleCell(actor,level,q)||!outsideThreats(q,sources))continue;
+     stands.add(q);
    }
-   if(best==null||!start(actor,level,best,null))return Optional.empty();
-   return Optional.of(new DropApproach(jobs.get(actor.getUUID()),best.immutable()));
+   stands.sort(Comparator.comparingDouble(q->actor.blockPosition().distSqr(q)));
+   for(var best:stands.stream().limit(4).toList())if(start(actor,level,best,null))
+     return Optional.of(new DropApproach(jobs.get(actor.getUUID()),best.immutable()));
+   return Optional.empty();
  }
  Optional<Object> retreatOwned(SkyLynMod.Actor actor,boolean projectile){
    if(active(actor))return Optional.empty();

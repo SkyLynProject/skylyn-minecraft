@@ -9,7 +9,7 @@ from movement_evidence import analyze as movement
 from perception_evidence import analyze as perception_evidence
 from settlement_evidence import analyze as settlement_evidence
 PREFIX="SKYLYN_EFFECT "
-KINDS=("movement","gathering","mining","tilling","planting","renewal","crafting","smelting","combat_damage","combat_defeat","storage_deposit","resume","replanting","animal_feed","road_placement","facility_placement","ranged_launch","ranged_damage","shelter_placement","water_pickup","water_placement")
+KINDS=("movement","gathering","mining","tilling","planting","renewal","crafting","smelting","combat_damage","combat_defeat","storage_deposit","resume","replanting","animal_feed","road_placement","facility_placement","ranged_launch","ranged_damage","shelter_placement","light_placement","water_pickup","water_placement")
 def parse_effect(line):
     row=json.loads(line.split(PREFIX,1)[1])
     if not isinstance(row,dict) or row.get("schema")!=1:raise ValueError("effect schema")
@@ -48,7 +48,8 @@ def classify(row):
     if kind=="PRODUCE" and out=="HEAT_COLLECTED" and gain>0:hits.append("smelting")
     if kind=="REPLANT" and out=="SAPLING_PLANTED" and same_site and b.get("block")=="minecraft:air" and item and item.endswith("_sapling") and a.get("block")==item and gain==-1:hits.append("replanting")
     if kind=="ROAD" and out=="PLACED" and same_site and b.get("block") in ("minecraft:dirt","minecraft:grass_block") and item=="minecraft:cobblestone" and a.get("block")==item and gain==-1:hits.append("road_placement")
-    if kind=="ROAD" and out=="PLACED" and same_site and b.get("block")=="minecraft:air" and a.get("block")==item=="minecraft:cobblestone" and gain==-1:hits.append("shelter_placement")
+    if kind=="ROAD" and out=="PLACED" and same_site and b.get("block")=="minecraft:air" and a.get("block")==item and isinstance(item,str) and (item=="minecraft:cobblestone" or item in ("minecraft:oak_planks","minecraft:spruce_planks","minecraft:birch_planks","minecraft:jungle_planks","minecraft:acacia_planks","minecraft:dark_oak_planks","minecraft:mangrove_planks","minecraft:cherry_planks")) and gain==-1:hits.append("shelter_placement")
+    if kind=="LIGHT" and out=="PLACED" and same_site and b.get("block")=="minecraft:air" and a.get("block")==item=="minecraft:torch" and gain==-1:hits.append("light_placement")
     if kind=="ROAD" and out=="IRRIGATION_FILLED" and same_site and b.get("block")=="minecraft:water" and a.get("block")=="minecraft:air" and diff.get("minecraft:bucket")==-1 and diff.get("minecraft:water_bucket")==1:hits.append("water_pickup")
     if kind=="ROAD" and out=="IRRIGATION_PLACED" and same_site and b.get("block")=="minecraft:air" and a.get("block")=="minecraft:water" and diff.get("minecraft:water_bucket")==-1 and diff.get("minecraft:bucket")==1:hits.append("water_placement")
     if kind=="FACILITY" and out=="PLACED" and same_site and b.get("block")=="minecraft:air" and item in ("minecraft:chest","minecraft:crafting_table","minecraft:furnace") and a.get("block")==item and gain==-1:hits.append("facility_placement")
@@ -85,7 +86,7 @@ def screen(lines,gate,profile,qualified=False):
         if event=="DECISION":decisions.add((actor,task))
         if event in ("EFFECT_OBSERVED","TASK_BLOCKED","HEAT_LOAD_EFFECT"):
             events.setdefault((actor,task),[]).append((event,detail))
-        if event in ("FOREST_REPLANTED","ANIMAL_FEED","ENGINEERING_PLACED","FACILITY_SHARED","SHELTER_BLOCK_OBSERVED","IRRIGATION_FILLED","IRRIGATION_PLACED"):extra_receipts[(actor,task)].add(event)
+        if event in ("FOREST_REPLANTED","ANIMAL_FEED","ENGINEERING_PLACED","FACILITY_SHARED","SHELTER_BLOCK_OBSERVED","LIGHTING_BLOCK_OBSERVED","IRRIGATION_FILLED","IRRIGATION_PLACED"):extra_receipts[(actor,task)].add(event)
         if event=="RANGED_REPORT":
             fields=dict(re.findall(r"\b(combat|target|projectile|launched|state|damage|status)=(\S+)",detail))
             try:
@@ -160,7 +161,7 @@ def screen(lines,gate,profile,qualified=False):
                     hits.append("ranged_damage")
                 else:hits=[h for h in hits if h not in ("combat_damage","combat_defeat")]
             if "smelting" in hits and key not in heat_collected:hits.remove("smelting")
-            required={"replanting":"FOREST_REPLANTED","animal_feed":"ANIMAL_FEED","road_placement":"ENGINEERING_PLACED","facility_placement":"FACILITY_SHARED","shelter_placement":"SHELTER_BLOCK_OBSERVED","water_pickup":"IRRIGATION_FILLED","water_placement":"IRRIGATION_PLACED"}
+            required={"replanting":"FOREST_REPLANTED","animal_feed":"ANIMAL_FEED","road_placement":"ENGINEERING_PLACED","facility_placement":"FACILITY_SHARED","shelter_placement":"SHELTER_BLOCK_OBSERVED","light_placement":"LIGHTING_BLOCK_OBSERVED","water_pickup":"IRRIGATION_FILLED","water_placement":"IRRIGATION_PLACED"}
             hits=[h for h in hits if h not in required or required[h] in extra_receipts[key]]
             if row["kind"]=="HAUL" and row["reported_ok"] and key in deposits and b["stock"].get(row.get("item"),0)>a["stock"].get(row.get("item"),0):hits.append("storage_deposit")
             if hits and row["reported_ok"] and replans.get(key)==(row["actor"],row.get("mission")):resumed.add(replans[key])
