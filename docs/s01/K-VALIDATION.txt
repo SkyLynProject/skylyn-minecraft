@@ -1,0 +1,20 @@
+S01-K / alpha.27  本轮独立验证（2026-12-24）
+Direct base: S01-J archive SHA256 0cc44514090d80ff16906f468b2e88da700997ff9aff9f012a1dc1c04025678a
+
+Core compile: PASS (Java 21 runtime jdk.compiler module; -source 17 -target 17; normal warning: system modules path not set).
+正式 --release 17 编译未完成：当前环境没有独立 javac launcher/ct.sym。
+Core smoke main classes with assertions: 182/182 PASS. All test classes enumerated from core/src/test/java; isolated writable java.io.tmpdir.
+New S01LocalSolvingSmoke: admitted readiness, generic/demand-backed replacement, escape and concrete/targeted search, pending wait, near observer pose/scope/freshness/invalidation.
+skylyn.minecraft.core.S01LocalSolvingSmoke PASS PASS: admitted first step, valuable substitution, bounded pending work, nearby observation pose
+
+Python (cd tools && python -m unittest discover -p 'test_*.py'): 161/161 PASS.
+包括严格替换事件的 actor/mission 关联、原始身份 scope 字段解析、未完成样本、短周期方向变化、仓储回执等量匹配及缺失/错误回执反例。
+
+Host syntax: JavacTask.parse 43/43 PASS; 不是 Java 类型检查、Gradle 构建或 Minecraft 行为验证。
+正式构建：python tools/build_gate.py --offline --receipt docs/s01/K-BUILD-RECEIPT.json
+Host BLOCKED: Offline wrapper distribution not cached; use an installed Gradle path or initialize online first.
+JAR/C2/E1/Host 类型检查、16 Actor 实机均 UNTESTED。build gate 内 core/python 为 UNTESTED，因该门提前阻塞；独立回归如上，不能将其冒充完整构建通过。
+
+G 原始 server.log SHA256 828e269043609881a20c1d812db1aae473485762d96a0e2f82f94645fa956d76
+24000 measured ticks 同窗历史回放：0 evidence parsing errors；875 scope detail, 385 blocked releases, 385 paired next assignments, 363 within 100 ticks, 125 short A→B→A leads; 117 paired replacement missions with matched transfers.
+这是历史证据，不是 K 实时结果，不论证能力已提高。

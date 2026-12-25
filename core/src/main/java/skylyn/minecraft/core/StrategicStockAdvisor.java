@@ -18,6 +18,16 @@ public final class StrategicStockAdvisor {
     acquisition==0?State.DELIVERY_PENDING:State.ACQUIRE;
   return new Assessment(state,actual,state==State.ACQUIRE?acquisition:0,i.confirmedFree(),i.transferableInbound(),i.completeObservation());
  }
+ /** Forecast at most the surplus in a current, destination-backed delivery.
+  * The host supplies the actual current lease/intent and observed capacity.
+  * Merely holding goods or having a warehouse in a map is not a commitment.
+  * This remains a prediction, never a spendable resource. */
+ public static int committedDelivery(int held,int retained,int requested,int observedRoom,
+                                     boolean currentCommitment,boolean destinationReady){
+  if(held<0||retained<0||requested<0||observedRoom<0)throw new IllegalArgumentException("negative quantity");
+  if(!currentCommitment||!destinationReady)return 0;
+  return Math.min(Math.min(requested,observedRoom),Math.max(0,held-retained));
+ }
  /** A finite offer catalog (RelayAdvisor caps it at eight). Count a maximum
   * set of endpoint-disjoint opportunities, not the number of raw proposals.
   * Existing leases/endpoint exclusion are supplied by the current L2 owner. */

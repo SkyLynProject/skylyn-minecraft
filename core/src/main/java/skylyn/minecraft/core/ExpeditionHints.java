@@ -14,7 +14,19 @@ public final class ExpeditionHints {
  public void invalidate(Cell target){hints.remove(target);}
  public Optional<Hint> at(Cell target,long now){var h=hints.get(target);return h!=null&&now>=h.tick()&&now-h.tick()<=2400?Optional.of(h):Optional.empty();}
  public List<Hint> remote(Cell from,String kind,long now,Predicate<Cell> scope){
-   var ranked=hints.values().stream().filter(h->at(h.target(),now).isPresent()&&(h.kind().equals(kind)||kind.equals("minerals")&&h.kind().equals("iron"))&&scope.test(h.target())&&scope.test(h.observer())&&distance2(from,h.target())>36)
+   return rank(from,kind,now,scope,false);
+ }
+ /** A nearby target can still be on the other side of terrain. When the
+  * caller has no admitted local action, allow a distinct historic stand as
+  * a bounded lead. No native reach or material availability is presumed. */
+ public List<Hint> approachable(Cell from,String kind,long now,Predicate<Cell> scope){
+   return rank(from,kind,now,scope,true);
+ }
+ public static boolean needsApproach(Cell from,Hint hint){
+   return distance2(from,hint.target())>36||distance2(from,hint.observer())>4;
+ }
+ private List<Hint> rank(Cell from,String kind,long now,Predicate<Cell> scope,boolean includeNear){
+   var ranked=hints.values().stream().filter(h->at(h.target(),now).isPresent()&&(h.kind().equals(kind)||kind.equals("minerals")&&h.kind().equals("iron"))&&scope.test(h.target())&&scope.test(h.observer())&&(includeNear?needsApproach(from,h):distance2(from,h.target())>36))
        .sorted(Comparator.comparingDouble((Hint h)->approachCost(from,h.observer())+0.5*approachCost(h.observer(),h.target()))
        .thenComparing(Comparator.comparingLong(Hint::tick).reversed())).toList();
    var result=new ArrayList<Hint>();var sectors=new HashSet<Cell>();

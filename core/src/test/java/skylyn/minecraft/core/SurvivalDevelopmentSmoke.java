@@ -3,6 +3,11 @@ import skylyn.minecraft.core.VoxelTerrain.Cell;
 public final class SurvivalDevelopmentSmoke {
  public static void main(String[] args){
    assert SurvivalDevelopment.plotTarget(false,8,0)==0;
+   assert SurvivalDevelopment.plotTarget(false,true,8,0)==8;
+   assert SurvivalDevelopment.plotTarget(false,false,8,0)==0;
+   assert SurvivalDevelopment.plotTarget(false,true,2,3)==3;
+   assert FoodSecurityAdvisor.cultivationPriority(79,0,16)==79;
+   assert FoodSecurityAdvisor.cultivationPriority(79,192,16)==103;
    assert SurvivalDevelopment.plotTarget(true,8,0)==8;
    assert SurvivalDevelopment.plotTarget(false,8,3)==3;
    assert SurvivalDevelopment.plotTarget(true,2,3)==3;
@@ -28,6 +33,6 @@ public final class SurvivalDevelopmentSmoke {
      assert batch.observedRemoval(pos);
    }
    assert batch.removedCount()==8&&batch.candidates().isEmpty();
-   System.out.println("PASS: bucket policy, detached regrowth observations, bounded eight-log stem");
+   System.out.println("PASS: natural-water or bucket opportunity, real food deficit priority, detached regrowth observations, bounded eight-log stem");
  }
 }

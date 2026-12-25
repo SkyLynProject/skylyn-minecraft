@@ -1,0 +1,39 @@
+{
+  "task": "SkyLyn-Minecraft S01-L 实机研究（原生 Tick Sprint）",
+  "generated": "2026-12-25",
+  "version_under_test": "0.4.0-alpha.28 (S01-L)",
+  "baseline": "0.4.0-alpha.23 (S01-G, non-controlled realtime)",
+  "build": {
+    "gate": "PASS (core 182/182, host_build PASS, jar PASS)",
+    "jar_sha256": "7dc4d2c085fb48ac2ffed464a83aab7a83729a21621c2f7e0bcc9c42b70ea105",
+    "receipt": "s01l-field/build-receipt.json"
+  },
+  "run": {
+    "mode": "playability_suite disposable sprint (16 FULL, 24000 ticks)",
+    "seed": 19970823, "origin_mode": "world_spawn", "world_spawn": [0, 64, 288],
+    "tick_mode": "sprint", "sprint_tps": 344,
+    "ticks_observed": [200, 24200], "actors_alive_end": "16/16", "deaths": 0, "respawns": 0,
+    "perf_samples": 241, "missing_ticks": 0, "errors": 0,
+    "server_log": "s01l-field/suite/runs/n16-r1/20261225-132244-9a68e420/server.log"
+  },
+  "archive": [
+    "s01l-field/REPORT.zh.md", "s01l-field/FINDINGS.json", "s01l-field/MANIFEST.json",
+    "s01l-field/SHA256SUMS.txt", "s01l-field/build-receipt.json", "s01l-field/field-review.json",
+    "s01l-field/suite/acceptance-review.json",
+    "s01l-field/suite/runs/n16-r1/20261225-132244-9a68e420/server.log",
+    "s01l-field/suite/runs/n16-r1/20261225-132244-9a68e420/state.jsonl",
+    "s01l-field/suite/runs/n16-r1/20261225-132244-9a68e420/effects.jsonl",
+    "s01l-field/suite/runs/n16-r1/20261225-132244-9a68e420/measurement.log",
+    "s01l-field/suite/runs/n16-r1/20261225-132244-9a68e420/summary.json",
+    "s01l-field/suite/runs/n16-r1/20261225-132244-9a68e420/playability.json",
+    "s01l-field/suite/runs/n16-r1/20261225-132244-9a68e420/manifest.json",
+    "s01l-field/suite/runs/n16-r1/20261225-132244-9a68e420/console-commands.jsonl",
+    "s01l-field/suite/runs/n16-r1/20261225-132244-9a68e420/fixture-settings.json"
+  ],
+  "notes": [
+    "sprint 模式（tick sprint 24200t 控制台直写，344TPS，无需OP）完成24000 measured ticks",
+    "0死亡/0复活，末态全2.0HP（饥饿2HP下限保持）",
+    "农业CULTIVATE2472/FARM1726/土壤切割163/麦种入库（新增H）",
+    "本机 Gradle wrapper 8.10.2 / NeoForge 21.1.251（实际版本记录）"
+  ]
+}

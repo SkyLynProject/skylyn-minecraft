@@ -1,0 +1,56 @@
+{
+  "source_sha256": "828e269043609881a20c1d812db1aae473485762d96a0e2f82f94645fa956d76",
+  "marker": {
+    "stage": "S01-G",
+    "version": "0.4.0-alpha.23",
+    "requested": "16",
+    "profile": "FULL",
+    "radius": "24",
+    "origin": "0,",
+    "dimension": "minecraft:overworld",
+    "server_tick": "111",
+    "snapshot": "true"
+  },
+  "requested_prefix_ticks": 24000,
+  "mining": {
+    "project_events": {
+      "L2_MINE_PLANNED": 16,
+      "MINE_PROJECT_TERMINAL": 16
+    },
+    "planned_modes": {
+      "descending": 16
+    },
+    "terminal_reasons": {
+      "geometry_finished": 8,
+      "stalled": 8
+    },
+    "bound_observed_blocks": {
+      "minecraft:oak_log": 80,
+      "minecraft:oak_leaves": 15,
+      "minecraft:birch_log": 25,
+      "minecraft:grass_block": 99,
+      "minecraft:dirt": 37,
+      "minecraft:stone": 1,
+      "minecraft:birch_leaves": 2
+    },
+    "unbound_observed_results": 6,
+    "duplicate_native_process_records": 0,
+    "bound_mineral_cuts": 1,
+    "bound_soil_cuts": 136,
+    "matched_mineral_task_rows": 1,
+    "confirmed_mineral_task_inventory_gain": {},
+    "zero_gain_mineral_task_examples": [
+      {
+        "actor": "04efa9d2-1e1e-4c5f-a081-3c3b15534818",
+        "task": "ed82b728-c84f-488a-9884-256171ca5d73",
+        "item": "minecraft:cobblestone",
+        "gain": 0,
+        "line": 17572,
+        "outcome": "PICKUP_BLOCKED NO_REACHABLE_DROP return=BLOCKED"
+      }
+    ],
+    "ordinary_pickup_gain_provenance_unknown": {},
+    "note": "Native result and task-process binding must agree; unbound records may be outside the elapsed prefix. Task-boundary gains are not individual item provenance; pickups are separate, no addition to mine yield. Missing logs or incomplete tasks are unknown, not zero."
+  },
+  "evidence_error_count": 0
+}

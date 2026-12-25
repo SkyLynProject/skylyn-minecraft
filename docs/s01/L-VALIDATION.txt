@@ -1,0 +1,20 @@
+S01-L / alpha.28 独立验证（2026-12-24）
+K direct base SHA256 d38cd91da9288b05ef86882c02530a9a44bfec30a5196f1fdec46614d3470587
+G cumulative base SHA256 a99def8e2bd5a05daecd2177968574c7844a69aadc0ed3b38659e7a76bbfb650
+
+Core compile PASS: Java 21 runtime jdk.compiler module -source 17 -target 17; formal --release 17 not tested (no javac launcher/ct.sym).
+Core assertion-enabled smoke mains: 182/182 PASS.
+Python unittest discovery: 169/169 PASS; new L tests exercise console sprint/ack/rejection/realtime, exact sampling, world clock, marker identity, counters, replay and acceptance.
+Host syntax JavacTask.parse: 43/43 PASS; NOT a type-check or Host build.
+Synthetic dedicated process test: actual server_research.py with fake console process, 16 registrations, baseline server_tick 200, sprint 400t for 200-tick window +200 grace, query/ack, sample 300/400, stop sprint/forceload/server; tick_budget_observed, checks success. This verifies runner orchestration ONLY; no Minecraft, no autonomy or world outcome.
+
+Formal build gate: python tools/build_gate.py --offline --receipt docs/s01/L-BUILD-RECEIPT.json
+Host BLOCKED: Offline wrapper distribution not cached; use an installed Gradle path or initialize online first.
+JAR/C2/E1/Host type-check and true Minecraft 16 Actor run UNTESTED.
+Independent compile/Python results above do not override blocked formal gate.
+
+Historical G aligned replay: server.log SHA256 828e269043609881a20c1d812db1aae473485762d96a0e2f82f94645fa956d76
+200..24200 = 24000 measured ticks; 241 perf and state samples; 20 full-live state samples; world clock mismatch count 0, parsing errors 0.
+384000 expected Actor·ticks; recorded 361900, unknown 22100; ACTIVE_TASK 163520 (42.58% of expected, not proven effective work).
+881 scope detail; 386 blocked releases; 364 paired within 100 ticks; 126 short A→B→A; 117 paired replacement missions with matched transfers.
+Strict observed acquisition lower bound wood74, stone0, not total yield. G evidence is historical; no new L field evidence.

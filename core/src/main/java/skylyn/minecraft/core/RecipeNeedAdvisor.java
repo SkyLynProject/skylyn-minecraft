@@ -95,6 +95,35 @@ public final class RecipeNeedAdvisor {
      for(var in:recipe.inputs())keys.addAll(in.alternatives());
    return Collections.unmodifiableSet(keys);
   }
+  /** Evidence for a food root: a furnace fuel is not evidence of an
+   * edible ingredient. Cooking recipes capture input first, fuel second.
+   * Ranking is not a recipe admission or a reservation. */
+  public record InputEvidence(boolean stationAvailable,int presentGroups,int missingUnits){}
+  public Optional<InputEvidence> foodInputs(String output,Map<String,Integer> accessible,boolean table,boolean furnace){
+   InputEvidence best=null;
+   for(var recipe:byOutput.getOrDefault(output,List.of())){
+    boolean heat=recipe.station().equals("furnace");
+    if(recipe.inputs().isEmpty()||heat&&recipe.inputs().size()!=2)continue;
+    int groups=0,missing=0;
+    for(int i=0;i<recipe.inputs().size();i++){
+     var in=recipe.inputs().get(i);
+     int have=in.alternatives().stream().mapToInt(k->Math.max(0,accessible.getOrDefault(k,0))).max().orElse(0);
+     if(i==0&&heat&&have==0){groups=0;break;}
+     if(have>0)groups++;
+     missing+=Math.max(0,in.count()-have);
+    }
+    if(groups==0)continue;
+    var evidence=new InputEvidence(heat?furnace:table||personal.contains(recipe.id()),groups,missing);
+    if(best==null||compareFoodInputs(evidence,best)<0)best=evidence;
+   }
+   return Optional.ofNullable(best);
+  }
+  public static int compareFoodInputs(InputEvidence a,InputEvidence b){
+   int c=Boolean.compare(b.stationAvailable(),a.stationAvailable());
+   if(c!=0)return c;
+   c=Integer.compare(a.missingUnits(),b.missingUnits());
+   return c!=0?c:Integer.compare(b.presentGroups(),a.presentGroups());
+  }
   public int overlap(String output,Set<String> present){
    int best=0;for(var r:byOutput.getOrDefault(output,List.of())){
     int v=0;for(var in:r.inputs())if(in.alternatives().stream().anyMatch(present::contains))v++;

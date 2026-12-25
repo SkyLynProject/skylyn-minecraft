@@ -22,6 +22,19 @@ public final class RecipeNeedAdvisorSmoke {
   assert b.status()==Status.FOUND&&b.first().orElseThrow().mode()==Mode.CRAFT&&!b.first().orElseThrow().table();
   var cycle=new RuleCatalog.Recipe("cycle",List.of(in("cycle",1)),"cycle",2,"table");
   assert plan(new Index(new RuleCatalog("x",List.of(cycle)),new RuleCatalog("y",List.of(cycle))),Map.of(),List.of(),true,new Root("x","cycle",1,0),100).status()==Status.NO_PLAN;
+  var bread=new RuleCatalog.Recipe("bread",List.of(in("wheat",3)),"bread",1,"table");
+  var cooked=new RuleCatalog.Recipe("cook",List.of(in("beef",1),in("log",1)),"cooked",1,"furnace");
+  var foodIndex=new Index(new RuleCatalog("native-food",List.of(bread)),new RuleCatalog("small-food",List.of()),List.of(cooked));
+  assert foodIndex.overlap("cooked",Set.of("log"))>0; // reproduces old false lead
+  assert foodIndex.foodInputs("cooked",Map.of("log",8),true,false).isEmpty();
+  assert foodIndex.foodInputs("cooked",Map.of("beef",1),true,false).orElseThrow().missingUnits()==1;
+  var readyBread=foodIndex.foodInputs("bread",Map.of("wheat",3),true,false).orElseThrow();
+  var partialBread=foodIndex.foodInputs("bread",Map.of("wheat",1),true,false).orElseThrow();
+  assert readyBread.stationAvailable()&&readyBread.missingUnits()==0;
+  assert partialBread.missingUnits()==2;
+  assert Index.compareFoodInputs(readyBread,partialBread)<0;
+  assert !foodIndex.foodInputs("bread",Map.of("wheat",3),false,false).orElseThrow().stationAvailable();
+  assert plan(foodIndex,Map.of("wheat",3),List.of(),true,false,new Root("SUPPLY:food","bread",1,90),1000).status()==Status.FOUND;
   System.out.println("RecipeNeedAdvisorSmoke OK — detached native-shaped dependency path, finite sources, stations, cycles, budget");
  }
 }

@@ -46,6 +46,13 @@ public final class CollectiveWorkAdvisor {
      case PLAYER_AID -> "player-aid";
    };
  }
+ /** No bid can be founded on a continuation that is not an admitted
+  * first action. Plot/escape and directed readiness also require a first action. */
+ public static int admittedReadiness(int firstCount,boolean escape,boolean plot,boolean concrete,boolean survey){
+   if(firstCount<0)throw new IllegalArgumentException();
+   if(firstCount==0)return -1;
+   return escape||plot?3:concrete||survey?2:1;
+ }
  public record Bid(Goal goal,int readiness,double localValue,boolean assistance,double urgency){
    public Bid{Objects.requireNonNull(goal);if(readiness<0||readiness>3||!Double.isFinite(localValue)||localValue<0||!Double.isFinite(urgency)||urgency<0)throw new IllegalArgumentException();}
  }
@@ -67,6 +74,24 @@ public final class CollectiveWorkAdvisor {
   var ranked=rank(bids,active,members);
   return ranked.stream().sorted(Comparator.comparingInt((Ranked r)->r.bid().goal().key().equals("INFRASTRUCTURE:escape")?4:
     r.bid().goal().purpose()==Purpose.FACILITY&&preparedClosures.contains(r.bid().goal().key())?3:assignmentTier(r.bid())).reversed()).toList();
+ }
+ /** Compare uncommitted work only. If the leading bid merely deposits an
+  * item that another admitted job can use directly, avoid the extra trip.
+  * Requested service, prepared facility closure and escape retain precedence.
+  * Maps are exact item evidence from this decision, not category predictions. */
+ public static List<Ranked> preferDirectUse(List<Ranked> ranked,Map<String,Set<String>> genericCargo,
+                                            Map<String,Set<String>> directInputs){
+   if(ranked.isEmpty())return ranked;
+   var first=ranked.get(0).bid();
+   if(first.goal().purpose()!=Purpose.DELIVER||first.assistance())return ranked;
+   var cargo=genericCargo.getOrDefault(first.goal().key(),Set.of());
+   if(cargo.isEmpty())return ranked;
+   for(int i=1;i<ranked.size();i++){
+     var bid=ranked.get(i).bid();
+     if(bid.readiness()<2||Collections.disjoint(cargo,directInputs.getOrDefault(bid.goal().key(),Set.of())))continue;
+     var out=new ArrayList<>(ranked);out.add(0,out.remove(i));return List.copyOf(out);
+   }
+   return ranked;
  }
  private static int assignmentTier(Bid b){
   if(b.goal().purpose()==Purpose.SURVEY)return 0;

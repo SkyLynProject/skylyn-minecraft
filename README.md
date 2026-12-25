@@ -1,3 +1,15 @@
+# S01-L · 集成验收与原生 Tick Sprint
+
+`0.4.0-alpha.28`，H/I/J/K 集成保留；实际 Host 构建与固定16人实机尚待本地执行。参见[研发回执](docs/s01/L-README.zh.md)及[下游 Agent 执行指令](docs/s01/L-EXECUTOR.zh.md)。
+
+# S01-K · 有效替代与局部求解候选
+
+`0.4.0-alpha.27`，以 J 源码为基线，保留 H/I/J 修改。Host 完整构建与实机尚未核验，详见[本轮研发回执](docs/s01/K-README.zh.md)。S01-L 固定16人集中验收。
+
+# S01-H · 自然水源农业与食物恢复候选
+
+`0.4.0-alpha.24`，保留G实机基线，完整Host构建仍BLOCKED。参见[H研发回执](docs/s01/H-README.zh.md)及[本地执行端](docs/s01/H-EXECUTOR.zh.md)。S01-L集中固定16人实机；H不要求维护者中途测试。
+
 # S01-G · 生存与海边开矿恢复候选
 
 `0.4.0-alpha.23`，固定种子19970823、世界出生点、16 FULL。参见 [本轮回执](docs/s01/G-README.zh.md)、[本地Agent](docs/s01/G-AGENT-PROMPT.zh.md)。Host构建仍BLOCKED，实机UNTESTED。

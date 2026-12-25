@@ -24,7 +24,7 @@ class EvidenceTest(unittest.TestCase):
         a=boundary(102,**site("minecraft:wheat",soil="minecraft:farmland",mature=False),stock={"minecraft:wheat_seeds":1})
         self.assertEqual(classify(effect("PLANT","CROP_PLANTED",b,a)),["planting"])
         b["block"]="minecraft:wheat";b["mature"]=True;a["stock"]["minecraft:wheat"]=1
-        self.assertEqual(classify(effect("HARVEST","RENEWAL_OBSERVED",b,a)),["renewal"])
+        self.assertEqual(classify(effect("HARVEST","RENEWAL_OBSERVED",b,a)),["renewal","crop_harvest"])
         b["mature"]=False;self.assertEqual(classify(effect("HARVEST","RENEWAL_OBSERVED",b,a)),[])
     def test_craft_has_consumption(self):
         b=boundary(101,stock={"log":1});a=boundary(102,stock={"board":4})

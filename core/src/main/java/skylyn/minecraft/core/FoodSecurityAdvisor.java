@@ -15,6 +15,12 @@ public final class FoodSecurityAdvisor {
   int plotTarget=Math.min(32,Math.max(n,Math.min(n*2,Math.max(0,desired-sharedNutrition))));
   return new Need(desired,picks+weapons+Math.max(1,n/2),picks+Math.max(1,n/2),plotTarget,deficit);
  }
+ /** L1 urgency hint: real unmet member nutrition, not an inventory credit
+  * or a mandate to replace a running job. */
+ public static int cultivationPriority(int base,int personalDeficit,int members){
+   if(personalDeficit<0||members<1)throw new IllegalArgumentException();
+   return base+(int)Math.min(24L,2L*personalDeficit/members);
+ }
  public record Soil(String id,boolean natural,boolean observedWater,boolean light,boolean clear,boolean protectedLand,boolean traveled,boolean adjacentFacility,int nearbyPlots,double distance){
   public Soil{Objects.requireNonNull(id);if(nearbyPlots<0||distance<0||!Double.isFinite(distance))throw new IllegalArgumentException();}
  }

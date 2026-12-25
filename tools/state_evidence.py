@@ -27,6 +27,8 @@ def parse(line):
             if key in a and (not isinstance(a[key],str) or not a[key]):raise ValueError(key)
         for key in ("melee_ready","shield_ready","chest_armor_ready","ranged_ready"):
             if key in a and type(a[key]) is not bool:raise ValueError(key)
+        if "work_time" in a and not stock(a["work_time"]):raise ValueError("work time counters")
+        if "worker_generation" in a and (not isinstance(a["worker_generation"],str) or not a["worker_generation"]):raise ValueError("worker generation")
         if "mission_lane" in a and (a["mission"]=="none")!=(a["mission_lane"]=="none"):raise ValueError("mission lane identity")
         if "task_kind" in a and (a["task"]=="none")!=(a["task_kind"]=="none"):raise ValueError("task kind identity")
     if not unique(actors,"id") or not unique(groups,"id") or {a["group"] for a in actors}!={g["id"] for g in groups}:raise ValueError("group membership")
@@ -114,7 +116,19 @@ def summarize(lines,gate,profile,perf_ticks):
         correct=len({s["groups"][0]["id"] for s in window})==1
     ticks={s["server_tick"] for s in window}
     target={t for t in perf_ticks if start is not None and end is not None and start<=t<=end}
-    complete=bool(gate.get("runtime_window_pass")) and correct and not invalid and not duplicates and bool(target) and ticks==target and {start,end}<=ticks
+    # Native world time must advance exactly alongside the server counter.
+    # /tick freeze can leave server-side hooks ticking while the world is held.
+    clock_offsets={}
+    clock_errors=[]
+    for sample in window:
+        for a in sample["actors"]:
+            key=(a["id"],a["dimension"])
+            offset=a["world_tick"]-sample["server_tick"]
+            previous=clock_offsets.setdefault(key,offset)
+            if previous!=offset:
+                clock_errors.append({"actor":a["id"],"server_tick":sample["server_tick"],"world_tick":a["world_tick"],"expected_offset":previous})
+    clock_ok=bool(window) and not clock_errors
+    complete=bool(gate.get("runtime_window_pass")) and correct and clock_ok and not invalid and not duplicates and bool(target) and ticks==target and {start,end}<=ticks
     members={};stores={};farms={};facilities={}
     for s in window:
         for a in s["actors"]:
@@ -135,4 +149,4 @@ def summarize(lines,gate,profile,perf_ticks):
         # Only compare when present and physically readable at every window sample.
         comparable=len(known)==len(window) and len({tuple(e["pos"]) for e in known})==1
         store_summary[group+":"+ident]={"observed_samples":len(known),"unknown_or_absent_samples":len(window)-len(known),"plain_stock_delta":delta(known[0]["plain_stock"],known[-1]["plain_stock"]) if comparable and known else None,"first_observed_stock":known[0]["plain_stock"] if known else None,"last_observed_stock":known[-1]["plain_stock"] if known else None}
-    return {"state_coverage_pass":complete,"development_observations":development_observations(window),"samples":len(window),"missing_ticks":sorted(target-ticks),"extra_ticks":sorted(ticks-target),"invalid_samples":invalid,"duplicate_or_reordered_samples":duplicates,"members":member_summary,"warehouses":store_summary,"plots_observed":sum(any(e["loaded"] for e in seq) for seq in farms.values()),"plots_with_observed_wheat_and_farmland":sum(any(e.get("soil")=="minecraft:farmland" and e.get("crop")=="minecraft:wheat" for e in seq) for seq in farms.values()),"facility_block_observations":{str(k):sorted({e["block"] for e in seq if e["loaded"]}) for k,seq in facilities.items()},"autonomy_pass":None,"note":"Sampled native state only; item deltas are not causal production, and incomplete or missing sites are not zero inventory."},window
+    return {"state_coverage_pass":complete,"world_clock_continuous":clock_ok,"world_clock_mismatch_count":len(clock_errors),"world_clock_mismatches":clock_errors[:20],"development_observations":development_observations(window),"samples":len(window),"missing_ticks":sorted(target-ticks),"extra_ticks":sorted(ticks-target),"invalid_samples":invalid,"duplicate_or_reordered_samples":duplicates,"members":member_summary,"warehouses":store_summary,"plots_observed":sum(any(e["loaded"] for e in seq) for seq in farms.values()),"plots_with_observed_wheat_and_farmland":sum(any(e.get("soil")=="minecraft:farmland" and e.get("crop")=="minecraft:wheat" for e in seq) for seq in farms.values()),"facility_block_observations":{str(k):sorted({e["block"] for e in seq if e["loaded"]}) for k,seq in facilities.items()},"autonomy_pass":None,"note":"Sampled native state only; item deltas are not causal production, and incomplete or missing sites are not zero inventory."},window

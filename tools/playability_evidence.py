@@ -9,7 +9,7 @@ from movement_evidence import analyze as movement
 from perception_evidence import analyze as perception_evidence
 from settlement_evidence import analyze as settlement_evidence
 PREFIX="SKYLYN_EFFECT "
-KINDS=("movement","gathering","mining","tilling","planting","renewal","crafting","smelting","combat_damage","combat_defeat","storage_deposit","resume","replanting","animal_feed","road_placement","facility_placement","ranged_launch","ranged_damage","shelter_placement","light_placement","water_pickup","water_placement")
+KINDS=("movement","gathering","mining","tilling","planting","renewal","crafting","smelting","combat_damage","combat_defeat","storage_deposit","resume","replanting","animal_feed","road_placement","facility_placement","ranged_launch","ranged_damage","shelter_placement","light_placement","water_pickup","water_placement","seed_gather","crop_harvest","food_acquire","nutrition")
 def parse_effect(line):
     row=json.loads(line.split(PREFIX,1)[1])
     if not isinstance(row,dict) or row.get("schema")!=1:raise ValueError("effect schema")
@@ -23,6 +23,9 @@ def parse_effect(line):
             if not position(b["site"]) or any(type(x) is not int for x in b["site"]):raise ValueError("site")
             if not isinstance(b.get("block"),str) or any(type(b.get(k)) is not bool for k in ("log","mineral")):raise ValueError("block")
         if "mature" in b and type(b["mature"]) is not bool:raise ValueError("mature")
+        if "hunger" in b and (not integer(b["hunger"]) or b["hunger"]>20):raise ValueError("hunger")
+        if "health" in b and (not number(b["health"]) or b["health"]<0):raise ValueError("health")
+        if "berry_age" in b and (not integer(b["berry_age"]) or b["berry_age"]>3):raise ValueError("berry_age")
         for flag in ("animal_in_love","animal_juvenile"):
             if flag in b and type(b[flag]) is not bool:raise ValueError(flag)
         if "enemy" in b and (not isinstance(b["enemy"],str) or type(b.get("enemy_alive")) is not bool or not number(b.get("enemy_health")) or b["enemy_health"]<0):raise ValueError("enemy")
@@ -44,6 +47,11 @@ def classify(row):
     if kind=="TILL" and same_site and out=="SOIL_TILLED" and b.get("soil") in ("minecraft:dirt","minecraft:grass_block") and a.get("soil")=="minecraft:farmland":hits.append("tilling")
     if kind=="PLANT" and same_site and out=="CROP_PLANTED" and b.get("block")=="minecraft:air" and a.get("block")=="minecraft:wheat" and a.get("soil")=="minecraft:farmland" and diff.get("minecraft:wheat_seeds",0)<0:hits.append("planting")
     if kind=="HARVEST" and same_site and out=="RENEWAL_OBSERVED" and b.get("block")==a.get("block")=="minecraft:wheat" and b.get("mature") is True and a.get("mature") is False and a.get("soil")=="minecraft:farmland" and diff.get("minecraft:wheat",0)>0:hits.append("renewal")
+    # Actual source effects, not recipe names or mission assignments.
+    if kind=="SEED_GATHER" and same_site and b.get("block")=="minecraft:short_grass" and a.get("block")=="minecraft:air" and diff.get("minecraft:wheat_seeds",0)>0 and out.startswith("SEED_OBSERVED"):hits.append("seed_gather")
+    if kind=="HARVEST" and same_site and b.get("block")=="minecraft:wheat" and b.get("mature") is True and a.get("soil")=="minecraft:farmland" and diff.get("minecraft:wheat",0)>0 and (out=="RENEWAL_OBSERVED" and a.get("mature") is False or out=="HARVEST_OBSERVED_NEEDS_SEED" and a.get("block")=="minecraft:air"):hits.append("crop_harvest")
+    if kind=="ACQUIRE_FOOD" and same_site and out=="RENEWAL_OBSERVED" and b.get("block")==a.get("block")=="minecraft:sweet_berry_bush" and b.get("berry_age",-1)>=2 and a.get("berry_age")==1 and diff.get("minecraft:sweet_berries",0)>0:hits.append("food_acquire")
+    if kind=="EAT" and out=="NUTRITION_OBSERVED" and isinstance(item,str) and gain==-1 and integer(b.get("hunger")) and integer(a.get("hunger")) and 0<=b["hunger"]<a["hunger"]<=20:hits.append("nutrition")
     if kind=="PRODUCE" and out=="NATIVE_CRAFT_OBSERVED" and gain>0 and any(v<0 for v in diff.values()):hits.append("crafting")
     if kind=="PRODUCE" and out=="HEAT_COLLECTED" and gain>0:hits.append("smelting")
     if kind=="REPLANT" and out=="SAPLING_PLANTED" and same_site and b.get("block")=="minecraft:air" and item and item.endswith("_sapling") and a.get("block")==item and gain==-1:hits.append("replanting")

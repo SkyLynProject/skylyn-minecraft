@@ -117,9 +117,9 @@ def analyze_run(folder):
     perf_ok=all(math.isfinite(float(m.group(i))) and float(m.group(i))>=0 for m in selected for i in (3,4,5,6,7,8,10))
     qualified=bool(gate["runtime_window_pass"] and state["state_coverage_pass"] and cost_ok and group_ok and perf_ok)
     return {"manifest":manifest,"qualified_for_comparison":qualified,"window_pass":gate["runtime_window_pass"],"state_coverage_pass":state["state_coverage_pass"],
-      "cost_coverage_pass":cost_ok,"registration_group_match":group_ok,"performance_values_valid":perf_ok,"observed_ticks":end-start if start is not None and end is not None else None,
+      "tick_mode":manifest.get("tick_mode","unknown"),"world_clock_continuous":state.get("world_clock_continuous"),"cost_coverage_pass":cost_ok,"registration_group_match":group_ok,"performance_values_valid":perf_ok,"observed_ticks":end-start if start is not None and end is not None else None,
       "cost":measures,"reported_event_counts":dict(events),"sample_metrics":sample_metrics(window),"autonomy_pass":None,
-      "note":"p95_window is across 100-tick window statistics, not per-tick p95; snapshot is per sample, not average per tick. Event counts are reported actions, not verified productivity."}
+      "note":"p95_window is across 100-tick window statistics, not per-tick p95; snapshot is per sample, not average per tick. Event counts are reported actions, not verified productivity. Sprint changes elapsed wall-clock cognition time; compare performance only within the same timing mode and fixture."}
 
 if __name__=="__main__":
     import argparse,sys

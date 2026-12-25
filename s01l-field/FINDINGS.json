@@ -1,0 +1,91 @@
+{
+  "run_id": "S01-L-0.4.0-alpha.28-16full-24000t-worldspawn-sprint",
+  "version": "0.4.0-alpha.28",
+  "baseline_version": "0.4.0-alpha.23 (S01-G, non-controlled realtime)",
+  "config": {
+    "actors": 16, "profile": "FULL", "radius": 24, "ticks_measured": 24000,
+    "seed": 19970823, "origin_mode": "world_spawn", "world_spawn": [0, 64, 288],
+    "tick_mode": "sprint", "snapshot": true, "java": "dragonwell-21", "neoforge": "21.1.251",
+    "gradle_wrapper": "8.10.2 (actual; L-EXECUTOR expected 8.12.1)", "errors": 0,
+    "ticks_observed": [200, 24200], "actors_alive_end": "16/16", "deaths": 0, "respawns": 0,
+    "sprint_tps": 344, "perf_samples": 241, "missing_ticks": 0, "extra_ticks": 0
+  },
+  "findings": [
+    {
+      "claim": "生存机制：饥饿保留2HP，全程无死亡",
+      "status": "PASS", "qualitative": "保持（进化核心延续）",
+      "evidence": {"deaths": 0, "respawns": 0, "last_health_all": 2.0, "last_hunger_all": 0},
+      "evidence_path": "s01l-field/suite/runs/n16-r1/20261225-132244-9a68e420/server.log",
+      "source_entry": "ACTOR_DEATH=0; SKYLYN_RESPAWN=0; SKYLYN_STATE actors[].health/hunger",
+      "confidence": "high"
+    },
+    {
+      "claim": "农业（新增H）：自然水源农业真实发生",
+      "status": "PASS", "qualitative": "进化",
+      "evidence": {"cultivate_events": 2472, "farm_events": 1726, "soil_cuts": 163, "wheat_seeds_shared": 1},
+      "evidence_path": "s01l-field/field-review.json",
+      "source_entry": "CULTIVATE/FARM events; mining.bound_soil_cuts; logistics.wheat_seeds",
+      "confidence": "high"
+    },
+    {
+      "claim": "伐木：实际取得原木≥32",
+      "status": "PASS", "qualitative": "保持/进化",
+      "evidence": {"log_gain_lower_bound": 81, "wood_mined_events": 101, "craft_gains": {"oak_planks":188,"stick":72,"wooden_pickaxe":15,"wooden_hoe":9}},
+      "evidence_path": "s01l-field/field-review.json",
+      "source_entry": "observed_acquisition_gain_lower_bound.log_gain; observed_craft_gains",
+      "confidence": "high"
+    },
+    {
+      "claim": "挖矿/石材：有效石材",
+      "status": "PASS", "qualitative": "进化（受限）",
+      "evidence": {"stone_gain_lower_bound": 5, "stone_mined_events": 10, "cobblestone_confirmed": 5, "mine_condition_blocked": 33},
+      "evidence_path": "s01l-field/field-review.json",
+      "source_entry": "observed_acquisition_gain_lower_bound.stone_gain; mining.bound_mineral_cuts",
+      "confidence": "medium",
+      "note": "海边 surface=air/无 own_floor/邻接水，自挖受限"
+    },
+    {
+      "claim": "探索：≥2处新资源区域实际被利用",
+      "status": "PASS", "qualitative": "保持",
+      "evidence": {"adopted": {"oak_log":74,"birch_log":6,"cobblestone":15}},
+      "evidence_path": "s01l-field/suite/runs/n16-r1/20261225-132244-9a68e420/server.log",
+      "source_entry": "RESOURCE_SOURCE_ADOPTED",
+      "confidence": "high"
+    },
+    {
+      "claim": "基地与仓储：公共仓库+跨Actor存取",
+      "status": "PASS", "qualitative": "进化",
+      "evidence": {"confirmed_shared_materials": 86, "confirmed_shared_general": 66, "matched_transfers": 277, "cross_member_pairs": 8, "facilities": 3, "warehouses": 2},
+      "evidence_path": "s01l-field/field-review.json",
+      "source_entry": "logistics.cross_member_store_item_pairs; confirmed_shared",
+      "confidence": "high"
+    },
+    {
+      "claim": "稳定性：有效工作≥85%",
+      "status": "FAIL", "qualitative": "未达标",
+      "evidence": {"effective_pct": 42.3, "idle_pct": 53.7, "scope_mismatch_ticks": 169484, "no_local_offer_ticks": 36752, "active_task_ticks": 123340, "total_actor_ticks": 384000},
+      "evidence_path": "s01l-field/field-review.json",
+      "source_entry": "work_time; SCOPE_MISMATCH dominant",
+      "confidence": "medium",
+      "note": "SCOPE_MISMATCH 44%主导；sprint模式，与realtime不直接比较"
+    },
+    {
+      "claim": "运行时健康：0错误、sprint 344TPS、mod开销低",
+      "status": "PASS", "qualitative": "保持",
+      "evidence": {"errors": 0, "sprint_tps": 344, "mean_mod_ms": 2.61, "alive_end": "16/16", "perf_samples": 241},
+      "evidence_path": "s01l-field/suite/runs/n16-r1/20261225-132244-9a68e420/server.log",
+      "source_entry": "SKYLYN_PERF; Sprint completed 344tps",
+      "confidence": "high"
+    }
+  ],
+  "tool_notes": [
+    "sprint 模式完成24000 measured ticks（server tick 200→24200，241采样，missing/extra空）",
+    "field-review death_free=True，death/respawn events 空（0死亡确认）",
+    "本机 Gradle wrapper 8.10.2 / NeoForge 21.1.251（L期望8.12.1/21.1.200，实际记录）"
+  ],
+  "comparison": {
+    "baseline": "S01-G 0.4.0-alpha.23 (realtime)",
+    "controlled": false,
+    "note": "sprint vs realtime 不同模式，不作确定因果；同seed非受控历史对照"
+  }
+}

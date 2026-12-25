@@ -4,12 +4,39 @@ import skylyn.minecraft.core.VoxelTerrain.Cell;
 /** L2 bounded excavation intent. Future cells are proposals, not observed geology. */
 public final class MineSitePlan {
  private final UUID id=UUID.randomUUID();
- private final Cell entrance;private final List<Cell> cells;private final boolean descending;private int progress,removed;private boolean blocked;
+ private final Cell entrance;private List<Cell> cells;private final boolean descending;private int progress,removed;private boolean blocked;
+ private final Set<Cell> abandoned=new HashSet<>();private int replans;
  public MineSitePlan(Cell entrance,int dx,int dz){this(entrance,dx,dz,false);}
  public MineSitePlan(Cell entrance,int dx,int dz,boolean descending){
    if(Math.abs(dx)+Math.abs(dz)!=1)throw new IllegalArgumentException();
    this.entrance=Objects.requireNonNull(entrance);this.descending=descending;
    cells=EngineeringTemplates.mineCells(entrance,dx,dz,descending);
+ }
+ /** A bounded extension preserves the entire audited return route and the same project identity.
+  * The caller must validate the proposed next section; this method grants no world authority. */
+ public static final int MAX_SECTIONS=9;
+ public List<Cell> extension(int dx,int dz){
+   if(!terminal()||Math.abs(dx)+Math.abs(dz)!=1||completedStands().size()-1>=MAX_SECTIONS
+       ||blocked&&(replans>=3||completedStands().size()<2))return List.of();
+   var from=service();int dy=descending?-1:0;
+   var next=from.offset(dx,dy,dz);
+   var proposal=new ArrayList<Cell>();
+   if(descending)proposal.add(next.offset(0,2,0));
+   proposal.add(next.offset(0,1,0));proposal.add(next);
+   if(proposal.stream().anyMatch(c->reserves(c)||cells.contains(c)||abandoned.contains(c)))return List.of();
+   return List.copyOf(proposal);
+ }
+ public boolean extend(UUID project,int dx,int dz,List<Cell> verifiedProposal){
+   if(!id.equals(project))return false;
+   var proposed=extension(dx,dz);
+   if(proposed.isEmpty()||!proposed.equals(verifiedProposal))return false;
+   int prefix=(completedStands().size()-1)*(descending?3:2);
+   if(blocked){
+     // Preserve actual removal count as historical evidence, but never count
+     // the unfinished column as usable return geometry. Retire the old intent.
+     abandoned.addAll(cells.subList(prefix,cells.size()));replans++;progress=prefix;blocked=false;
+   }
+   var all=new ArrayList<>(cells.subList(0,prefix));all.addAll(proposed);cells=List.copyOf(all);return true;
  }
  public boolean descending(){return descending;}
  public int removed(){return removed;}

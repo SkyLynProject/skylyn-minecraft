@@ -1,3 +1,11 @@
+# S01-L / 0.4.0-alpha.28 source candidate
+
+Actual Host build and field test remain unverified. See ../docs/s01/L-EXECUTOR.zh.md for the dedicated console tick sprint procedure. Earlier version notes below are historical.
+
+# S01-K / 0.4.0-alpha.27 source candidate
+
+Actual Host build and field test remain unverified. See ../docs/s01/K-README.zh.md; earlier version notes below are historical.
+
 # M67 / alpha.67.0 host candidate
 
 See ../M67-STATUS.md and ../M67-TEST-GATE.md before using. JDK 21 and Gradle 8.12.1, NeoForge 21.1.200. Host not compiled in current environment; the following old documentation is historical.
@@ -13,7 +21,7 @@ Creative test world with cheats:
 Use same-height loaded flat terrain, within 32 blocks. Operator-only experimental authority. No persistence of tasks, no obstacle routing, no general player ownership, no feedback display. Temporary vanilla zombie texture; independent entity is not a zombie or player.
 Movement uses native MoveControl, not teleportation or synchronous pathfinding. Arrival uses block position. Not tested in game. Stop/reassign/unload/shutdown revoke pending intentions; already initiated movement may have residual momentum.
 
-The alpha.25 movement snapshot is limited to an 8-block radius and line-of-sight-visible cells. A bounded, task-local voxel memory supports short detours and frontier replanning; visible vanilla hazards and hostile mobs are excluded and rechecked before movement. The hostile safety radius grows from four to six blocks at 35% health. Unknown terrain is rejected, snapshots span multiple server ticks, and native movement is unverified. Preserve your working local Gradle wrapper and build pins. See the root README for project limitations and the threat model.
+The alpha.26 movement snapshot is limited to an 8-block radius and line-of-sight-visible cells. A bounded, task-local voxel memory supports short detours and frontier replanning; visible vanilla hazards and hostile mobs are excluded and rechecked before movement. The hostile safety radius grows from four to six blocks at 35% health. Unknown terrain is rejected, snapshots span multiple server ticks, and native movement is unverified. Preserve your working local Gradle wrapper and build pins. See the root README for project limitations and the threat model.
 
 Operator-only melee experiment:
 `/skylyn melee @e[type=skylyn_minecraft:actor,limit=1,sort=nearest] @e[type=minecraft:zombie,limit=1,sort=nearest]`

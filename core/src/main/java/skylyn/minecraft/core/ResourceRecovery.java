@@ -42,5 +42,10 @@ public final class ResourceRecovery {
    var fresh=freshPending();
    return allowance()>0&&!onPlatform&&!fresh.isEmpty()&&(removedSincePickup>=2||fresh.values().stream().mapToInt(Integer::intValue).sum()>=allowance());
  }
+ /** Recover mineral drops before another cut or approach; the first real
+  * pickup is more valuable than several uncollected blocks. */
+ public boolean shouldRecoverMineral(boolean onPlatform){
+   return allowance()>0&&!onPlatform&&!freshPending().isEmpty();
+ }
  public void reset(){pending.clear();seen.clear();deferred.clear();recovered=0;}
 }

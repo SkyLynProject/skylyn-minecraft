@@ -25,6 +25,16 @@ public final class MaterialDemandBoard {
  public List<Need> snapshot(long now,Predicate<Need> live){return needs.values().stream().filter(n->now>=n.issued()&&now<=n.expires()&&live.test(n)).toList();}
  public List<Need> active(long now,Predicate<Need> live){
   needs.values().removeIf(n->now<n.issued()||now>n.expires()||!live.test(n));
+  // An expired request cannot keep the parent mission's request slot
+  // forever. Releasing the request is not a stock rollback: existing
+  // deposited goods remain in the actual warehouse and must be re-observed.
+  // Keep the existing bounded rounds and receipt de-duplication.
+  for(var entry:List.copyOf(delivery.entrySet())){
+    var n=entry.getValue().original();
+    if(now<n.issued()||now>n.expires()){
+      delivery.remove(entry.getKey());requested.remove(entry.getKey());needs.remove(entry.getKey());
+    }
+  }
   return List.copyOf(needs.values());
  }
  public boolean waiting(UUID mission,long now,Predicate<Need> live){

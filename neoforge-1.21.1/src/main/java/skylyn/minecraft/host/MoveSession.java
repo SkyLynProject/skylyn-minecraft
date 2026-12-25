@@ -429,7 +429,18 @@ final class MoveSession implements AutoCloseable {
    // Sprint only on confirmed straight level runs, never during tactical approaches.
    boolean sprintAllowed=j.ignoredThreat==null&&j.actor.hunger>=12&&j.actor.getHealth()>=j.actor.getMaxHealth()*.65f
        &&next!=null&&admitted(j.actor,pos(next))&&edge(j.level,j.step,pos(next),j.actor,j.ignoredThreat)==EdgeCheck.CLEAR&&!peerBlocked(j,pos(next));
-   var gait=MovementCost.gait(from,to,next,j.actor.onGround(),j.actor.isOnFire()||j.actor.isInWater(),sprintAllowed);
+   // Use cautious native gait near a scoped movement boundary. This
+   // does not extend the boundary or assert that physics cannot carry the actor out.
+   boolean boundaryNear=false;
+   if(boundaries.containsKey(j.actor.getUUID())){
+     for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++){
+       if(!admitted(j.actor,j.step.offset(dx,0,dz)))boundaryNear=true;
+     }
+     var delta=j.actor.getDeltaMovement();
+     var predicted=BlockPos.containing(j.actor.getX()+delta.x*2,j.actor.getY(),j.actor.getZ()+delta.z*2);
+     if(!admitted(j.actor,predicted))boundaryNear=true;
+   }
+   var gait=boundaryNear?MovementCost.Gait.CAUTIOUS:MovementCost.gait(from,to,next,j.actor.onGround(),j.actor.isOnFire()||j.actor.isInWater(),sprintAllowed);
    if(j.actor.isSprinting()!=(gait==MovementCost.Gait.SPRINT))j.actor.setSprinting(gait==MovementCost.Gait.SPRINT);
    j.actor.setShiftKeyDown(false); // no claim of safe sneak-bridging until M71c
    var v=Vec3.atBottomCenterOf(j.step);

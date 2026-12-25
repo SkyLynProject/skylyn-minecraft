@@ -1,0 +1,1537 @@
+{
+  "sha256": "828e269043609881a20c1d812db1aae473485762d96a0e2f82f94645fa956d76",
+  "marker": {
+    "stage": "S01-G",
+    "version": "0.4.0-alpha.23",
+    "requested": "16",
+    "profile": "FULL",
+    "radius": "24",
+    "origin": "0,",
+    "dimension": "minecraft:overworld",
+    "server_tick": "111",
+    "snapshot": "true"
+  },
+  "requested_prefix_ticks": 24000,
+  "elapsed_available_ticks": 24089,
+  "evidence_error_count": 0,
+  "organization": {
+    "paired_missions_with_matched_transfer": 117,
+    "paired_missions_with_matched_transfer_without_credit_or_strict_effect": 4,
+    "scope_detail_events": 875,
+    "unparsed_scope_records": 0,
+    "sampled_offer_shapes": [
+      {
+        "kind": "HAUL",
+        "restricted": true,
+        "count": 2747
+      },
+      {
+        "kind": "ACQUIRE",
+        "restricted": false,
+        "count": 521
+      },
+      {
+        "kind": "HAUL",
+        "restricted": false,
+        "count": 151
+      },
+      {
+        "kind": "SCOUT",
+        "restricted": false,
+        "count": 25
+      },
+      {
+        "kind": "ROAD",
+        "restricted": false,
+        "count": 22
+      },
+      {
+        "kind": "INSPECT",
+        "restricted": false,
+        "count": 1
+      }
+    ],
+    "sampled_empty_scope_by_kind": {
+      "ACQUIRE": 513,
+      "HAUL": 2884,
+      "ROAD": 22,
+      "SCOUT": 25,
+      "INSPECT": 1
+    },
+    "available_goal_mentions": {
+      "SUPPLY:food": 875,
+      "RECOVER:food": 875,
+      "RECOVER:materials": 866,
+      "SUPPLY:minerals": 3,
+      "RECOVER:minerals": 875,
+      "RECOVER:general": 865,
+      "INFRASTRUCTURE:shelter": 20,
+      "INFRASTRUCTURE:lighting": 9,
+      "EQUIP:weapon": 2,
+      "SUPPLY:terrain": 399,
+      "REFOREST:renewal": 412,
+      "SURVEY:frontier": 636,
+      "INFRASTRUCTURE:access": 871,
+      "DELIVER:materials": 10,
+      "DELIVER:general": 3
+    },
+    "blocked_releases": 385,
+    "superseded_unpaired_releases": 0,
+    "paired_next_assignments": 385,
+    "paired_within_100_ticks": 363,
+    "replacement_transitions": [
+      {
+        "from": "DELIVER:general",
+        "to": "DELIVER:materials",
+        "count": 73
+      },
+      {
+        "from": "DELIVER:materials",
+        "to": "DELIVER:general",
+        "count": 69
+      },
+      {
+        "from": "INFRASTRUCTURE:lighting",
+        "to": "DELIVER:materials",
+        "count": 39
+      },
+      {
+        "from": "INFRASTRUCTURE:lighting",
+        "to": "DELIVER:general",
+        "count": 38
+      },
+      {
+        "from": "INFRASTRUCTURE:shelter",
+        "to": "DELIVER:materials",
+        "count": 20
+      },
+      {
+        "from": "RECOVER:materials",
+        "to": "SURVEY:frontier",
+        "count": 15
+      },
+      {
+        "from": "RECOVER:general",
+        "to": "DELIVER:general",
+        "count": 10
+      },
+      {
+        "from": "SUPPLY:minerals",
+        "to": "DELIVER:general",
+        "count": 9
+      },
+      {
+        "from": "SUPPLY:terrain",
+        "to": "SURVEY:frontier",
+        "count": 8
+      },
+      {
+        "from": "SUPPLY:terrain",
+        "to": "DELIVER:general",
+        "count": 8
+      },
+      {
+        "from": "DELIVER:general",
+        "to": "RECOVER:general",
+        "count": 6
+      },
+      {
+        "from": "DELIVER:materials",
+        "to": "SUPPLY:terrain",
+        "count": 5
+      },
+      {
+        "from": "SUPPLY:terrain",
+        "to": "DELIVER:materials",
+        "count": 5
+      },
+      {
+        "from": "DELIVER:materials",
+        "to": "RECOVER:general",
+        "count": 5
+      },
+      {
+        "from": "DELIVER:general",
+        "to": "RECOVER:materials",
+        "count": 4
+      },
+      {
+        "from": "DELIVER:general",
+        "to": "SUPPLY:terrain",
+        "count": 4
+      },
+      {
+        "from": "DELIVER:materials",
+        "to": "RECOVER:materials",
+        "count": 4
+      },
+      {
+        "from": "RECOVER:general",
+        "to": "SURVEY:frontier",
+        "count": 4
+      },
+      {
+        "from": "RECOVER:materials",
+        "to": "RECOVER:general",
+        "count": 3
+      },
+      {
+        "from": "RECOVER:general",
+        "to": "DELIVER:materials",
+        "count": 3
+      },
+      {
+        "from": "RECOVER:materials",
+        "to": "DELIVER:general",
+        "count": 3
+      },
+      {
+        "from": "SURVEY:frontier",
+        "to": "DELIVER:materials",
+        "count": 3
+      },
+      {
+        "from": "RECOVER:general",
+        "to": "INFRASTRUCTURE:lighting",
+        "count": 3
+      },
+      {
+        "from": "SUPPLY:minerals",
+        "to": "DELIVER:materials",
+        "count": 2
+      },
+      {
+        "from": "RECOVER:materials",
+        "to": "RECOVER:materials",
+        "count": 2
+      },
+      {
+        "from": "DELIVER:general",
+        "to": "SURVEY:frontier",
+        "count": 2
+      },
+      {
+        "from": "SUPPLY:terrain",
+        "to": "FACILITY:furnace",
+        "count": 2
+      },
+      {
+        "from": "SUPPLY:terrain",
+        "to": "SUPPLY:terrain",
+        "count": 2
+      },
+      {
+        "from": "RECOVER:materials",
+        "to": "SUPPLY:terrain",
+        "count": 2
+      },
+      {
+        "from": "SUPPLY:minerals",
+        "to": "RECOVER:general",
+        "count": 2
+      },
+      {
+        "from": "INFRASTRUCTURE:shelter",
+        "to": "SURVEY:frontier",
+        "count": 2
+      },
+      {
+        "from": "SURVEY:frontier",
+        "to": "EQUIP:pick",
+        "count": 2
+      },
+      {
+        "from": "DELIVER:general",
+        "to": "SUPPLY:minerals",
+        "count": 2
+      },
+      {
+        "from": "SURVEY:frontier",
+        "to": "SURVEY:frontier",
+        "count": 2
+      },
+      {
+        "from": "SUPPLY:minerals",
+        "to": "SUPPLY:terrain",
+        "count": 2
+      },
+      {
+        "from": "RECOVER:general",
+        "to": "SUPPLY:minerals",
+        "count": 2
+      },
+      {
+        "from": "RECOVER:general",
+        "to": "RECOVER:general",
+        "count": 2
+      },
+      {
+        "from": "SUPPLY:minerals",
+        "to": "EQUIP:weapon",
+        "count": 1
+      },
+      {
+        "from": "FACILITY:furnace",
+        "to": "DELIVER:general",
+        "count": 1
+      },
+      {
+        "from": "DELIVER:general",
+        "to": "INFRASTRUCTURE:lighting",
+        "count": 1
+      },
+      {
+        "from": "INFRASTRUCTURE:escape",
+        "to": "RECOVER:general",
+        "count": 1
+      },
+      {
+        "from": "RECOVER:minerals",
+        "to": "DELIVER:general",
+        "count": 1
+      },
+      {
+        "from": "SUPPLY:minerals",
+        "to": "INFRASTRUCTURE:lighting",
+        "count": 1
+      },
+      {
+        "from": "RECOVER:minerals",
+        "to": "SURVEY:frontier",
+        "count": 1
+      },
+      {
+        "from": "RECOVER:minerals",
+        "to": "SUPPLY:minerals",
+        "count": 1
+      },
+      {
+        "from": "EQUIP:pick",
+        "to": "DELIVER:materials",
+        "count": 1
+      },
+      {
+        "from": "DELIVER:general",
+        "to": "DELIVER:general",
+        "count": 1
+      },
+      {
+        "from": "SURVEY:frontier",
+        "to": "DELIVER:general",
+        "count": 1
+      },
+      {
+        "from": "RECOVER:general",
+        "to": "FACILITY:furnace",
+        "count": 1
+      },
+      {
+        "from": "SUPPLY:terrain",
+        "to": "INFRASTRUCTURE:lighting",
+        "count": 1
+      },
+      {
+        "from": "INFRASTRUCTURE:lighting",
+        "to": "SURVEY:frontier",
+        "count": 1
+      },
+      {
+        "from": "SURVEY:frontier",
+        "to": "RECOVER:general",
+        "count": 1
+      },
+      {
+        "from": "SURVEY:frontier",
+        "to": "SUPPLY:minerals",
+        "count": 1
+      }
+    ],
+    "replacement_outcome_evidence": {
+      "strict_effect_observed": 5,
+      "mission_credit_without_strict_effect": 124,
+      "terminal_no_credit_or_strict_effect": 253,
+      "unfinished_or_missing_terminal": 3
+    },
+    "replacement_examples_no_credit_or_strict_effect": [
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "old_mission": "a1d84956-87a2-43c9-a805-97f30e8c3fe7",
+        "old_goal": "SUPPLY:minerals",
+        "release_tick": 1391,
+        "release_line": 6864,
+        "proposed_goal": null,
+        "next_mission": "526806ca-67bc-4c07-8cd6-a56b4f73bc54",
+        "next_goal": "DELIVER:general",
+        "assigned_tick": 1396,
+        "assigned_line": 6894,
+        "delay_ticks": 5,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 1,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "f4331552-815a-4db4-9ce0-cbfdcdc9016c",
+        "old_mission": "c0a4e5b5-f6af-456f-ac29-f068c6f3be31",
+        "old_goal": "RECOVER:materials",
+        "release_tick": 1448,
+        "release_line": 7348,
+        "proposed_goal": null,
+        "next_mission": "2eb16f88-372a-4516-8166-fbdc62749f58",
+        "next_goal": "RECOVER:materials",
+        "assigned_tick": 1573,
+        "assigned_line": 8087,
+        "delay_ticks": 125,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 4,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+        "old_mission": "36b80940-cf96-4c57-9cf8-c9ae75143040",
+        "old_goal": "RECOVER:materials",
+        "release_tick": 1892,
+        "release_line": 9545,
+        "proposed_goal": null,
+        "next_mission": "3c2f38f2-7136-471c-b078-4413ae895cb1",
+        "next_goal": "SURVEY:frontier",
+        "assigned_tick": 1897,
+        "assigned_line": 9566,
+        "delay_ticks": 5,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 4,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "old_mission": "e33b9e63-033f-4614-8b69-444460f8c8bb",
+        "old_goal": "INFRASTRUCTURE:lighting",
+        "release_tick": 1943,
+        "release_line": 9749,
+        "proposed_goal": null,
+        "next_mission": "e11cbba8-3bb2-4a36-b698-771d21db9b3d",
+        "next_goal": "DELIVER:materials",
+        "assigned_tick": 1948,
+        "assigned_line": 9772,
+        "delay_ticks": 5,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 2,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "old_mission": "e11cbba8-3bb2-4a36-b698-771d21db9b3d",
+        "old_goal": "DELIVER:materials",
+        "release_tick": 1991,
+        "release_line": 10057,
+        "proposed_goal": null,
+        "next_mission": "38786fc0-bfe7-4d60-94dd-ca0969d34186",
+        "next_goal": "DELIVER:general",
+        "assigned_tick": 1997,
+        "assigned_line": 10133,
+        "delay_ticks": 6,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 1,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "old_mission": "38786fc0-bfe7-4d60-94dd-ca0969d34186",
+        "old_goal": "DELIVER:general",
+        "release_tick": 2079,
+        "release_line": 10632,
+        "proposed_goal": null,
+        "next_mission": "930a8ed4-c9e9-4459-bd90-a8af3de03f4d",
+        "next_goal": "SURVEY:frontier",
+        "assigned_tick": 2089,
+        "assigned_line": 10680,
+        "delay_ticks": 10,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 3,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "old_mission": "c8de93b2-68a2-45e3-90d2-5d81615be314",
+        "old_goal": "RECOVER:materials",
+        "release_tick": 2286,
+        "release_line": 11771,
+        "proposed_goal": null,
+        "next_mission": "66dc7117-f013-4007-99aa-052f0c59f0e2",
+        "next_goal": "RECOVER:general",
+        "assigned_tick": 2291,
+        "assigned_line": 11797,
+        "delay_ticks": 5,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 1,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "old_mission": "66dc7117-f013-4007-99aa-052f0c59f0e2",
+        "old_goal": "RECOVER:general",
+        "release_tick": 2422,
+        "release_line": 12321,
+        "proposed_goal": null,
+        "next_mission": "da48ef91-f71d-4570-a82e-ef3ded8b8244",
+        "next_goal": "DELIVER:materials",
+        "assigned_tick": 2427,
+        "assigned_line": 12328,
+        "delay_ticks": 5,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 1,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "old_mission": "da48ef91-f71d-4570-a82e-ef3ded8b8244",
+        "old_goal": "DELIVER:materials",
+        "release_tick": 2459,
+        "release_line": 12420,
+        "proposed_goal": null,
+        "next_mission": "c10053ad-70f7-4b00-9eff-8854313ebfb0",
+        "next_goal": "DELIVER:general",
+        "assigned_tick": 2465,
+        "assigned_line": 12443,
+        "delay_ticks": 6,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 1,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "73802fe6-468e-4afc-80ad-612c6a0d166b",
+        "old_mission": "0981275e-8252-4867-9629-8b78a27453f3",
+        "old_goal": "SUPPLY:minerals",
+        "release_tick": 2461,
+        "release_line": 12437,
+        "proposed_goal": null,
+        "next_mission": "61524501-8dfe-4858-9dcf-0abb53f8c0dc",
+        "next_goal": "DELIVER:general",
+        "assigned_tick": 2466,
+        "assigned_line": 12452,
+        "delay_ticks": 5,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 2,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+        "old_mission": "d1fd8a58-5b1a-4318-84a2-f86d609cfe35",
+        "old_goal": "SUPPLY:terrain",
+        "release_tick": 2471,
+        "release_line": 12470,
+        "proposed_goal": null,
+        "next_mission": "5a50ba33-7f09-4df3-ae1e-a021e421930e",
+        "next_goal": "FACILITY:furnace",
+        "assigned_tick": 2476,
+        "assigned_line": 12504,
+        "delay_ticks": 5,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 5,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "old_mission": "c10053ad-70f7-4b00-9eff-8854313ebfb0",
+        "old_goal": "DELIVER:general",
+        "release_tick": 2618,
+        "release_line": 13168,
+        "proposed_goal": null,
+        "next_mission": "33900f37-3889-4c42-ba2b-290b7fe49dfc",
+        "next_goal": "DELIVER:materials",
+        "assigned_tick": 2623,
+        "assigned_line": 13182,
+        "delay_ticks": 5,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 1,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "old_mission": "33900f37-3889-4c42-ba2b-290b7fe49dfc",
+        "old_goal": "DELIVER:materials",
+        "release_tick": 2726,
+        "release_line": 13612,
+        "proposed_goal": null,
+        "next_mission": "708a477e-3274-4ad1-88a1-dfcb6725832f",
+        "next_goal": "DELIVER:general",
+        "assigned_tick": 2731,
+        "assigned_line": 13629,
+        "delay_ticks": 5,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 1,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "old_mission": "708a477e-3274-4ad1-88a1-dfcb6725832f",
+        "old_goal": "DELIVER:general",
+        "release_tick": 2803,
+        "release_line": 13901,
+        "proposed_goal": null,
+        "next_mission": "ae014f34-681c-43b5-9c07-41a7e29538f2",
+        "next_goal": "RECOVER:general",
+        "assigned_tick": 2808,
+        "assigned_line": 13924,
+        "delay_ticks": 5,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 1,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "old_mission": "ae014f34-681c-43b5-9c07-41a7e29538f2",
+        "old_goal": "RECOVER:general",
+        "release_tick": 2938,
+        "release_line": 14416,
+        "proposed_goal": null,
+        "next_mission": "0f276278-5280-416c-8f47-7a9800b24d72",
+        "next_goal": "DELIVER:general",
+        "assigned_tick": 2943,
+        "assigned_line": 14437,
+        "delay_ticks": 5,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 1,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "old_mission": "0f276278-5280-416c-8f47-7a9800b24d72",
+        "old_goal": "DELIVER:general",
+        "release_tick": 2974,
+        "release_line": 14505,
+        "proposed_goal": null,
+        "next_mission": "a933b646-be33-4692-99be-c3b7fbd05246",
+        "next_goal": "DELIVER:materials",
+        "assigned_tick": 2979,
+        "assigned_line": 14518,
+        "delay_ticks": 5,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 1,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "f4331552-815a-4db4-9ce0-cbfdcdc9016c",
+        "old_mission": "2eb16f88-372a-4516-8166-fbdc62749f58",
+        "old_goal": "RECOVER:materials",
+        "release_tick": 3091,
+        "release_line": 14819,
+        "proposed_goal": null,
+        "next_mission": "60fd909d-a2e0-4608-b280-369786dd4be5",
+        "next_goal": "SURVEY:frontier",
+        "assigned_tick": 3126,
+        "assigned_line": 15045,
+        "delay_ticks": 35,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 5,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "old_mission": "a933b646-be33-4692-99be-c3b7fbd05246",
+        "old_goal": "DELIVER:materials",
+        "release_tick": 3140,
+        "release_line": 15133,
+        "proposed_goal": null,
+        "next_mission": "03f08163-da3e-4b36-918b-a40f350cfd9f",
+        "next_goal": "DELIVER:general",
+        "assigned_tick": 3145,
+        "assigned_line": 15150,
+        "delay_ticks": 5,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 1,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "old_mission": "03f08163-da3e-4b36-918b-a40f350cfd9f",
+        "old_goal": "DELIVER:general",
+        "release_tick": 3169,
+        "release_line": 15255,
+        "proposed_goal": null,
+        "next_mission": "a5095f6f-d952-41c7-951b-fb4f7ea63057",
+        "next_goal": "RECOVER:materials",
+        "assigned_tick": 3174,
+        "assigned_line": 15268,
+        "delay_ticks": 5,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 1,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+        "old_mission": "0f72880a-53de-4fab-9fe1-4afd0279a3bf",
+        "old_goal": "RECOVER:materials",
+        "release_tick": 3206,
+        "release_line": 15373,
+        "proposed_goal": null,
+        "next_mission": "8e793ee9-ada3-491c-a23b-d71fbaa8573a",
+        "next_goal": "SURVEY:frontier",
+        "assigned_tick": 3211,
+        "assigned_line": 15434,
+        "delay_ticks": 5,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 5,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "old_mission": "a5095f6f-d952-41c7-951b-fb4f7ea63057",
+        "old_goal": "RECOVER:materials",
+        "release_tick": 3317,
+        "release_line": 15757,
+        "proposed_goal": null,
+        "next_mission": "63521769-16c8-43b7-855e-d8b49eb9fb25",
+        "next_goal": "RECOVER:general",
+        "assigned_tick": 3322,
+        "assigned_line": 15761,
+        "delay_ticks": 5,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 1,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "old_mission": "63521769-16c8-43b7-855e-d8b49eb9fb25",
+        "old_goal": "RECOVER:general",
+        "release_tick": 3452,
+        "release_line": 16241,
+        "proposed_goal": null,
+        "next_mission": "46fd9937-b357-4b27-aaf7-602c4d83dc53",
+        "next_goal": "DELIVER:general",
+        "assigned_tick": 3458,
+        "assigned_line": 16310,
+        "delay_ticks": 6,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 1,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "old_mission": "46fd9937-b357-4b27-aaf7-602c4d83dc53",
+        "old_goal": "DELIVER:general",
+        "release_tick": 3489,
+        "release_line": 16490,
+        "proposed_goal": null,
+        "next_mission": "7aed1e43-274d-4e62-9cd4-745edf682299",
+        "next_goal": "DELIVER:materials",
+        "assigned_tick": 3494,
+        "assigned_line": 16528,
+        "delay_ticks": 5,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 2,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "old_mission": "7aed1e43-274d-4e62-9cd4-745edf682299",
+        "old_goal": "DELIVER:materials",
+        "release_tick": 3677,
+        "release_line": 17086,
+        "proposed_goal": null,
+        "next_mission": "10cfc352-aee2-4cb5-a376-562f625fd628",
+        "next_goal": "DELIVER:general",
+        "assigned_tick": 3682,
+        "assigned_line": 17096,
+        "delay_ticks": 5,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 1,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "old_mission": "10cfc352-aee2-4cb5-a376-562f625fd628",
+        "old_goal": "DELIVER:general",
+        "release_tick": 3703,
+        "release_line": 17247,
+        "proposed_goal": null,
+        "next_mission": "5e471b30-8cff-4ac4-b420-47dc9cb46954",
+        "next_goal": "RECOVER:materials",
+        "assigned_tick": 3708,
+        "assigned_line": 17287,
+        "delay_ticks": 5,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 1,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "old_mission": "5e471b30-8cff-4ac4-b420-47dc9cb46954",
+        "old_goal": "RECOVER:materials",
+        "release_tick": 3840,
+        "release_line": 17729,
+        "proposed_goal": null,
+        "next_mission": "e0b5b8f6-e739-463f-ad56-ca5f3f0af2dd",
+        "next_goal": "RECOVER:general",
+        "assigned_tick": 3846,
+        "assigned_line": 17761,
+        "delay_ticks": 6,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 1,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "ba093e7c-e10a-4f58-88c3-d3acb462112e",
+        "old_mission": "ed4d3674-91ff-4128-bd9f-41577f59dff6",
+        "old_goal": "RECOVER:materials",
+        "release_tick": 3896,
+        "release_line": 17931,
+        "proposed_goal": null,
+        "next_mission": "e1b356b4-72d4-44d1-a0b5-bf6de48ac4ff",
+        "next_goal": "SURVEY:frontier",
+        "assigned_tick": 3906,
+        "assigned_line": 18002,
+        "delay_ticks": 10,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 2,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "old_mission": "e0b5b8f6-e739-463f-ad56-ca5f3f0af2dd",
+        "old_goal": "RECOVER:general",
+        "release_tick": 3975,
+        "release_line": 18366,
+        "proposed_goal": null,
+        "next_mission": "4293de96-ec33-4b50-abf3-3008ffa7e5c3",
+        "next_goal": "DELIVER:general",
+        "assigned_tick": 3980,
+        "assigned_line": 18386,
+        "delay_ticks": 5,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 1,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "old_mission": "4293de96-ec33-4b50-abf3-3008ffa7e5c3",
+        "old_goal": "DELIVER:general",
+        "release_tick": 4013,
+        "release_line": 18546,
+        "proposed_goal": null,
+        "next_mission": "fefe07ff-7898-4e82-86e4-6100ba2b5611",
+        "next_goal": "DELIVER:materials",
+        "assigned_tick": 4018,
+        "assigned_line": 18553,
+        "delay_ticks": 5,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 1,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "old_mission": "fefe07ff-7898-4e82-86e4-6100ba2b5611",
+        "old_goal": "DELIVER:materials",
+        "release_tick": 4172,
+        "release_line": 19043,
+        "proposed_goal": null,
+        "next_mission": "9da7012f-4159-4b43-ac54-c322a1794e42",
+        "next_goal": "DELIVER:general",
+        "assigned_tick": 4177,
+        "assigned_line": 19050,
+        "delay_ticks": 5,
+        "next_progress": 0,
+        "next_terminal": "MISSION_PAUSED",
+        "next_effect_rows": 1,
+        "next_strict_effect_rows": 0,
+        "next_confirmed_transfer_rows": 0,
+        "next_strict_effect_classes": {}
+      }
+    ],
+    "short_return_cycle_leads_600_ticks": 125,
+    "short_return_cycle_examples": [
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:materials",
+          "DELIVER:general",
+          "DELIVER:materials"
+        ],
+        "missions": [
+          "da48ef91-f71d-4570-a82e-ef3ded8b8244",
+          "c10053ad-70f7-4b00-9eff-8854313ebfb0",
+          "33900f37-3889-4c42-ba2b-290b7fe49dfc"
+        ],
+        "release_ticks": [
+          2459,
+          2618
+        ],
+        "return_tick": 2623,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:general",
+          "DELIVER:materials",
+          "DELIVER:general"
+        ],
+        "missions": [
+          "c10053ad-70f7-4b00-9eff-8854313ebfb0",
+          "33900f37-3889-4c42-ba2b-290b7fe49dfc",
+          "708a477e-3274-4ad1-88a1-dfcb6725832f"
+        ],
+        "release_ticks": [
+          2618,
+          2726
+        ],
+        "return_tick": 2731,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:general",
+          "RECOVER:general",
+          "DELIVER:general"
+        ],
+        "missions": [
+          "708a477e-3274-4ad1-88a1-dfcb6725832f",
+          "ae014f34-681c-43b5-9c07-41a7e29538f2",
+          "0f276278-5280-416c-8f47-7a9800b24d72"
+        ],
+        "release_ticks": [
+          2803,
+          2938
+        ],
+        "return_tick": 2943,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:general",
+          "DELIVER:materials",
+          "DELIVER:general"
+        ],
+        "missions": [
+          "0f276278-5280-416c-8f47-7a9800b24d72",
+          "a933b646-be33-4692-99be-c3b7fbd05246",
+          "03f08163-da3e-4b36-918b-a40f350cfd9f"
+        ],
+        "release_ticks": [
+          2974,
+          3140
+        ],
+        "return_tick": 3145,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:general",
+          "DELIVER:materials",
+          "DELIVER:general"
+        ],
+        "missions": [
+          "46fd9937-b357-4b27-aaf7-602c4d83dc53",
+          "7aed1e43-274d-4e62-9cd4-745edf682299",
+          "10cfc352-aee2-4cb5-a376-562f625fd628"
+        ],
+        "release_ticks": [
+          3489,
+          3677
+        ],
+        "return_tick": 3682,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:general",
+          "DELIVER:materials",
+          "DELIVER:general"
+        ],
+        "missions": [
+          "4293de96-ec33-4b50-abf3-3008ffa7e5c3",
+          "fefe07ff-7898-4e82-86e4-6100ba2b5611",
+          "9da7012f-4159-4b43-ac54-c322a1794e42"
+        ],
+        "release_ticks": [
+          4013,
+          4172
+        ],
+        "return_tick": 4177,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:general",
+          "DELIVER:materials",
+          "DELIVER:general"
+        ],
+        "missions": [
+          "1069b7f5-53c8-4253-840f-b79c8904b32b",
+          "c0970f65-e244-4355-812a-f5ec20d23a13",
+          "62b4b626-50f0-4a5b-90ec-521a9b7b4ba0"
+        ],
+        "release_ticks": [
+          4557,
+          4746
+        ],
+        "return_tick": 4751,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:general",
+          "SUPPLY:terrain",
+          "DELIVER:general"
+        ],
+        "missions": [
+          "62b4b626-50f0-4a5b-90ec-521a9b7b4ba0",
+          "28a79139-fc7d-4540-8986-ac252b72cdb5",
+          "e0587150-a654-4be8-a5e5-38f75fc14a49"
+        ],
+        "release_ticks": [
+          4889,
+          5025
+        ],
+        "return_tick": 5030,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:general",
+          "DELIVER:materials",
+          "DELIVER:general"
+        ],
+        "missions": [
+          "e0587150-a654-4be8-a5e5-38f75fc14a49",
+          "00d87f4d-73c6-47d3-ba31-926642645c90",
+          "698c762a-e122-458d-80d0-0de48eefcfbf"
+        ],
+        "release_ticks": [
+          5062,
+          5228
+        ],
+        "return_tick": 5233,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:materials",
+          "DELIVER:general",
+          "DELIVER:materials"
+        ],
+        "missions": [
+          "00d87f4d-73c6-47d3-ba31-926642645c90",
+          "698c762a-e122-458d-80d0-0de48eefcfbf",
+          "b7d627ab-634e-4309-8598-7b91b4f3475a"
+        ],
+        "release_ticks": [
+          5228,
+          5330
+        ],
+        "return_tick": 5335,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:general",
+          "RECOVER:materials",
+          "DELIVER:general"
+        ],
+        "missions": [
+          "600e6100-f60e-49d5-afd1-f684c0146754",
+          "5f4bf3e0-2075-4ca2-a86d-9f3ddf5a2e9b",
+          "a4de4f26-4368-4d8f-b0eb-39644e77ad7e"
+        ],
+        "release_ticks": [
+          6796,
+          6948
+        ],
+        "return_tick": 6953,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:materials",
+          "DELIVER:general",
+          "DELIVER:materials"
+        ],
+        "missions": [
+          "53a1ae35-393b-49b4-afb2-8b692854c21e",
+          "8884ec3d-e0eb-49d8-b51e-ade2c0627993",
+          "146b4ba0-abe4-4415-a1e8-f32e69cfe44a"
+        ],
+        "release_ticks": [
+          7151,
+          7317
+        ],
+        "return_tick": 7322,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:general",
+          "DELIVER:materials",
+          "DELIVER:general"
+        ],
+        "missions": [
+          "0bbfcd31-2bb8-48b6-9272-ce9d850f6139",
+          "ad22f3c1-61f7-4e22-a335-7270fe14573b",
+          "e666954c-e08d-45d2-a301-245e29c15b3b"
+        ],
+        "release_ticks": [
+          7672,
+          7838
+        ],
+        "return_tick": 7843,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:materials",
+          "DELIVER:general",
+          "DELIVER:materials"
+        ],
+        "missions": [
+          "ad22f3c1-61f7-4e22-a335-7270fe14573b",
+          "e666954c-e08d-45d2-a301-245e29c15b3b",
+          "ff4450a0-06a5-440f-81a8-0a3e7a3a10f1"
+        ],
+        "release_ticks": [
+          7838,
+          7945
+        ],
+        "return_tick": 7950,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:general",
+          "DELIVER:materials",
+          "DELIVER:general"
+        ],
+        "missions": [
+          "3960de20-b856-426a-ba87-23e8a05b6253",
+          "a5f088ec-1c53-44b7-838e-e30e3234f012",
+          "62070338-3be4-495b-abc5-f235dcd22fa0"
+        ],
+        "release_ticks": [
+          8186,
+          8350
+        ],
+        "return_tick": 8355,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:materials",
+          "DELIVER:general",
+          "DELIVER:materials"
+        ],
+        "missions": [
+          "a5f088ec-1c53-44b7-838e-e30e3234f012",
+          "62070338-3be4-495b-abc5-f235dcd22fa0",
+          "efd50cd4-cf87-482e-9809-74597abeca02"
+        ],
+        "release_ticks": [
+          8350,
+          8453
+        ],
+        "return_tick": 8458,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:general",
+          "DELIVER:materials",
+          "DELIVER:general"
+        ],
+        "missions": [
+          "62070338-3be4-495b-abc5-f235dcd22fa0",
+          "efd50cd4-cf87-482e-9809-74597abeca02",
+          "ff4b1d14-f41c-43b4-a512-0acff661e3f8"
+        ],
+        "release_ticks": [
+          8453,
+          8561
+        ],
+        "return_tick": 8566,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:materials",
+          "DELIVER:general",
+          "DELIVER:materials"
+        ],
+        "missions": [
+          "efd50cd4-cf87-482e-9809-74597abeca02",
+          "ff4b1d14-f41c-43b4-a512-0acff661e3f8",
+          "152648dc-d790-41dc-b34d-3c275f80231c"
+        ],
+        "release_ticks": [
+          8561,
+          8671
+        ],
+        "return_tick": 8676,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:general",
+          "DELIVER:materials",
+          "DELIVER:general"
+        ],
+        "missions": [
+          "ff4b1d14-f41c-43b4-a512-0acff661e3f8",
+          "152648dc-d790-41dc-b34d-3c275f80231c",
+          "3f19e206-70d1-4b17-9f22-6f23aed1447f"
+        ],
+        "release_ticks": [
+          8671,
+          8779
+        ],
+        "return_tick": 8784,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:materials",
+          "DELIVER:general",
+          "DELIVER:materials"
+        ],
+        "missions": [
+          "152648dc-d790-41dc-b34d-3c275f80231c",
+          "3f19e206-70d1-4b17-9f22-6f23aed1447f",
+          "b0cff437-e545-4f4d-92c4-ca730c66e722"
+        ],
+        "release_ticks": [
+          8779,
+          8881
+        ],
+        "return_tick": 8886,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:general",
+          "DELIVER:materials",
+          "DELIVER:general"
+        ],
+        "missions": [
+          "3f19e206-70d1-4b17-9f22-6f23aed1447f",
+          "b0cff437-e545-4f4d-92c4-ca730c66e722",
+          "c9cf0a6e-03fe-40a6-8992-231d3adbd8c1"
+        ],
+        "release_ticks": [
+          8881,
+          9050
+        ],
+        "return_tick": 9055,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:materials",
+          "DELIVER:general",
+          "DELIVER:materials"
+        ],
+        "missions": [
+          "b0cff437-e545-4f4d-92c4-ca730c66e722",
+          "c9cf0a6e-03fe-40a6-8992-231d3adbd8c1",
+          "f97f8b84-7fbc-4583-919d-46a67b9f5ea9"
+        ],
+        "release_ticks": [
+          9050,
+          9157
+        ],
+        "return_tick": 9162,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:general",
+          "DELIVER:materials",
+          "DELIVER:general"
+        ],
+        "missions": [
+          "c9cf0a6e-03fe-40a6-8992-231d3adbd8c1",
+          "f97f8b84-7fbc-4583-919d-46a67b9f5ea9",
+          "f2ada54f-b63e-47bd-ba57-30a869ddab4c"
+        ],
+        "release_ticks": [
+          9157,
+          9266
+        ],
+        "return_tick": 9271,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:materials",
+          "DELIVER:general",
+          "DELIVER:materials"
+        ],
+        "missions": [
+          "f97f8b84-7fbc-4583-919d-46a67b9f5ea9",
+          "f2ada54f-b63e-47bd-ba57-30a869ddab4c",
+          "3b9f5be6-98d9-44aa-894b-fe6f98d5c65b"
+        ],
+        "release_ticks": [
+          9266,
+          9373
+        ],
+        "return_tick": 9378,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:general",
+          "DELIVER:materials",
+          "DELIVER:general"
+        ],
+        "missions": [
+          "f2ada54f-b63e-47bd-ba57-30a869ddab4c",
+          "3b9f5be6-98d9-44aa-894b-fe6f98d5c65b",
+          "e54b5c14-4220-4c54-afd9-50cd92339332"
+        ],
+        "release_ticks": [
+          9373,
+          9480
+        ],
+        "return_tick": 9485,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:materials",
+          "DELIVER:general",
+          "DELIVER:materials"
+        ],
+        "missions": [
+          "3b9f5be6-98d9-44aa-894b-fe6f98d5c65b",
+          "e54b5c14-4220-4c54-afd9-50cd92339332",
+          "44de6e8b-ca89-4eba-bc67-c65a6799d6a3"
+        ],
+        "release_ticks": [
+          9480,
+          9588
+        ],
+        "return_tick": 9593,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:general",
+          "DELIVER:materials",
+          "DELIVER:general"
+        ],
+        "missions": [
+          "e54b5c14-4220-4c54-afd9-50cd92339332",
+          "44de6e8b-ca89-4eba-bc67-c65a6799d6a3",
+          "de7efb9b-416a-4478-85e2-a60f533f71e3"
+        ],
+        "release_ticks": [
+          9588,
+          9696
+        ],
+        "return_tick": 9701,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:materials",
+          "DELIVER:general",
+          "DELIVER:materials"
+        ],
+        "missions": [
+          "44de6e8b-ca89-4eba-bc67-c65a6799d6a3",
+          "de7efb9b-416a-4478-85e2-a60f533f71e3",
+          "babc30d1-6767-42aa-ba7a-becd7277ebf2"
+        ],
+        "release_ticks": [
+          9696,
+          9798
+        ],
+        "return_tick": 9803,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:general",
+          "DELIVER:materials",
+          "DELIVER:general"
+        ],
+        "missions": [
+          "de7efb9b-416a-4478-85e2-a60f533f71e3",
+          "babc30d1-6767-42aa-ba7a-becd7277ebf2",
+          "fa68e0d2-04c8-497c-96bb-799b59118208"
+        ],
+        "release_ticks": [
+          9798,
+          9925
+        ],
+        "return_tick": 9930,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      },
+      {
+        "actor": "c594e913-1a5a-458c-ac00-8910d09b6313",
+        "goals": [
+          "DELIVER:materials",
+          "DELIVER:general",
+          "DELIVER:materials"
+        ],
+        "missions": [
+          "babc30d1-6767-42aa-ba7a-becd7277ebf2",
+          "fa68e0d2-04c8-497c-96bb-799b59118208",
+          "944bfdbd-787b-4885-9682-e713a7e1ba6b"
+        ],
+        "release_ticks": [
+          9925,
+          10033
+        ],
+        "return_tick": 10038,
+        "middle_credit": 0,
+        "middle_strict_effect_rows": 0
+      }
+    ],
+    "proposed_matches_next_goal": 0,
+    "proposed_differs_from_next_goal": 0,
+    "replacement_recheck_status": {},
+    "note": "Next assignment paired by actor and chronological mission ID, not causal proof. Strict effect classes exclude warehouse transfer, map gain and many preparatory effects; mission credit is reported separately and is not independent production evidence. Scope details sample up to eight offers per event, not unique targets. Missing/unfinished outcomes are unknown; short cycles require review, not automatic waste."
+  },
+  "source_archive_sha256": "a195c7dcdfd7114930a4b2a9746ba9fc228bed26a54131de5508031da20a4e54",
+  "mode": "HISTORICAL_G_TRIAGE_NOT_K_RUNTIME"
+}

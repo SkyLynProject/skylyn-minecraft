@@ -17,6 +17,14 @@ public final class SettlementPolicy {
  }
  // L0: a demand-relative personal retention rule. No fixed per-item inventory floor.
  public static int excess(int stock,int personalDemand,int limit){return Math.min(Math.max(0,limit),new Demand(Math.max(0,personalDemand),Math.max(0,stock),0).surplus());}
+ /** Absolute targets, not a captured increment to repeat at arrival.
+  * Integer.MAX_VALUE personal floor means non-transferable, not a desire
+  * to fill the inventory. Explicit scoped requests retain their own target. */
+ public static int withdrawalNeed(int held,int personalTarget,int scopedTarget){
+   if(held<0||personalTarget<0||scopedTarget<0)throw new IllegalArgumentException();
+   int personal=personalTarget==Integer.MAX_VALUE?0:Math.max(0,personalTarget-held);
+   return Math.max(personal,Math.max(0,scopedTarget-held));
+ }
  public static int foodUnits(int nutrition,int heldOtherNutrition,int need){
   if(nutrition<=0)return 0;return Math.max(0,(Math.max(0,need-heldOtherNutrition)+nutrition-1)/nutrition);
  }

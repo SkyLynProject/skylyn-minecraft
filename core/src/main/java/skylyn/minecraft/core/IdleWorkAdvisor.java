@@ -15,6 +15,18 @@ public final class IdleWorkAdvisor {
    if(alternative&&checks>=2)return Action.RELEASE;
    return Action.KEEP;
  }
+ /** A generic transfer can be valid idle-member work, but is not by
+  * itself a better job than a blocked production commitment. Demand-backed
+  * assistance, a concrete productive step or a goal-directed local search
+  * can justify a boundary replacement. No evidence here grants permission. */
+ public static boolean replacementWorth(SettlementPolicy.Purpose purpose,boolean concrete,boolean directed,
+                                         boolean escape,boolean focusedSearch,boolean demandBacked,boolean concreteOnly){
+   if(escape)return true;
+   if(purpose==SettlementPolicy.Purpose.DELIVER)return demandBacked&&concrete;
+   if(concrete)return true;
+   if(concreteOnly)return false;
+   return directed||focusedSearch;
+ }
  /** Short opportunity to consume an already submitted advice result before
   * falling back to speculative travel. Concrete work and safety never wait. */
  public static boolean awaitAdvice(boolean pending,boolean usable,long now,long started){

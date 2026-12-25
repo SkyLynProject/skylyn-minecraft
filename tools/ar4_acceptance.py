@@ -11,6 +11,10 @@ def assess(plan,results,build):
         findings.append("native build/JAR gate not passed")
     before=build.get("source_before",{});after=build.get("source_after",{})
     modern=plan.get("standard") in {"AR4-14J-16","S01-16"}
+    l_contract=plan.get("field_contract")=="S01-L"
+    if plan.get("field_contract")=="diagnostic":findings.append("explicit diagnostic, not fixed S01-L field contract")
+    if l_contract and (expected!={(16,1)} or plan.get("ticks")!=24000 or plan.get("seed")!=19970823 or plan.get("origin_mode")!="world_spawn" or plan.get("work_radius")!=24 or plan.get("tick_mode") not in ("realtime","sprint")):
+        findings.append("S01-L fixed scenario differs")
     if modern:
         inputs=build.get("inputs_before",{})
         if not (inputs==build.get("inputs_after") and inputs.get("scheme")=="skylyn-build-input-v1"
@@ -45,6 +49,12 @@ def assess(plan,results,build):
             audit=row.get("integration_audit",{})
             if audit.get("status")!="OBSERVED" or audit.get("errors")!=[] or audit.get("reviews")!=[]:
                 issues.append("14I integration receipt audit incomplete or requires review")
+        if l_contract:
+            control=row.get("tick_control") or {}
+            if row.get("world_clock_continuous") is not True or (row.get("field_marker") or {}).get("valid") is not True:
+                issues.append("native world-clock or field-start identity incomplete")
+            if row.get("tick_mode")!=plan.get("tick_mode") or control.get("mode")!=plan.get("tick_mode") or (plan.get("tick_mode")=="sprint" and control.get("acknowledged") is not True):
+                issues.append("tick mode not confirmed by same-run console evidence")
         abilities=e.get("abilities",{})
         cases.append({"actors":key[0],"repeat":key[1],"status":"REVIEW" if issues else "EVIDENCE_READY",
                       "issues":issues,"abilities":abilities,"observed_counts":e.get("counts",{}),
