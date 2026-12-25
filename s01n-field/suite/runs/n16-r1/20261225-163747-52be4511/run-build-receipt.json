@@ -1,0 +1,28 @@
+{
+  "version": "0.4.0-alpha.30",
+  "core": "PASS",
+  "python": "PASS",
+  "host_build": "PASS",
+  "jar": "PASS",
+  "c2": "UNTESTED",
+  "e1": "UNTESTED",
+  "source_before": {
+    "status": "UNAVAILABLE"
+  },
+  "inputs_before": {
+    "sha256": "d7f318a71876d2fcd4d3df31cc2b1deacd5ec896f783675ccc57502c8608abc7",
+    "files": 517,
+    "scheme": "skylyn-build-input-v1"
+  },
+  "source_after": {
+    "status": "UNAVAILABLE"
+  },
+  "inputs_after": {
+    "sha256": "d7f318a71876d2fcd4d3df31cc2b1deacd5ec896f783675ccc57502c8608abc7",
+    "files": 517,
+    "scheme": "skylyn-build-input-v1"
+  },
+  "jar_sha256": "57f47e77a08bf0f69fa2f8d7ce321db8057b23c1518452a4c284de58eeb4bfa1",
+  "jar_path": "E:\\Projects\\skylyn-minecraft-s01n\\neoforge-1.21.1\\build\\libs\\skylyn-minecraft-neoforge-0.4.0-alpha.30.jar",
+  "rebuilt": true
+}

@@ -1,0 +1,78 @@
+{
+  "template": "E:\\LocalGames\\Minecraft\\Minecraft-1.21.1\\server",
+  "native": "libraries/net/neoforged/neoforge/21.1.251/win_args.txt",
+  "neoForge": "21.1.251",
+  "native_sha256": "ed6770c51ccff1ab5c2cde47297c1c471aa6c75a42e4d445f855d432cd1f4ea2",
+  "output": "E:\\Projects\\skylyn-minecraft\\s01n-field\\suite",
+  "seed": 19970823,
+  "ticks": 24000,
+  "tick_mode": "sprint",
+  "work_radius": 24,
+  "heap_gb": 4,
+  "port": 25576,
+  "repeats": 1,
+  "cases": [
+    {
+      "actors": 16,
+      "repeat": 1
+    }
+  ],
+  "origin": [
+    0,
+    0
+  ],
+  "origin_mode": "world_spawn",
+  "version": "0.4.0-alpha.30",
+  "standard": "S01-16",
+  "research_protocol": {
+    "schema": 1,
+    "id": "S01-N-M-matched-v1",
+    "candidate": "0.4.0-alpha.30",
+    "baseline": {
+      "stage": "S01-M",
+      "version": "0.4.0-alpha.29",
+      "server_log_sha256": "32b73d27bd683dabd8fa9b7e2cc118359c86335b8bbf9e3f21b008bf7f5946b1",
+      "source_inputs_sha256": "9c10b9d4dc82367e95fdc46f0af59aaf331acf395746e058b28e3b261e0979be",
+      "run_jar_sha256": "0b07017bc7fdb87c97ccdd736f9c22faa85e4e7f1ff28cfe574cef046f40e8d5",
+      "runtime_neoforge": "21.1.251",
+      "native_args_sha256": "ed6770c51ccff1ab5c2cde47297c1c471aa6c75a42e4d445f855d432cd1f4ea2"
+    },
+    "scenario": {
+      "actors": 16,
+      "profile": "FULL",
+      "seed": 19970823,
+      "origin_mode": "world_spawn",
+      "radius": 24,
+      "ticks": 24000,
+      "sample_ticks": 100,
+      "tick_mode": "sprint",
+      "repeats": 1,
+      "heap_gb": 4,
+      "world": "fresh normal survival",
+      "runtime_neoforge": "21.1.251"
+    },
+    "thresholds": {
+      "log_gain_lower_bound": 32,
+      "stone_gain_lower_bound": 32,
+      "new_used_resource_regions": 2,
+      "useful_base": 1,
+      "public_warehouse": 1,
+      "cross_actor_item_types": 2,
+      "valid_work_and_justified_wait_pct": 85,
+      "invalid_idle_pct_max": 15,
+      "persistent_idle_actors": 8,
+      "persistent_idle_ticks": 600
+    },
+    "hypotheses": [
+      "dry_same_action_sow_existing_soil",
+      "observed_farm_site_leads",
+      "contextual_failure_ranking",
+      "bed_probe_and_cause_diagnostics"
+    ],
+    "comparison_limit": "One matched-condition run per revision, not a randomized or controlled causal estimate. No seed selection or extra restart to improve outcomes.",
+    "autonomy_pass": null
+  },
+  "field_contract": "S01-N",
+  "fixed_seed_world_spawn": true,
+  "java_version": "openjdk version \"21.0.8.0.8\" 2025-07-15\nOpenJDK Runtime Environment (Alibaba Dragonwell Standard Edition)-21.0.8.0.8+9-GA (build 21.0.8.0.8)\nOpenJDK 64-Bit Server VM (Alibaba Dragonwell Standard Edition)-21.0.8.0.8+9-GA (build 21.0.8.0.8, mixed mode, sharing)\n"
+}

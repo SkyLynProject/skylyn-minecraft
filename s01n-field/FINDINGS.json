@@ -1,0 +1,84 @@
+{
+  "run_id": "S01-N-0.4.0-alpha.30-16full-24000t-worldspawn-sprint",
+  "version": "0.4.0-alpha.30",
+  "baseline_version": "0.4.0-alpha.29 (S01-M, matched sprint)",
+  "config": {
+    "actors": 16, "profile": "FULL", "radius": 24, "ticks_measured": 24000,
+    "seed": 19970823, "origin_mode": "world_spawn", "world_spawn": [0, 64, 288],
+    "tick_mode": "sprint", "snapshot": true, "java": "dragonwell-21", "neoforge": "21.1.251 (template; project declares 21.1.200)",
+    "gradle_wrapper": "8.10.2", "errors": 0,
+    "ticks_observed": [200, 24200], "actors_alive_end": "16/16", "deaths": 0, "respawns": 0,
+    "sprint_tps": 331, "perf_samples": 241, "missing_ticks": 0, "extra_ticks": 0, "clean_exit": true
+  },
+  "findings": [
+    {
+      "claim": "稳定性：有效工作+合理等待≥85%",
+      "status": "FAIL", "qualitative": "进化但未达标",
+      "evidence": {"effective_pct": 73.2, "idle_pct": 25.7, "scope_mismatch_ticks": 5383557, "no_local_offer_ticks": 6551514, "active_task_ticks": 30137271, "baseline_M_effective_pct": 54.6},
+      "evidence_path": "s01n-field/field-review.json",
+      "source_entry": "work_time; SCOPE_MISMATCH 11.4M→5.4M",
+      "confidence": "medium",
+      "note": "相对M显著进化(54.6→73.2)，仍未达85%"
+    },
+    {
+      "claim": "农业N1：真实dry sow/土壤变farmland/上方变wheat",
+      "status": "PASS", "qualitative": "进化（真实耕种/种植，未成熟收获）",
+      "evidence": {"dry_sow_receipts": 9, "till_receipts": 10, "plant_receipts": 10, "observed_farmland_sites": 10, "observed_wheat_on_farmland": 10, "farm_site_ready": 5, "farm_site_hint": 54, "farm_bed_search": 38, "mature_observations": 0, "crop_mature": 0},
+      "evidence_path": "s01n-field/field-review.json",
+      "source_entry": "agriculture.dry_sow_receipts/till_receipts/plant_receipts/observed_farmland_sites",
+      "confidence": "high",
+      "note": "真实dry sow+土壤→farmland+上方→wheat；反证保留：mature0/CROP_MATURE0，24000t内未成熟无收获"
+    },
+    {
+      "claim": "伐木：实际取得原木≥32",
+      "status": "PASS", "qualitative": "进化",
+      "evidence": {"log_gain_lower_bound": 133, "wood_mined_events": 153, "craft_gains": {"oak_planks":160,"stick":96,"wooden_pickaxe":15}},
+      "evidence_path": "s01n-field/field-review.json",
+      "source_entry": "observed_acquisition_gain_lower_bound.log_gain; observed_craft_gains",
+      "confidence": "high"
+    },
+    {
+      "claim": "挖矿/石材：有效石材≥32",
+      "status": "PASS", "qualitative": "进化",
+      "evidence": {"stone_gain_lower_bound": 31, "stone_mined_events": 57, "cobblestone_confirmed": 31, "stone_pickaxe": 1},
+      "evidence_path": "s01n-field/field-review.json",
+      "source_entry": "observed_acquisition_gain_lower_bound.stone_gain; mining.bound_mineral_cuts",
+      "confidence": "high"
+    },
+    {
+      "claim": "探索：≥2处新资源区域实际被利用",
+      "status": "PASS", "qualitative": "进化",
+      "evidence": {"adopted": {"oak_log":93,"birch_log":9,"cobblestone":42}},
+      "evidence_path": "s01n-field/suite/runs/n16-r1/20261225-163747-52be4511/server.log",
+      "source_entry": "RESOURCE_SOURCE_ADOPTED",
+      "confidence": "high"
+    },
+    {
+      "claim": "基地与仓储：公共仓库+跨Actor存取",
+      "status": "PASS", "qualitative": "保持",
+      "evidence": {"confirmed_shared_general": 81, "confirmed_shared_minerals": 12, "matched_transfers": 141},
+      "evidence_path": "s01n-field/field-review.json",
+      "source_entry": "logistics; confirmed_shared",
+      "confidence": "high"
+    },
+    {
+      "claim": "运行时健康：0错误、sprint 331TPS、mod开销低",
+      "status": "PASS", "qualitative": "保持",
+      "evidence": {"errors": 0, "sprint_tps": 331, "mean_mod_ms": 2.74, "alive_end": "16/16", "perf_samples": 241, "clean_exit": true},
+      "evidence_path": "s01n-field/suite/runs/n16-r1/20261225-163747-52be4511/server.log",
+      "source_entry": "SKYLYN_PERF; Sprint completed 331tps",
+      "confidence": "high"
+    }
+  ],
+  "build_identity": {
+    "build_receipt_jar_sha256": "302941319f1f22cc1964b02dd71ec4c30fe302cd04a9a832596fa6cdedad2fc7",
+    "run_manifest_jar_sha256": "57f47e77a08bf0f69fa2f8d7ce321db8057b23c1518452a4c284de58eeb4bfa1",
+    "run_build_receipt": "s01n-field/suite/runs/n16-r1/20261225-163747-52be4511/run-build-receipt.json"
+  },
+  "version_note": "N项目声明NeoForge21.1.200/Gradle8.10.2；实际运行模板21.1.251（同M/L）；如实报告版本差额",
+  "comparison": {
+    "baseline": "S01-M 0.4.0-alpha.29 (matched sprint)",
+    "controlled": "matched single-run (not randomized)",
+    "note": "稳定性54.6→73.2%、农业dry sow9/耕地10/种植10（未成熟）、石材21→31、伐木98→133"
+  }
+}

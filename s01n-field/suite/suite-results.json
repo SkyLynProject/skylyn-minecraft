@@ -1,0 +1,955 @@
+{
+  "version": "0.4.0-alpha.30",
+  "build_exit": 0,
+  "rebuilt": true,
+  "cases": [
+    {
+      "case": {
+        "actors": 16,
+        "repeat": 1
+      },
+      "label": "n16-r1",
+      "exit_code": 0,
+      "run_dir": "E:\\Projects\\skylyn-minecraft\\s01n-field\\suite\\runs\\n16-r1\\20261225-163747-52be4511",
+      "run_study_plan_sha256": "6a403cac909a698f5a9aef841eea28fc587bf7bb5d2acf6664d41e11c04ca87d",
+      "run_build_receipt_sha256": "291fa8c9e6c08f2006cfefc40fa04e261c505b58d125911a740df46ce81e7eca",
+      "run_jar_sha256": "57f47e77a08bf0f69fa2f8d7ce321db8057b23c1518452a4c284de58eeb4bfa1",
+      "tick_mode": "sprint",
+      "tick_control": {
+        "mode": "sprint",
+        "first_perf_tick": 200,
+        "requested_ticks": 24200,
+        "acknowledged": true,
+        "ack_lines": [
+          "[16:38:16] [Server thread/INFO] [minecraft/MinecraftServer]: The game is sprinting",
+          "[16:38:16] [Server thread/INFO] [minecraft/MinecraftServer]: The game is sprinting",
+          "[16:38:16] [Server thread/INFO] [minecraft/MinecraftServer]: Target tick rate: 20.0 per second (ignored, reference only)."
+        ],
+        "sprint_reports": [
+          "[16:39:28] [Server thread/INFO] [minecraft/MinecraftServer]: Sprint completed with 331 ticks per second, or 3.02 ms per tick"
+        ],
+        "error": null,
+        "note": "Requested sprint duration is not measured elapsed; first and last actual PERF and world-clock state define the observation window. Sprint restores prior tick rate. No OP account required."
+      },
+      "field_marker": {
+        "valid": true,
+        "count": 1,
+        "fields": {
+          "stage": "S01-N",
+          "version": "0.4.0-alpha.30",
+          "requested": "16",
+          "profile": "FULL",
+          "radius": "24",
+          "origin": "0,",
+          "dimension": "minecraft:overworld",
+          "server_tick": "111",
+          "world_tick": "111",
+          "snapshot": "true"
+        },
+        "origin_xyz": [
+          0,
+          64,
+          288
+        ]
+      },
+      "world_clock_continuous": true,
+      "evidence": {
+        "runtime_qualified": true,
+        "boundary_records": 3862,
+        "invalid_records": 0,
+        "duplicate_records": 0,
+        "missing_task_boundaries": 0,
+        "repeated_terminal_records": 0,
+        "reported_replans": 0,
+        "support_event_counts": {
+          "SUPPORT_BASE_APPROACH": 19,
+          "SUPPORT_PLAN": 11,
+          "PLACED": 25,
+          "SUPPORT_ASCENDED": 11,
+          "REMOVED": 10,
+          "SUPPORT_RETAINED": 10,
+          "SUPPORT_RETURNED": 1,
+          "SUPPORT_RECLAIM_RESULT": 1
+        },
+        "uncertain_effects": [],
+        "movement": {
+          "records": 4448,
+          "results": {
+            "ARRIVED": 3254,
+            "INSUFFICIENT_EVIDENCE": 869,
+            "BLOCKED_RETRY_LIMIT": 41,
+            "OUTSIDE_SCOPE": 284
+          },
+          "zero_displacement_arrivals": 0,
+          "repeated_noop_targets": [],
+          "included_records": 4448,
+          "drive_ticks": 131916,
+          "wait_ticks": 26404,
+          "wait_fraction": 0.16677614957049014,
+          "diagnostic_records": 4448,
+          "invalid_diagnostics": 0,
+          "wait_breakdown": {
+            "scan_ticks": 4724,
+            "search_ticks": 6309,
+            "peer_wait_ticks": 11098,
+            "other_wait_ticks": 4273,
+            "scanned_cells": 4075113,
+            "cache_plans": 1021,
+            "lookahead_plans": 3911,
+            "lookahead_accepted": 4105
+          },
+          "note": "Ended movement records only; cancellations and ongoing jobs may be absent. Wait ticks are non-drive phases, not server idle. Zero-distance arrivals excluded from ratio."
+        },
+        "counts": {
+          "gathering": 43,
+          "seed_gather": 7,
+          "crafting": 109,
+          "facility_placement": 3,
+          "shelter_placement": 10,
+          "storage_deposit": 86,
+          "tilling": 10,
+          "planting": 10,
+          "mining": 24,
+          "road_placement": 2,
+          "movement": 3253,
+          "resume": 0
+        },
+        "examples": {
+          "gathering": {
+            "actor": "88da2f9a-4bab-4575-96e0-f359bec0500d",
+            "task": "78c46ee8-ec5c-4ed3-8da6-e7f7b2b6f04d",
+            "site": [
+              -4,
+              63,
+              294
+            ],
+            "outcome": "PARTIAL_CONFIRMED amount=1 reason=COMPLETED"
+          },
+          "seed_gather": {
+            "actor": "461ca393-bba1-4313-8dc0-e0c2fc2f5b7e",
+            "task": "45dd15ab-6e7a-4b68-a338-d8597dfd88be",
+            "site": [
+              -22,
+              63,
+              288
+            ],
+            "outcome": "SEED_OBSERVED quantity=1"
+          },
+          "crafting": {
+            "actor": "6345fae1-90fe-472d-8a41-943ee36f6e89",
+            "task": "d950ae1e-6591-499f-873e-04afcc863580",
+            "site": null,
+            "outcome": "NATIVE_CRAFT_OBSERVED"
+          },
+          "facility_placement": {
+            "actor": "88cb5d20-cdbb-494e-a252-e461f2fd8aa7",
+            "task": "5a4665c1-f558-44a6-b310-691c7dd8be8c",
+            "site": [
+              0,
+              64,
+              287
+            ],
+            "outcome": "PLACED"
+          },
+          "shelter_placement": {
+            "actor": "88cb5d20-cdbb-494e-a252-e461f2fd8aa7",
+            "task": "fa263f88-2dbd-40fb-8195-1a14ae6326c9",
+            "site": [
+              -4,
+              63,
+              288
+            ],
+            "outcome": "PLACED"
+          },
+          "storage_deposit": {
+            "actor": "6345fae1-90fe-472d-8a41-943ee36f6e89",
+            "task": "c11b5794-39bd-48ab-af1e-ecbc8ba4b0a6",
+            "site": [
+              -6,
+              64,
+              284
+            ],
+            "outcome": "TRANSFER_OBSERVED"
+          },
+          "tilling": {
+            "actor": "2e937414-0542-4db4-8665-c0e1b2db928c",
+            "task": "613312ed-ec3f-46ff-a1b6-4e4628cce604",
+            "site": [
+              0,
+              63,
+              292
+            ],
+            "outcome": "DRY_PLOT_PLANTED"
+          },
+          "planting": {
+            "actor": "2e937414-0542-4db4-8665-c0e1b2db928c",
+            "task": "613312ed-ec3f-46ff-a1b6-4e4628cce604",
+            "site": [
+              0,
+              63,
+              292
+            ],
+            "outcome": "DRY_PLOT_PLANTED"
+          },
+          "mining": {
+            "actor": "631cece7-d9f6-4d16-807c-713ed7426e73",
+            "task": "e215eb73-af84-46f8-9e5a-c5ee2aec865a",
+            "site": [
+              -11,
+              58,
+              293
+            ],
+            "outcome": "PARTIAL_CONFIRMED amount=1 reason=COMPLETED return=ARRIVED"
+          },
+          "road_placement": {
+            "actor": "88da2f9a-4bab-4575-96e0-f359bec0500d",
+            "task": "6cf88a50-1e24-44f8-ba6a-4aed836bcc94",
+            "site": [
+              -1,
+              63,
+              290
+            ],
+            "outcome": "PLACED"
+          }
+        },
+        "same_plot_full_cycle_observed": 0,
+        "abilities": {
+          "movement": "OBSERVED",
+          "gathering": "OBSERVED",
+          "mining": "OBSERVED",
+          "tilling": "OBSERVED",
+          "planting": "OBSERVED",
+          "renewal": "NOT_OBSERVED",
+          "crafting": "OBSERVED",
+          "smelting": "NOT_OBSERVED",
+          "combat_damage": "NOT_OBSERVED",
+          "combat_defeat": "NOT_OBSERVED",
+          "storage_deposit": "OBSERVED",
+          "resume": "NOT_OBSERVED",
+          "replanting": "NOT_OBSERVED",
+          "animal_feed": "NOT_OBSERVED",
+          "road_placement": "OBSERVED",
+          "facility_placement": "OBSERVED",
+          "ranged_launch": "NOT_OBSERVED",
+          "ranged_damage": "NOT_OBSERVED",
+          "shelter_placement": "OBSERVED",
+          "light_placement": "NOT_OBSERVED",
+          "water_pickup": "NOT_OBSERVED",
+          "water_placement": "NOT_OBSERVED",
+          "seed_gather": "OBSERVED",
+          "crop_harvest": "NOT_OBSERVED",
+          "food_acquire": "NOT_OBSERVED",
+          "nutrition": "NOT_OBSERVED"
+        },
+        "repeated_noop_review": false,
+        "blocked_outcomes": {
+          "EXPEDITION_INSUFFICIENT_EVIDENCE": 185,
+          "INSUFFICIENT_EVIDENCE": 182,
+          "NO_REACHABLE_DROP": 167,
+          "EXPEDITION_OUTSIDE_SCOPE": 162,
+          "SURVEY_MAP_ONLY": 135,
+          "SURVEY_NO_NEW_EVIDENCE": 79,
+          "OUTSIDE_SCOPE": 50,
+          "return=BLOCKED": 42,
+          "NO_RESOURCE_APPROACH": 31,
+          "ROAD_STALE": 25,
+          "INTENT_AUTHORITY_CHANGED": 24,
+          "WAREHOUSE_APPROACH_FAILED": 21,
+          "EXPEDITION_BLOCKED_RETRY_LIMIT": 21,
+          "TERRAIN_STEP_INSUFFICIENT_EVIDENCE": 16,
+          "APPROACH_INSUFFICIENT_EVIDENCE": 15,
+          "SEED_APPROACH_FAILED": 15,
+          "BLOCKED_RETRY_LIMIT": 11,
+          "SUPPORT_DESCENT_BLOCKED": 8,
+          "TERRAIN_CLEAR_ROUTE_BLOCKED": 6,
+          "MINE_PROJECT_APPROACH_FAILED": 6
+        },
+        "autonomy_pass": null,
+        "note": "Task-boundary host observations and matching action receipts, not independent causation. Missing opportunities are not failures. No overall playability verdict."
+      },
+      "settlement_evidence": {
+        "actors": 16,
+        "decisions": {
+          "SCOUT": 2944,
+          "ACQUIRE": 268,
+          "SEED_GATHER": 86,
+          "PICKUP": 258,
+          "PRODUCE": 113,
+          "FACILITY": 3,
+          "ROAD": 42,
+          "HAUL": 163,
+          "TILL": 10,
+          "PLANT": 1,
+          "INSPECT": 6
+        },
+        "reported_results": {
+          "EFFECT_OBSERVED:SEED_GATHER": 62,
+          "EFFECT_OBSERVED:SCOUT": 2038,
+          "TASK_BLOCKED:SCOUT": 902,
+          "TASK_BLOCKED:ACQUIRE": 96,
+          "EFFECT_OBSERVED:ACQUIRE": 172,
+          "EFFECT_OBSERVED:PICKUP": 95,
+          "EFFECT_OBSERVED:PRODUCE": 109,
+          "EFFECT_OBSERVED:FACILITY": 3,
+          "TASK_BLOCKED:ROAD": 29,
+          "EFFECT_OBSERVED:ROAD": 13,
+          "TASK_BLOCKED:PRODUCE": 4,
+          "EFFECT_OBSERVED:HAUL": 141,
+          "TASK_BLOCKED:PICKUP": 161,
+          "EFFECT_OBSERVED:TILL": 10,
+          "EFFECT_OBSERVED:PLANT": 1,
+          "TASK_BLOCKED:HAUL": 22,
+          "TASK_BLOCKED:SEED_GATHER": 24,
+          "EFFECT_OBSERVED:INSPECT": 6
+        },
+        "scout_decision_fraction": 0.7560349255264509,
+        "survey": {
+          "no_gain": 232,
+          "relevant_facts": 54,
+          "gain": 21
+        },
+        "seed": {
+          "sources": 62,
+          "units": 10,
+          "zero_yield": 52
+        },
+        "farm": {
+          "FARM_BLOCKED": 1545,
+          "PLOT_TILLED": 10,
+          "PLOT_PLANTED": 10
+        },
+        "base_reports": {
+          "8f09d150-9280-43bc-889b-8f2d5710696a": "0, 64, 284"
+        },
+        "latest_workload_by_group": {
+          "8f09d150-9280-43bc-889b-8f2d5710696a": {
+            "tick": 24117,
+            "lanes": {
+              "exploration": 1,
+              "facilities": 2,
+              "supply:materials": 2,
+              "logistics": 2,
+              "cultivation": 2,
+              "supply:terrain": 1,
+              "infrastructure": 1
+            }
+          }
+        },
+        "assignment_events": {
+          "facilities": 70,
+          "supply:materials": 123,
+          "supply:food": 71,
+          "cultivation": 131,
+          "exploration": 39,
+          "logistics": 276,
+          "infrastructure": 95,
+          "equipment": 19,
+          "supply:minerals": 136,
+          "supply:terrain": 39,
+          "supply:tools": 1,
+          "forestry-renewal": 1
+        },
+        "unique_process_receipts": {
+          "skylyn:move:OBSERVED": 3251,
+          "skylyn:break_block:BLOCKED": 36,
+          "skylyn:break_block:OBSERVED": 447,
+          "skylyn:pickup:OBSERVED": 312,
+          "skylyn:pickup:BLOCKED": 219,
+          "skylyn:move:BLOCKED": 940,
+          "skylyn:move:CANCELLED": 26,
+          "skylyn:break_block:CANCELLED": 7,
+          "skylyn:pickup:CANCELLED": 1
+        },
+        "forest_receipts": {
+          "FOREST_STUMP": 30
+        },
+        "husbandry_receipts": {},
+        "engineering_receipts": {
+          "ENGINEERING_PLANNED": 2,
+          "ENGINEERING_PLACED": 3,
+          "ENGINEERING_TERMINAL": 2,
+          "accepted_reported": 2
+        },
+        "defense_receipts": {},
+        "equipment_receipts": {},
+        "plan_events": {
+          "L3_PLAN_SELECTED": 107,
+          "L3_PLAN_ADVANCED": 166,
+          "L3_PLAN_RECHECK": 10
+        },
+        "latest_layout_by_group": {
+          "8f09d150-9280-43bc-889b-8f2d5710696a": {
+            "tick": 12894,
+            "connected": 185,
+            "access": 29,
+            "warehouse": 2,
+            "workshop": 1
+          }
+        },
+        "survey_cache_events": {
+          "map_gain": 5309,
+          "actor_sector_entries": 266,
+          "shared_sector_delta": 1203
+        },
+        "support": {
+          "continue_ground": 108,
+          "continue_approach": 10,
+          "SUPPORT_BASE_APPROACH": 19,
+          "SUPPORT_PLAN": 11,
+          "PLACED": 25,
+          "SUPPORT_ASCENDED": 11,
+          "REMOVED": 10,
+          "SUPPORT_RETAINED": 10,
+          "continue_new_platform": 1,
+          "SUPPORT_RETURNED": 1,
+          "SUPPORT_RECLAIM_RESULT": 1,
+          "continue_extend_platform": 2
+        },
+        "unmatched_placed_receipts": [
+          {
+            "actor": "461ca393-bba1-4313-8dc0-e0c2fc2f5b7e",
+            "pos": "-13, 63, 297",
+            "item": "minecraft:dirt"
+          },
+          {
+            "actor": "631cece7-d9f6-4d16-807c-713ed7426e73",
+            "pos": "-8, 64, 288",
+            "item": "minecraft:dirt"
+          },
+          {
+            "actor": "631cece7-d9f6-4d16-807c-713ed7426e73",
+            "pos": "-8, 65, 288",
+            "item": "minecraft:dirt"
+          },
+          {
+            "actor": "631cece7-d9f6-4d16-807c-713ed7426e73",
+            "pos": "-9, 64, 288",
+            "item": "minecraft:dirt"
+          },
+          {
+            "actor": "6345fae1-90fe-472d-8a41-943ee36f6e89",
+            "pos": "-11, 63, 300",
+            "item": "minecraft:dirt"
+          },
+          {
+            "actor": "6345fae1-90fe-472d-8a41-943ee36f6e89",
+            "pos": "-11, 64, 300",
+            "item": "minecraft:dirt"
+          },
+          {
+            "actor": "88cb5d20-cdbb-494e-a252-e461f2fd8aa7",
+            "pos": "-12, 63, 299",
+            "item": "minecraft:dirt"
+          },
+          {
+            "actor": "88cb5d20-cdbb-494e-a252-e461f2fd8aa7",
+            "pos": "-12, 64, 299",
+            "item": "minecraft:dirt"
+          },
+          {
+            "actor": "88cb5d20-cdbb-494e-a252-e461f2fd8aa7",
+            "pos": "-12, 65, 299",
+            "item": "minecraft:dirt"
+          },
+          {
+            "actor": "dab0d3bd-2a34-45d9-a54a-a1abfef97acc",
+            "pos": "-12, 63, 295",
+            "item": "minecraft:dirt"
+          },
+          {
+            "actor": "eaed48a9-dcb8-49f6-8c04-0ee0d61bd0c6",
+            "pos": "-10, 63, 297",
+            "item": "minecraft:dirt"
+          },
+          {
+            "actor": "eaed48a9-dcb8-49f6-8c04-0ee0d61bd0c6",
+            "pos": "-10, 64, 297",
+            "item": "minecraft:dirt"
+          },
+          {
+            "actor": "eaed48a9-dcb8-49f6-8c04-0ee0d61bd0c6",
+            "pos": "-11, 63, 297",
+            "item": "minecraft:dirt"
+          },
+          {
+            "actor": "eaed48a9-dcb8-49f6-8c04-0ee0d61bd0c6",
+            "pos": "-11, 63, 298",
+            "item": "minecraft:dirt"
+          },
+          {
+            "actor": "f7e257b7-c728-4457-a34e-857dcf92241a",
+            "pos": "-13, 63, 300",
+            "item": "minecraft:dirt"
+          }
+        ],
+        "ranged_receipts": {},
+        "material_demand_receipts": {
+          "requests": 6,
+          "deposit_receipts": 3,
+          "deposited_units": 5
+        },
+        "district_receipts": {
+          "planned_slots": 5,
+          "established_SEED": 9,
+          "established_FOREST": 10,
+          "legs_started": 525,
+          "legs_arrived": 454,
+          "established_FARM": 1,
+          "legs_not_arrived": 56,
+          "established_MINE": 3
+        },
+        "expedition_receipts": {
+          "legs_started": 1721,
+          "resource_reobserved": 394,
+          "arrived": 1385,
+          "resource_changed": 2,
+          "not_arrived": 318
+        },
+        "mine_project_receipts": {
+          "planned": 8,
+          "observed_cell_removals": 87,
+          "terminal_reports": 27
+        },
+        "resource_return_receipts": {
+          "begins": 55,
+          "attempted_legs": 358,
+          "arrived": 28,
+          "blocked": 39
+        },
+        "resource_recovery_receipts": {
+          "slice_begins": 276,
+          "intermediate_begins": 99,
+          "slice_results": 275,
+          "confirmed_units": 267,
+          "zero_yield_slices": 58
+        },
+        "resource_steps": 318,
+        "multi_step_tasks_reported_success": 46,
+        "capacity_reports_by_store": {
+          "531b15e5-bd61-4b23-a752-a02f060228bf": 120,
+          "2798e4bd-6f83-4231-84f8-8f74d450b995": 23
+        },
+        "positive_stock_delta_by_store": {
+          "531b15e5-bd61-4b23-a752-a02f060228bf": 133,
+          "2798e4bd-6f83-4231-84f8-8f74d450b995": 26
+        },
+        "respawn_receipts": [],
+        "respawn_consistent_receipts": 0,
+        "work_time": {
+          "status": "OBSERVED",
+          "registration_samples": 16,
+          "actor_ticks": {
+            "DECISION_QUEUE": 2386,
+            "NO_LOCAL_OFFER": 69303,
+            "SCOPE_MISMATCH": 68479,
+            "CANDIDATE_COOLDOWN": 4276,
+            "RECIPE_PENDING": 3782,
+            "SUPPORT_PENDING": 25043,
+            "UNSUPPORTED_STANCE": 265,
+            "ACTIVE_TASK": 210243,
+            "MATERIAL_PENDING": 239
+          },
+          "total_actor_ticks": 384016,
+          "task_occupancy_fraction": 0.547485000624974
+        },
+        "admission_retries": {},
+        "blocked_releases": {
+          "alternate_ready": 426
+        },
+        "idle_reasons": {
+          "NO_LOCAL_OFFER": 408,
+          "SCOPE_MISMATCH": 370,
+          "CANDIDATE_COOLDOWN": 6
+        },
+        "diagnostic_errors": [
+          "changed stable facility site"
+        ],
+        "diagnostic_error_count": 1,
+        "movement": {
+          "records": 4466,
+          "results": {
+            "ARRIVED": 3272,
+            "INSUFFICIENT_EVIDENCE": 869,
+            "BLOCKED_RETRY_LIMIT": 41,
+            "OUTSIDE_SCOPE": 284
+          },
+          "zero_displacement_arrivals": 0,
+          "repeated_noop_targets": [],
+          "included_records": 4466,
+          "drive_ticks": 132249,
+          "wait_ticks": 26435,
+          "wait_fraction": 0.16658894406493407,
+          "diagnostic_records": 4466,
+          "invalid_diagnostics": 0,
+          "wait_breakdown": {
+            "scan_ticks": 4724,
+            "search_ticks": 6309,
+            "peer_wait_ticks": 11111,
+            "other_wait_ticks": 4291,
+            "scanned_cells": 4081143,
+            "cache_plans": 1021,
+            "lookahead_plans": 3912,
+            "lookahead_accepted": 4115
+          },
+          "note": "Ended movement records only; cancellations and ongoing jobs may be absent. Wait ticks are non-drive phases, not server idle. Zero-distance arrivals excluded from ratio."
+        },
+        "autonomy_pass": null,
+        "note": "Counts are host receipts in supplied log, not a controlled comparison. Unmatched support placements may be in progress or missing log segments. No respawn receipt means NOT_OBSERVED. Workloads are latest reported samples, not duration; assignment events are not concurrent membership. Map sector entries can include re-entry after eviction. No automatic release verdict."
+      },
+      "cost": {
+        "mod_avg_ms": {
+          "n": 240,
+          "mean": 2.7258125000000004,
+          "median": 2.59,
+          "p95_window": 4.029,
+          "max": 4.743
+        },
+        "mod_max_ms": {
+          "n": 240,
+          "mean": 10.505604166666666,
+          "median": 7.384,
+          "p95_window": 18.724,
+          "max": 169.078
+        },
+        "move_avg_ms": {
+          "n": 240,
+          "mean": 0.35124583333333337,
+          "median": 0.324,
+          "p95_window": 0.622,
+          "max": 1.554
+        },
+        "production_avg_ms": {
+          "n": 240,
+          "mean": 0.006854166666666666,
+          "median": 0.0,
+          "p95_window": 0.06,
+          "max": 0.199
+        },
+        "settlement_avg_ms": {
+          "n": 240,
+          "mean": 2.2762041666666666,
+          "median": 2.2175000000000002,
+          "p95_window": 3.438,
+          "max": 4.026
+        },
+        "queue_depth": {
+          "n": 240,
+          "mean": 0.0,
+          "median": 0.0,
+          "p95_window": 0.0,
+          "max": 0.0
+        },
+        "post_tick_interval_ms": {
+          "n": 240,
+          "mean": 3.0003083333333334,
+          "median": 2.8659999999999997,
+          "p95_window": 4.361,
+          "max": 6.098
+        },
+        "progress_avg_ms": {
+          "n": 240,
+          "mean": 0.13021467083333332,
+          "median": 0.104107,
+          "p95_window": 0.329407,
+          "max": 1.041115
+        },
+        "observation_avg_ms": {
+          "n": 240,
+          "mean": 0.17621575833333333,
+          "median": 0.159148,
+          "p95_window": 0.316953,
+          "max": 0.438322
+        },
+        "decision_avg_ms": {
+          "n": 240,
+          "mean": 1.9635735375,
+          "median": 1.9052285,
+          "p95_window": 2.99552,
+          "max": 3.712607
+        },
+        "snapshot_ms": {
+          "n": 240,
+          "mean": 1.7308425,
+          "median": 1.4704,
+          "p95_window": 2.494,
+          "max": 26.2085
+        }
+      },
+      "sample_metrics": {
+        "organization": {
+          "status": "OBSERVED",
+          "actor_samples": 3856,
+          "mission_lane_samples": {
+            "supply:food": 188,
+            "supply:materials": 658,
+            "cultivation": 560,
+            "none": 467,
+            "facilities": 354,
+            "exploration": 78,
+            "infrastructure": 251,
+            "equipment": 138,
+            "supply:minerals": 661,
+            "logistics": 402,
+            "supply:tools": 1,
+            "supply:terrain": 97,
+            "forestry-renewal": 1
+          },
+          "task_kind_samples": {
+            "SCOUT": 1464,
+            "ACQUIRE": 303,
+            "none": 1731,
+            "SEED_GATHER": 88,
+            "PRODUCE": 22,
+            "PICKUP": 179,
+            "HAUL": 59,
+            "TILL": 1,
+            "ROAD": 6,
+            "INSPECT": 3
+          },
+          "peak_sampled_members_by_lane": {
+            "supply:food": 3,
+            "supply:materials": 6,
+            "cultivation": 4,
+            "none": 8,
+            "facilities": 2,
+            "exploration": 2,
+            "infrastructure": 3,
+            "equipment": 5,
+            "supply:minerals": 6,
+            "logistics": 6,
+            "supply:tools": 1,
+            "supply:terrain": 2,
+            "forestry-renewal": 1
+          },
+          "unassigned_fraction": 0.12110995850622407,
+          "group_workload_matching_samples": 241,
+          "group_workload_mismatching_samples": 0,
+          "group_workload_missing_samples": 0,
+          "note": "Equal-cadence occupancy samples; assignment does not imply action or useful output. No continuous-duration claim."
+        },
+        "members": {
+          "a193820d-0bcc-452b-8190-37518e8326c8": {
+            "sampled_path_lower_bound_blocks": 1197.532260198624,
+            "longest_unchanged_endpoint_span_ticks": 1800,
+            "both_endpoints_idle_fraction": 0.17083333333333334,
+            "both_endpoints_low_hunger_fraction": 0.675,
+            "sampled_task_changes": 177,
+            "min_hunger": 0,
+            "min_health": 2.0
+          },
+          "88da2f9a-4bab-4575-96e0-f359bec0500d": {
+            "sampled_path_lower_bound_blocks": 696.0118611372651,
+            "longest_unchanged_endpoint_span_ticks": 1900,
+            "both_endpoints_idle_fraction": 0.325,
+            "both_endpoints_low_hunger_fraction": 0.675,
+            "sampled_task_changes": 116,
+            "min_hunger": 0,
+            "min_health": 2.0
+          },
+          "3805a67e-f10d-4156-a018-378c8856f9bd": {
+            "sampled_path_lower_bound_blocks": 936.9402030504178,
+            "longest_unchanged_endpoint_span_ticks": 2800,
+            "both_endpoints_idle_fraction": 0.2916666666666667,
+            "both_endpoints_low_hunger_fraction": 0.675,
+            "sampled_task_changes": 137,
+            "min_hunger": 0,
+            "min_health": 2.0
+          },
+          "d4298479-3c10-49c4-a6d5-df0c011333e1": {
+            "sampled_path_lower_bound_blocks": 608.4300938353302,
+            "longest_unchanged_endpoint_span_ticks": 1400,
+            "both_endpoints_idle_fraction": 0.30833333333333335,
+            "both_endpoints_low_hunger_fraction": 0.675,
+            "sampled_task_changes": 130,
+            "min_hunger": 0,
+            "min_health": 2.0
+          },
+          "a75b9e5a-d984-41bb-83f1-c98b0c1a0102": {
+            "sampled_path_lower_bound_blocks": 930.5140484599278,
+            "longest_unchanged_endpoint_span_ticks": 1200,
+            "both_endpoints_idle_fraction": 0.30833333333333335,
+            "both_endpoints_low_hunger_fraction": 0.675,
+            "sampled_task_changes": 131,
+            "min_hunger": 0,
+            "min_health": 2.0
+          },
+          "eaed48a9-dcb8-49f6-8c04-0ee0d61bd0c6": {
+            "sampled_path_lower_bound_blocks": 769.472713384255,
+            "longest_unchanged_endpoint_span_ticks": 1800,
+            "both_endpoints_idle_fraction": 0.42083333333333334,
+            "both_endpoints_low_hunger_fraction": 0.675,
+            "sampled_task_changes": 115,
+            "min_hunger": 0,
+            "min_health": 2.0
+          },
+          "631cece7-d9f6-4d16-807c-713ed7426e73": {
+            "sampled_path_lower_bound_blocks": 760.4852560256554,
+            "longest_unchanged_endpoint_span_ticks": 1900,
+            "both_endpoints_idle_fraction": 0.3416666666666667,
+            "both_endpoints_low_hunger_fraction": 0.675,
+            "sampled_task_changes": 115,
+            "min_hunger": 0,
+            "min_health": 2.0
+          },
+          "2e937414-0542-4db4-8665-c0e1b2db928c": {
+            "sampled_path_lower_bound_blocks": 472.2763845768185,
+            "longest_unchanged_endpoint_span_ticks": 8000,
+            "both_endpoints_idle_fraction": 0.5041666666666667,
+            "both_endpoints_low_hunger_fraction": 0.675,
+            "sampled_task_changes": 63,
+            "min_hunger": 0,
+            "min_health": 2.0
+          },
+          "2e73a0d3-2660-42db-b8e7-3d8822ba5af2": {
+            "sampled_path_lower_bound_blocks": 580.3510406859555,
+            "longest_unchanged_endpoint_span_ticks": 1100,
+            "both_endpoints_idle_fraction": 0.25416666666666665,
+            "both_endpoints_low_hunger_fraction": 0.675,
+            "sampled_task_changes": 111,
+            "min_hunger": 0,
+            "min_health": 2.0
+          },
+          "6345fae1-90fe-472d-8a41-943ee36f6e89": {
+            "sampled_path_lower_bound_blocks": 835.8543749576484,
+            "longest_unchanged_endpoint_span_ticks": 1400,
+            "both_endpoints_idle_fraction": 0.3125,
+            "both_endpoints_low_hunger_fraction": 0.675,
+            "sampled_task_changes": 127,
+            "min_hunger": 0,
+            "min_health": 2.0
+          },
+          "db742bfe-f90c-4fc7-b10a-603092f549eb": {
+            "sampled_path_lower_bound_blocks": 333.4459283554007,
+            "longest_unchanged_endpoint_span_ticks": 7100,
+            "both_endpoints_idle_fraction": 0.5333333333333333,
+            "both_endpoints_low_hunger_fraction": 0.675,
+            "sampled_task_changes": 78,
+            "min_hunger": 0,
+            "min_health": 2.0
+          },
+          "461ca393-bba1-4313-8dc0-e0c2fc2f5b7e": {
+            "sampled_path_lower_bound_blocks": 976.9186192094279,
+            "longest_unchanged_endpoint_span_ticks": 1800,
+            "both_endpoints_idle_fraction": 0.375,
+            "both_endpoints_low_hunger_fraction": 0.675,
+            "sampled_task_changes": 130,
+            "min_hunger": 0,
+            "min_health": 2.0
+          },
+          "88cb5d20-cdbb-494e-a252-e461f2fd8aa7": {
+            "sampled_path_lower_bound_blocks": 322.0258985638824,
+            "longest_unchanged_endpoint_span_ticks": 1200,
+            "both_endpoints_idle_fraction": 0.2833333333333333,
+            "both_endpoints_low_hunger_fraction": 0.675,
+            "sampled_task_changes": 155,
+            "min_hunger": 0,
+            "min_health": 2.0
+          },
+          "dab0d3bd-2a34-45d9-a54a-a1abfef97acc": {
+            "sampled_path_lower_bound_blocks": 572.2659779239845,
+            "longest_unchanged_endpoint_span_ticks": 1000,
+            "both_endpoints_idle_fraction": 0.4125,
+            "both_endpoints_low_hunger_fraction": 0.675,
+            "sampled_task_changes": 114,
+            "min_hunger": 0,
+            "min_health": 2.0
+          },
+          "dfaa644d-69b8-4dbe-8cd8-65249fbce863": {
+            "sampled_path_lower_bound_blocks": 990.6890356659634,
+            "longest_unchanged_endpoint_span_ticks": 1900,
+            "both_endpoints_idle_fraction": 0.2,
+            "both_endpoints_low_hunger_fraction": 0.675,
+            "sampled_task_changes": 150,
+            "min_hunger": 0,
+            "min_health": 2.0
+          },
+          "f7e257b7-c728-4457-a34e-857dcf92241a": {
+            "sampled_path_lower_bound_blocks": 529.8147756862952,
+            "longest_unchanged_endpoint_span_ticks": 1000,
+            "both_endpoints_idle_fraction": 0.4041666666666667,
+            "both_endpoints_low_hunger_fraction": 0.675,
+            "sampled_task_changes": 110,
+            "min_hunger": 0,
+            "min_health": 2.0
+          }
+        },
+        "personal_plain_stock_first": {
+          "minecraft:wheat_seeds": 3
+        },
+        "personal_plain_stock_last": {
+          "minecraft:chest": 1,
+          "minecraft:oak_planks": 49,
+          "minecraft:oak_log": 83,
+          "minecraft:cobblestone": 29,
+          "minecraft:birch_log": 9,
+          "minecraft:dirt": 108,
+          "minecraft:birch_wood": 3,
+          "minecraft:birch_planks": 6,
+          "minecraft:stick": 2,
+          "minecraft:wooden_sword": 2,
+          "minecraft:oak_sapling": 1,
+          "minecraft:wooden_pickaxe": 2,
+          "minecraft:stone_pickaxe": 1
+        },
+        "personal_plain_stock_delta": {
+          "minecraft:birch_log": 9,
+          "minecraft:birch_planks": 6,
+          "minecraft:birch_wood": 3,
+          "minecraft:chest": 1,
+          "minecraft:cobblestone": 29,
+          "minecraft:dirt": 108,
+          "minecraft:oak_log": 83,
+          "minecraft:oak_planks": 49,
+          "minecraft:oak_sapling": 1,
+          "minecraft:stick": 2,
+          "minecraft:stone_pickaxe": 1,
+          "minecraft:wheat_seeds": -3,
+          "minecraft:wooden_pickaxe": 2,
+          "minecraft:wooden_sword": 2
+        },
+        "stable_warehouse_count": 0,
+        "stable_warehouse_plain_stock_delta": {},
+        "first_observed_warehouse_stock": {},
+        "last_observed_warehouse_stock": {
+          "minecraft:stick": 44,
+          "minecraft:wooden_pickaxe": 1,
+          "minecraft:dirt": 36,
+          "minecraft:cobblestone": 12
+        },
+        "newly_registered_warehouses": 2,
+        "no_longer_registered_warehouses": 0,
+        "note": "Endpoint samples can miss activity. Stable warehouses are a subset; personal and warehouse deltas are not production or total resource value."
+      },
+      "integration_audit": {
+        "status": "OBSERVED",
+        "events": {
+          "L1_STOCK_STATE": 16,
+          "L1_RELAY_POLICY": 1,
+          "FORESTRY_PROJECT_BEGIN": 53,
+          "FORESTRY_PROJECT_RESULT": 89,
+          "FORESTRY_REMOVAL_SETTLED": 177,
+          "FORESTRY_PROJECT_REATTACHED": 36,
+          "FORESTRY_PICKUP_SETTLED": 87,
+          "FORESTRY_PROJECT_ATTACH_DEFERRED": 17
+        },
+        "receipt_count": 264,
+        "project_count": 53,
+        "completed": 21,
+        "active_at_end": 0,
+        "errors": [],
+        "reviews": [],
+        "note": "Whole-log consistency only; active end-of-window work is not a failure or acceptance. Missing observations do not prove absence of an ability."
+      },
+      "evidence_file": "E:\\Projects\\skylyn-minecraft\\s01n-field\\suite\\runs\\n16-r1\\20261225-163747-52be4511\\playability.json"
+    }
+  ],
+  "autonomy_pass": null,
+  "study_plan_sha256": "6a403cac909a698f5a9aef841eea28fc587bf7bb5d2acf6664d41e11c04ca87d",
+  "jar_sha256": "57f47e77a08bf0f69fa2f8d7ce321db8057b23c1518452a4c284de58eeb4bfa1",
+  "build_receipt_sha256": "291fa8c9e6c08f2006cfefc40fa04e261c505b58d125911a740df46ce81e7eca",
+  "all_runtime_windows_qualified": true,
+  "all_organization_samples_reconciled": true,
+  "all_integration_receipts_consistent": false,
+  "field_contract": "S01-N",
+  "note": "Runtime/evidence coverage only. Missing ability evidence stays NOT_OBSERVED, never an autonomy pass. The standard uses 16 Actors; explicit legacy scale runs are not acceptance evidence."
+}
