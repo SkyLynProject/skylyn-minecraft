@@ -1,0 +1,3149 @@
+{
+  "mode": "S01_TRIAGE_NOT_ACCEPTANCE",
+  "candidate": {
+    "source": "E:\\Projects\\skylyn-minecraft\\s01m-field\\suite\\runs\\n16-r1\\20261225-152216-33d625b4\\server.log",
+    "sha256": "32b73d27bd683dabd8fa9b7e2cc118359c86335b8bbf9e3f21b008bf7f5946b1",
+    "marker": {
+      "stage": "S01-M",
+      "version": "0.4.0-alpha.29",
+      "requested": "16",
+      "profile": "FULL",
+      "radius": "24",
+      "origin": "0,",
+      "dimension": "minecraft:overworld",
+      "server_tick": "111",
+      "world_tick": "111",
+      "snapshot": "true",
+      "origin_xyz": [
+        0,
+        64,
+        288
+      ]
+    },
+    "requested_prefix_ticks": 24000,
+    "elapsed_available_ticks": 24000,
+    "measurement": {
+      "server_start": 200,
+      "server_end": 24200,
+      "world_start": 200,
+      "world_end_expected": 24200,
+      "clock_source": "BASELINE_STATE",
+      "baseline_line": 593,
+      "final_perf_line": 67992,
+      "timing_mode": "sprint",
+      "world_clock_mismatch_count": 0,
+      "world_clock_mismatch_examples": []
+    },
+    "expected_actor_ticks": 384000,
+    "recorded_work_delta_ticks": 384000,
+    "unknown_actor_ticks": 0,
+    "event_counts": {
+      "L0_QUERY_RESULT": 1441,
+      "ASSIST_REQUEST": 1422,
+      "OPPORTUNITY_OBSERVED": 280,
+      "OBSERVE": 3840,
+      "SEED_YIELD": 47,
+      "L4_PROCESS_RESULT": 3275,
+      "EFFECT_OBSERVED": 1773,
+      "L3_INTENT_FEEDBACK": 2459,
+      "MISSION_PROGRESS": 2459,
+      "OA_ASSETS_OBSERVED": 3616,
+      "L3_INTENT_EXECUTION": 2453,
+      "DECISION": 2453,
+      "WORK_TIME": 3840,
+      "L0_ROOT_RESULT": 728,
+      "SURVEY_RESOURCE_DISCOVERY": 43,
+      "EXPEDITION_RESOURCE_RECHECK": 119,
+      "MISSION_APPROACH_EVIDENCE": 866,
+      "RESOURCE_LEAD_RECHECKED": 119,
+      "EXPEDITION_RESULT": 676,
+      "SHARED_TRAVEL_EXPERIENCE": 715,
+      "FARM_SEED_SUPPLY": 20,
+      "L2_WORKLOAD": 226,
+      "RECIPE_DECISION_GRACE": 787,
+      "L3_TARGET_CLAIM": 421,
+      "SHARED_RESOURCE_ADMITTED": 36,
+      "RESOURCE_SOURCE_ADOPTED": 88,
+      "FORESTRY_PROJECT_BEGIN": 37,
+      "REACH_CANDIDATE": 397,
+      "BLOCKED": 2724,
+      "DIRECTED_LEAD_DEFERRED": 64,
+      "L0_DEPENDENCY": 1732,
+      "MISSION_ATTENTION": 469,
+      "EXPEDITION_DEPART": 696,
+      "L2_DISTRICT": 14,
+      "DIRECTED_LEAD_WAIT": 266,
+      "FORESTRY_REMOVAL_SETTLED": 128,
+      "BLOCK_OBSERVED": 293,
+      "FORESTRY_INSPECT_APPROACH": 2,
+      "IDLE_REASON": 1221,
+      "IDLE_SCOPE_DETAIL": 602,
+      "TREE_CLEARANCE_BEGIN": 27,
+      "FOREST_STEM_RESULT": 34,
+      "RESOURCE_BATCH_PARTIAL": 8,
+      "RESOURCE_RECOVERY_BEGIN": 264,
+      "FOREST_STUMP": 24,
+      "L1_GOALS": 219,
+      "PORTFOLIO_PUBLISHED": 219,
+      "TREE_CLEARANCE_OBSERVED": 18,
+      "RESOURCE_PROCESS_CONTINUE": 96,
+      "TREE_STEM_TARGET": 39,
+      "RESOURCE_PROCESS_BEGIN": 62,
+      "TREE_STEM_RESULT": 54,
+      "TASK_BLOCKED": 685,
+      "FORESTRY_PROJECT_RESULT": 51,
+      "SURVEY_RESULT": 226,
+      "SHARED_SURVEY_PUBLISHED": 226,
+      "L3_INTENT_CLOSED": 767,
+      "MISSION_PAUSED": 397,
+      "L3_INTENT_CREATED": 764,
+      "MISSION_ASSIGNED": 764,
+      "L2_WORK_ASSIGNED": 764,
+      "TRAVEL_PURPOSE": 370,
+      "FORESTRY_PICKUP_SETTLED": 67,
+      "RESOURCE_RECOVERY_RESULT": 263,
+      "RESOURCE_RECOVERY_DEFERRED": 49,
+      "MISSION_ACCEPTED": 370,
+      "L2_ASSIST_EXISTING": 125,
+      "L2_ASSIST_ASSIGNED": 127,
+      "SHELTER_PLANNED": 1,
+      "LIGHTING_PLANNED": 10,
+      "FARM_BLOCKED": 1631,
+      "L3_INTENT_BLOCKED": 195,
+      "L2_RECONCILE": 202,
+      "L2_REPLACEMENT_RESULT": 210,
+      "L3_PLAN_SELECTED": 230,
+      "SHARED_RESOURCE_RESULT": 24,
+      "REACH_SUPPORT_BLOCKED": 35,
+      "L3_PLAN_ADVANCED": 274,
+      "MISSION_CONDITION_PROGRESS": 275,
+      "DISTRICT_TRIP_DEPART": 303,
+      "DISTRICT_TRIP_RESULT": 300,
+      "SHELTER_BLOCK_OBSERVED": 10,
+      "ENGINEERING_ACTION_COST": 20,
+      "CONTEXT_OBSERVED": 39,
+      "TERRAIN_TRANSIT_BEGIN": 142,
+      "TERRAIN_STEP_OBSERVED": 119,
+      "REACH_BLOCKED": 74,
+      "ENGINEERING_ASSET_REVALIDATED": 650,
+      "TERRAIN_CLEAR_BEGIN": 53,
+      "TERRAIN_CLEAR_OBSERVED": 45,
+      "TRAVEL_HINT_USED": 13,
+      "FORESTRY_PROJECT_REATTACHED": 11,
+      "TERRAIN_STOCK_OBSERVED": 63,
+      "L3_PLAN_RECHECK": 20,
+      "INTENT_CONDITION": 1,
+      "FACILITY_PREPARATION_BOUND": 5,
+      "FACILITY_POSE_DEPART": 3,
+      "DROP_RETRY_DEFERRED": 63,
+      "HOST_PLACE_PROPOSED": 1,
+      "HOST_PLACE_RECEIPT": 1,
+      "ORG_TASK_ACCEPTED": 1,
+      "FACILITY_SHARED": 5,
+      "BASE_LAYOUT": 7,
+      "HOST_PLACE_REGISTERED": 1,
+      "L2_SUPPORT_EFFECT": 3,
+      "L1_BOTTLENECK_CLEARED": 1,
+      "FACILITY_PREPARATION_CHANGED": 5,
+      "L2_SUPPORT_RECHECK": 6,
+      "ENGINEERING_MAINTENANCE_NEEDED": 3,
+      "L1_REVIEW_REQUIRED": 33,
+      "L3_DEPENDENCY_APPROACH": 70,
+      "L2_SURVEY_YIELD": 15,
+      "L2_FACILITY_SITE": 3,
+      "WAREHOUSE_CAPACITY": 386,
+      "STOCK_DELTA": 383,
+      "MATERIAL_DEMAND": 3,
+      "SUPPORT_BASE_APPROACH": 4,
+      "SUPPORT_PLAN": 3,
+      "L1_STOCK_STATE": 17,
+      "EXECUTION_INVALIDATED": 15,
+      "STOCK_RESERVED": 190,
+      "L2_ASSIST_PENDING": 11,
+      "L2_MINE_PLANNED": 11,
+      "MINE_GEOMETRY_OBSERVED": 27,
+      "RESOURCE_RECOVERY_RETRY": 1,
+      "MINE_CELL_REMOVED": 95,
+      "MINE_RETURN_GEOMETRY": 35,
+      "MATERIAL_DEPOSIT_OBSERVED": 1,
+      "MINE_DROP_REPOSITION": 18,
+      "MINE_CONDITION_BLOCKED": 33,
+      "FACILITY_SERVICE_READY": 1,
+      "MINE_PROJECT_TERMINAL": 32,
+      "MINE_PROJECT_EXTENDED": 14,
+      "SHELTER_CONSTRUCTION_OBSERVED": 1,
+      "RESOURCE_RETURN_BEGIN": 34,
+      "RESOURCE_RETURN_LEG": 263,
+      "RESOURCE_RETURN_RESULT": 37,
+      "DEPENDENCY_OBSOLETE": 3,
+      "L0_ECONOMIC_ADVICE": 1,
+      "LIGHTING_OPPORTUNITY_EXPIRED": 9,
+      "WAREHOUSE_POSE_DEFERRED": 46,
+      "MINE_PROJECT_REDIRECTED": 8,
+      "FORESTRY_PROJECT_ATTACH_DEFERRED": 6,
+      "SUPPORT_ASCENDED": 1,
+      "SUPPORT_RETURNED": 1,
+      "SUPPORT_RECLAIM_RESULT": 1,
+      "WAREHOUSE_OBSERVED": 5,
+      "TERRAIN_GAP_FILLED": 6,
+      "ENGINEERING_ROAD_USER": 39,
+      "TERRAIN_DISTRESS": 28,
+      "ESCAPE_CLEARANCE_BEGIN": 77,
+      "ESCAPE_CLEARANCE_BLOCKED": 6,
+      "ESCAPE_MISSION_BEGIN": 18,
+      "MINE_SERVICE_APPROACH": 7,
+      "ESCAPE_CLEARANCE_OBSERVED": 71,
+      "RETURN_GAP_FILLED": 16,
+      "L1_OPPORTUNITY_REVIEW": 5,
+      "ENGINEERING_PLANNED": 1,
+      "ACCESS_REPAIR_OBSERVED": 1,
+      "ENGINEERING_PLACED": 1,
+      "ENGINEERING_TERMINAL": 1,
+      "L1_MISSION_RETAINED": 3,
+      "HEAT_LOADED": 1,
+      "L3_HEAT_PLAN_BOUND": 1,
+      "HEAT_LOAD_EFFECT": 1,
+      "HEAT_GOAL_RETAINED": 1
+    },
+    "failure_counts": [
+      [
+        "SURVEY_MAP_ONLY",
+        137
+      ],
+      [
+        "INSUFFICIENT_EVIDENCE",
+        134
+      ],
+      [
+        "EXPEDITION_INSUFFICIENT_EVIDENCE",
+        93
+      ],
+      [
+        "PICKUP_BLOCKED NO_REACHABLE_DROP",
+        70
+      ],
+      [
+        "WAREHOUSE_APPROACH_FAILED",
+        46
+      ],
+      [
+        "SURVEY_NO_NEW_EVIDENCE",
+        44
+      ],
+      [
+        "MINE_PROJECT_APPROACH_FAILED",
+        22
+      ],
+      [
+        "ROAD_STALE",
+        22
+      ],
+      [
+        "INTENT_AUTHORITY_CHANGED",
+        15
+      ],
+      [
+        "ESCAPE return=BLOCKED",
+        11
+      ],
+      [
+        "EXPEDITION_BLOCKED_RETRY_LIMIT",
+        10
+      ],
+      [
+        "TERRAIN_CLEAR_ROUTE_BLOCKED",
+        9
+      ],
+      [
+        "TERRAIN_CLEAR_BLOCKED",
+        8
+      ],
+      [
+        "DISTRICT_DESTINATION_CHANGED",
+        7
+      ],
+      [
+        "MINE_PROJECT_CONDITION_CHANGED",
+        7
+      ],
+      [
+        "BLOCKED_RETRY_LIMIT",
+        7
+      ],
+      [
+        "NO_RESOURCE_APPROACH",
+        6
+      ],
+      [
+        "APPROACH_INSUFFICIENT_EVIDENCE",
+        6
+      ],
+      [
+        "TERRAIN_STEP_INSUFFICIENT_EVIDENCE",
+        6
+      ],
+      [
+        "PICKUP_BLOCKED NO_REACHABLE_DROP return=BLOCKED",
+        5
+      ],
+      [
+        "INVALIDATED",
+        4
+      ],
+      [
+        "PICKUP_BLOCKED NO_REACHABLE_DROP return=ARRIVED",
+        4
+      ],
+      [
+        "TREE_CLEARANCE_BLOCKED",
+        3
+      ],
+      [
+        "SHELTER_STALE",
+        3
+      ],
+      [
+        "SUPPORT_DRIFT",
+        2
+      ],
+      [
+        "AID_RULE_CHANGED",
+        1
+      ],
+      [
+        "STATION_APPROACH_FAILED",
+        1
+      ],
+      [
+        "SEED_APPROACH_FAILED",
+        1
+      ],
+      [
+        "NO_SURPLUS",
+        1
+      ]
+    ],
+    "repeated_failure_leads": [
+      {
+        "actor": "5c30011f-7131-4af5-8531-1b83f3f83736",
+        "kind": "HAUL",
+        "target": "materials:minecraft:oak_log",
+        "reason": "WAREHOUSE_APPROACH_FAILED",
+        "count": 10,
+        "occurrences": [
+          [
+            5480,
+            23109
+          ],
+          [
+            5781,
+            23808
+          ],
+          [
+            6088,
+            24658
+          ],
+          [
+            6390,
+            25340
+          ],
+          [
+            6694,
+            26095
+          ],
+          [
+            6996,
+            26645
+          ],
+          [
+            7298,
+            27257
+          ],
+          [
+            7602,
+            27774
+          ],
+          [
+            7907,
+            28525
+          ],
+          [
+            8213,
+            29130
+          ]
+        ]
+      },
+      {
+        "actor": "6dcf31b0-54c0-4c0a-9b21-fab91305fb10",
+        "kind": "HAUL",
+        "target": "materials:minecraft:oak_log",
+        "reason": "WAREHOUSE_APPROACH_FAILED",
+        "count": 10,
+        "occurrences": [
+          [
+            10712,
+            34475
+          ],
+          [
+            12818,
+            38795
+          ],
+          [
+            13118,
+            39650
+          ],
+          [
+            13424,
+            40175
+          ],
+          [
+            13729,
+            40836
+          ],
+          [
+            14032,
+            41304
+          ],
+          [
+            15771,
+            45172
+          ],
+          [
+            16071,
+            45854
+          ],
+          [
+            16373,
+            46400
+          ],
+          [
+            16680,
+            47246
+          ]
+        ]
+      },
+      {
+        "actor": "2090be5b-ddba-4a01-a3a8-6b2de08795c7",
+        "kind": "HAUL",
+        "target": "take:materials:minecraft:birch_planks",
+        "reason": "WAREHOUSE_APPROACH_FAILED",
+        "count": 5,
+        "occurrences": [
+          [
+            3525,
+            16979
+          ],
+          [
+            3835,
+            18050
+          ],
+          [
+            4148,
+            19003
+          ],
+          [
+            4467,
+            19908
+          ],
+          [
+            4806,
+            21017
+          ]
+        ]
+      },
+      {
+        "actor": "6b4b1550-6f01-4789-ae59-d0ca3bbbdd5f",
+        "kind": "HAUL",
+        "target": "general:minecraft:stick",
+        "reason": "WAREHOUSE_APPROACH_FAILED",
+        "count": 4,
+        "occurrences": [
+          [
+            12854,
+            38842
+          ],
+          [
+            13154,
+            39712
+          ],
+          [
+            13454,
+            40229
+          ],
+          [
+            13756,
+            40897
+          ]
+        ]
+      },
+      {
+        "actor": "6dcf31b0-54c0-4c0a-9b21-fab91305fb10",
+        "kind": "HAUL",
+        "target": "general:minecraft:stick",
+        "reason": "WAREHOUSE_APPROACH_FAILED",
+        "count": 4,
+        "occurrences": [
+          [
+            14046,
+            41338
+          ],
+          [
+            14350,
+            42000
+          ],
+          [
+            15344,
+            44066
+          ],
+          [
+            15644,
+            44759
+          ]
+        ]
+      },
+      {
+        "actor": "0cdcef63-2be7-4523-bfdc-4a46c16f08e1",
+        "kind": "SCOUT",
+        "target": "escape-return:0cdcef63-2be7-4523-bfdc-4a46c16f08e1",
+        "reason": "ESCAPE return=BLOCKED",
+        "count": 4,
+        "occurrences": [
+          [
+            19010,
+            53419
+          ],
+          [
+            19429,
+            54474
+          ],
+          [
+            19877,
+            55795
+          ],
+          [
+            20332,
+            57318
+          ]
+        ]
+      },
+      {
+        "actor": "2090be5b-ddba-4a01-a3a8-6b2de08795c7",
+        "kind": "SCOUT",
+        "target": "escape-return:2090be5b-ddba-4a01-a3a8-6b2de08795c7",
+        "reason": "ESCAPE return=BLOCKED",
+        "count": 4,
+        "occurrences": [
+          [
+            20925,
+            59458
+          ],
+          [
+            21335,
+            61103
+          ],
+          [
+            21745,
+            62163
+          ],
+          [
+            22230,
+            63463
+          ]
+        ]
+      },
+      {
+        "actor": "f4d21a44-460d-460e-bbc0-4a9723a7cf1d",
+        "kind": "PICKUP",
+        "target": "d791e5d8-a592-4827-992c-838905b266a0",
+        "reason": "PICKUP_BLOCKED NO_REACHABLE_DROP",
+        "count": 4,
+        "occurrences": [
+          [
+            21116,
+            60286
+          ],
+          [
+            21725,
+            62125
+          ],
+          [
+            22202,
+            63337
+          ],
+          [
+            22679,
+            64885
+          ]
+        ]
+      },
+      {
+        "actor": "9553b96d-1ff9-40dd-a8a4-c6e92227ea5a",
+        "kind": "SCOUT",
+        "target": "resource-trip:CULTIVATE:food:-6047312867264:4123169775679",
+        "reason": "EXPEDITION_INSUFFICIENT_EVIDENCE",
+        "count": 3,
+        "occurrences": [
+          [
+            6048,
+            24535
+          ],
+          [
+            6633,
+            25950
+          ],
+          [
+            7807,
+            28331
+          ]
+        ]
+      },
+      {
+        "actor": "5c30011f-7131-4af5-8531-1b83f3f83736",
+        "kind": "HAUL",
+        "target": "general:minecraft:dirt",
+        "reason": "WAREHOUSE_APPROACH_FAILED",
+        "count": 3,
+        "occurrences": [
+          [
+            6708,
+            26121
+          ],
+          [
+            8226,
+            29166
+          ],
+          [
+            8530,
+            30035
+          ]
+        ]
+      },
+      {
+        "actor": "3b04b091-2684-4f94-8ddf-17c3b4b55b09",
+        "kind": "SCOUT",
+        "target": "-11, 61, 283",
+        "reason": "INSUFFICIENT_EVIDENCE",
+        "count": 3,
+        "occurrences": [
+          [
+            13945,
+            41165
+          ],
+          [
+            20981,
+            59660
+          ],
+          [
+            21833,
+            62324
+          ]
+        ]
+      },
+      {
+        "actor": "bd8d89a0-5d10-4be2-a520-7d1e324df864",
+        "kind": "SCOUT",
+        "target": "-10, 59, 277",
+        "reason": "INSUFFICIENT_EVIDENCE",
+        "count": 3,
+        "occurrences": [
+          [
+            18180,
+            51009
+          ],
+          [
+            18499,
+            51828
+          ],
+          [
+            21433,
+            61412
+          ]
+        ]
+      },
+      {
+        "actor": "f4d21a44-460d-460e-bbc0-4a9723a7cf1d",
+        "kind": "ROAD",
+        "target": "engineering:c7dfcb0b-5bdb-4e8d-bb1c-ed9eb691477b:-16, 57, 288",
+        "reason": "ROAD_STALE",
+        "count": 3,
+        "occurrences": [
+          [
+            21131,
+            60366
+          ],
+          [
+            21311,
+            61007
+          ],
+          [
+            21536,
+            61651
+          ]
+        ]
+      }
+    ],
+    "work_time": {
+      "ACTIVE_TASK": 156006,
+      "UNSUPPORTED_STANCE": 253,
+      "DECISION_QUEUE": 2424,
+      "SCOPE_MISMATCH": 100991,
+      "RECIPE_PENDING": 4950,
+      "NO_LOCAL_OFFER": 82754,
+      "SUPPORT_PENDING": 33581,
+      "MATERIAL_PENDING": 232,
+      "CANDIDATE_COOLDOWN": 2763,
+      "HEAT_PENDING": 46
+    },
+    "work_time_actor_coverage": 16,
+    "death_events": {},
+    "respawn_events": {},
+    "death_free": true,
+    "survival": {
+      "last_by_actor": {
+        "9553b96d-1ff9-40dd-a8a4-c6e92227ea5a": {
+          "tick": 24200,
+          "hunger": 0,
+          "health": 2.0,
+          "nutrition": 0,
+          "lease_live": true
+        },
+        "6b4b1550-6f01-4789-ae59-d0ca3bbbdd5f": {
+          "tick": 24200,
+          "hunger": 0,
+          "health": 2.0,
+          "nutrition": 0,
+          "lease_live": true
+        },
+        "3b04b091-2684-4f94-8ddf-17c3b4b55b09": {
+          "tick": 24200,
+          "hunger": 0,
+          "health": 2.0,
+          "nutrition": 0,
+          "lease_live": true
+        },
+        "4d8b7340-7293-4b35-91c5-83fead07aed4": {
+          "tick": 24200,
+          "hunger": 0,
+          "health": 2.0,
+          "nutrition": 0,
+          "lease_live": true
+        },
+        "f4d21a44-460d-460e-bbc0-4a9723a7cf1d": {
+          "tick": 24200,
+          "hunger": 0,
+          "health": 2.0,
+          "nutrition": 0,
+          "lease_live": true
+        },
+        "2090be5b-ddba-4a01-a3a8-6b2de08795c7": {
+          "tick": 24200,
+          "hunger": 0,
+          "health": 2.0,
+          "nutrition": 0,
+          "lease_live": true
+        },
+        "0cdcef63-2be7-4523-bfdc-4a46c16f08e1": {
+          "tick": 24200,
+          "hunger": 0,
+          "health": 2.0,
+          "nutrition": 0,
+          "lease_live": true
+        },
+        "5c30011f-7131-4af5-8531-1b83f3f83736": {
+          "tick": 24200,
+          "hunger": 0,
+          "health": 2.0,
+          "nutrition": 0,
+          "lease_live": true
+        },
+        "545551dd-b838-4488-8129-6acf7b272ff5": {
+          "tick": 24200,
+          "hunger": 0,
+          "health": 2.0,
+          "nutrition": 0,
+          "lease_live": true
+        },
+        "6dcf31b0-54c0-4c0a-9b21-fab91305fb10": {
+          "tick": 24200,
+          "hunger": 0,
+          "health": 2.0,
+          "nutrition": 0,
+          "lease_live": true
+        },
+        "ccfabc49-72d4-4e80-9b9d-ff8587469a07": {
+          "tick": 24200,
+          "hunger": 0,
+          "health": 2.0,
+          "nutrition": 0,
+          "lease_live": true
+        },
+        "48d8a977-cbe6-4e26-8638-a6eb5c51db8a": {
+          "tick": 24200,
+          "hunger": 0,
+          "health": 2.0,
+          "nutrition": 0,
+          "lease_live": true
+        },
+        "b7fabedc-e724-4b3b-9a04-d8970683c0d1": {
+          "tick": 24200,
+          "hunger": 0,
+          "health": 2.0,
+          "nutrition": 0,
+          "lease_live": true
+        },
+        "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a": {
+          "tick": 24200,
+          "hunger": 0,
+          "health": 2.0,
+          "nutrition": 0,
+          "lease_live": true
+        },
+        "bd8d89a0-5d10-4be2-a520-7d1e324df864": {
+          "tick": 24200,
+          "hunger": 0,
+          "health": 2.0,
+          "nutrition": 0,
+          "lease_live": true
+        },
+        "9e43d06f-1279-441f-89c1-a3b25e786bb0": {
+          "tick": 24200,
+          "hunger": 0,
+          "health": 2.0,
+          "nutrition": 0,
+          "lease_live": true
+        }
+      },
+      "zero_hunger_samples": {
+        "9553b96d-1ff9-40dd-a8a4-c6e92227ea5a": 121,
+        "6b4b1550-6f01-4789-ae59-d0ca3bbbdd5f": 121,
+        "3b04b091-2684-4f94-8ddf-17c3b4b55b09": 121,
+        "4d8b7340-7293-4b35-91c5-83fead07aed4": 121,
+        "f4d21a44-460d-460e-bbc0-4a9723a7cf1d": 121,
+        "2090be5b-ddba-4a01-a3a8-6b2de08795c7": 121,
+        "0cdcef63-2be7-4523-bfdc-4a46c16f08e1": 121,
+        "5c30011f-7131-4af5-8531-1b83f3f83736": 121,
+        "545551dd-b838-4488-8129-6acf7b272ff5": 121,
+        "6dcf31b0-54c0-4c0a-9b21-fab91305fb10": 121,
+        "ccfabc49-72d4-4e80-9b9d-ff8587469a07": 121,
+        "48d8a977-cbe6-4e26-8638-a6eb5c51db8a": 121,
+        "b7fabedc-e724-4b3b-9a04-d8970683c0d1": 121,
+        "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a": 121,
+        "bd8d89a0-5d10-4be2-a520-7d1e324df864": 121,
+        "9e43d06f-1279-441f-89c1-a3b25e786bb0": 121
+      },
+      "sample_counts": {
+        "9553b96d-1ff9-40dd-a8a4-c6e92227ea5a": 241,
+        "6b4b1550-6f01-4789-ae59-d0ca3bbbdd5f": 241,
+        "3b04b091-2684-4f94-8ddf-17c3b4b55b09": 241,
+        "4d8b7340-7293-4b35-91c5-83fead07aed4": 241,
+        "f4d21a44-460d-460e-bbc0-4a9723a7cf1d": 241,
+        "2090be5b-ddba-4a01-a3a8-6b2de08795c7": 241,
+        "0cdcef63-2be7-4523-bfdc-4a46c16f08e1": 241,
+        "5c30011f-7131-4af5-8531-1b83f3f83736": 241,
+        "545551dd-b838-4488-8129-6acf7b272ff5": 241,
+        "6dcf31b0-54c0-4c0a-9b21-fab91305fb10": 241,
+        "ccfabc49-72d4-4e80-9b9d-ff8587469a07": 241,
+        "48d8a977-cbe6-4e26-8638-a6eb5c51db8a": 241,
+        "b7fabedc-e724-4b3b-9a04-d8970683c0d1": 241,
+        "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a": 241,
+        "bd8d89a0-5d10-4be2-a520-7d1e324df864": 241,
+        "9e43d06f-1279-441f-89c1-a3b25e786bb0": 241
+      },
+      "last_state_actor_count": 16,
+      "confirmed_eat_hunger_gain": {},
+      "eat_examples": [],
+      "nutrition_evidence_scope": "Actual item decrement and hunger increase, when present; old schema lacks vitals and is not proof of zero consumption."
+    },
+    "work_time_first_last": {
+      "9553b96d-1ff9-40dd-a8a4-c6e92227ea5a": [
+        11,
+        23911
+      ],
+      "6b4b1550-6f01-4789-ae59-d0ca3bbbdd5f": [
+        11,
+        23911
+      ],
+      "3b04b091-2684-4f94-8ddf-17c3b4b55b09": [
+        11,
+        23911
+      ],
+      "4d8b7340-7293-4b35-91c5-83fead07aed4": [
+        11,
+        23911
+      ],
+      "f4d21a44-460d-460e-bbc0-4a9723a7cf1d": [
+        11,
+        23911
+      ],
+      "2090be5b-ddba-4a01-a3a8-6b2de08795c7": [
+        11,
+        23911
+      ],
+      "0cdcef63-2be7-4523-bfdc-4a46c16f08e1": [
+        11,
+        23911
+      ],
+      "5c30011f-7131-4af5-8531-1b83f3f83736": [
+        11,
+        23911
+      ],
+      "545551dd-b838-4488-8129-6acf7b272ff5": [
+        11,
+        23911
+      ],
+      "6dcf31b0-54c0-4c0a-9b21-fab91305fb10": [
+        11,
+        23911
+      ],
+      "ccfabc49-72d4-4e80-9b9d-ff8587469a07": [
+        11,
+        23911
+      ],
+      "48d8a977-cbe6-4e26-8638-a6eb5c51db8a": [
+        11,
+        23911
+      ],
+      "b7fabedc-e724-4b3b-9a04-d8970683c0d1": [
+        11,
+        23911
+      ],
+      "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a": [
+        11,
+        23911
+      ],
+      "bd8d89a0-5d10-4be2-a520-7d1e324df864": [
+        11,
+        23911
+      ],
+      "9e43d06f-1279-441f-89c1-a3b25e786bb0": [
+        11,
+        23911
+      ]
+    },
+    "work_time_reset": [],
+    "work_time_source": "aligned_native_state",
+    "work_time_snapshot": {
+      "work_time": {
+        "ACTIVE_TASK": 156006,
+        "UNSUPPORTED_STANCE": 253,
+        "DECISION_QUEUE": 2424,
+        "SCOPE_MISMATCH": 100991,
+        "RECIPE_PENDING": 4950,
+        "NO_LOCAL_OFFER": 82754,
+        "SUPPORT_PENDING": 33581,
+        "MATERIAL_PENDING": 232,
+        "CANDIDATE_COOLDOWN": 2763,
+        "HEAT_PENDING": 46
+      },
+      "recorded_actor_ticks": 384000,
+      "expected_actor_ticks": 384000,
+      "unknown_actor_ticks": 0,
+      "covered_members": {
+        "f4d21a44-460d-460e-bbc0-4a9723a7cf1d": 24000,
+        "48d8a977-cbe6-4e26-8638-a6eb5c51db8a": 24000,
+        "4d8b7340-7293-4b35-91c5-83fead07aed4": 24000,
+        "9553b96d-1ff9-40dd-a8a4-c6e92227ea5a": 24000,
+        "545551dd-b838-4488-8129-6acf7b272ff5": 24000,
+        "bd8d89a0-5d10-4be2-a520-7d1e324df864": 24000,
+        "9e43d06f-1279-441f-89c1-a3b25e786bb0": 24000,
+        "ccfabc49-72d4-4e80-9b9d-ff8587469a07": 24000,
+        "6b4b1550-6f01-4789-ae59-d0ca3bbbdd5f": 24000,
+        "2090be5b-ddba-4a01-a3a8-6b2de08795c7": 24000,
+        "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a": 24000,
+        "0cdcef63-2be7-4523-bfdc-4a46c16f08e1": 24000,
+        "6dcf31b0-54c0-4c0a-9b21-fab91305fb10": 24000,
+        "3b04b091-2684-4f94-8ddf-17c3b4b55b09": 24000,
+        "5c30011f-7131-4af5-8531-1b83f3f83736": 24000,
+        "b7fabedc-e724-4b3b-9a04-d8970683c0d1": 24000
+      },
+      "skipped_intervals": {},
+      "invalid_intervals": [],
+      "invalid_interval_count": 0,
+      "method": "adjacent_state_counter_deltas",
+      "note": "Skipped/reset/missing intervals unknown. ACTIVE_TASK is occupancy, not effective work; pending reasons need effect/dependency review."
+    },
+    "legacy_work_time_log": {
+      "UNSUPPORTED_STANCE": 253,
+      "ACTIVE_TASK": 155659,
+      "DECISION_QUEUE": 2416,
+      "NO_LOCAL_OFFER": 82311,
+      "SCOPE_MISMATCH": 100346,
+      "RECIPE_PENDING": 4850,
+      "SUPPORT_PENDING": 33570,
+      "CANDIDATE_COOLDOWN": 2763,
+      "MATERIAL_PENDING": 232
+    },
+    "native_effect_records": 2450,
+    "native_effect_class_counts": {
+      "seed_gather": 8,
+      "gathering": 32,
+      "crafting": 112,
+      "shelter_placement": 10,
+      "facility_placement": 5,
+      "mining": 18
+    },
+    "observed_acquisition_gain_lower_bound": {
+      "log_gain": 98,
+      "stone_gain": 21
+    },
+    "observed_craft_gains": {
+      "minecraft:oak_planks": 156,
+      "minecraft:birch_planks": 72,
+      "minecraft:birch_wood": 6,
+      "minecraft:crafting_table": 1,
+      "minecraft:stick": 76,
+      "minecraft:wooden_pickaxe": 14,
+      "minecraft:wooden_sword": 4,
+      "minecraft:chest": 3,
+      "minecraft:wooden_hoe": 9,
+      "minecraft:stone_pickaxe": 1,
+      "minecraft:furnace": 1,
+      "minecraft:oak_wood": 3
+    },
+    "transfer_event_count": 383,
+    "transfer_examples": [
+      {
+        "line": 5642,
+        "actor": "9e43d06f-1279-441f-89c1-a3b25e786bb0",
+        "task": "8b8818ea-4847-43f8-a2e6-a5b0cc1fed2e",
+        "detail": "-6, 64, 284 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+      },
+      {
+        "line": 6453,
+        "actor": "bd8d89a0-5d10-4be2-a520-7d1e324df864",
+        "task": "61c04ca9-e570-47c9-9890-ab33495c953b",
+        "detail": "-4, 64, 282 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+      },
+      {
+        "line": 6534,
+        "actor": "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a",
+        "task": "2a3cf0e9-4dd5-44d8-9a7a-4ce99612ed40",
+        "detail": "-3, 64, 285 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+      },
+      {
+        "line": 6549,
+        "actor": "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a",
+        "task": "49206a42-6d50-4526-82c0-ff2f1d242453",
+        "detail": "-3, 64, 285 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_planks"
+      },
+      {
+        "line": 6660,
+        "actor": "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a",
+        "task": "f196bb77-1b5a-4f83-b424-0fe1a0cae245",
+        "detail": "-3, 64, 285 TRANSFER_OBSERVED kind=HAUL target=take:materials:minecraft:oak_log"
+      },
+      {
+        "line": 6784,
+        "actor": "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a",
+        "task": "0d91a869-21ab-47b7-a252-c04a0ade403c",
+        "detail": "-3, 64, 285 TRANSFER_OBSERVED kind=HAUL target=take:materials:minecraft:oak_planks"
+      },
+      {
+        "line": 6843,
+        "actor": "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a",
+        "task": "f75520c8-37c8-4565-b20e-803c57f2f9db",
+        "detail": "-3, 64, 285 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+      },
+      {
+        "line": 7173,
+        "actor": "ccfabc49-72d4-4e80-9b9d-ff8587469a07",
+        "task": "e9dd3ed0-b904-42fc-aa47-2a45d6443741",
+        "detail": "-7, 64, 285 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+      },
+      {
+        "line": 7384,
+        "actor": "9e43d06f-1279-441f-89c1-a3b25e786bb0",
+        "task": "9458031f-b9aa-4b3e-9b3a-1d2a08ce1336",
+        "detail": "-3, 64, 285 TRANSFER_OBSERVED kind=HAUL target=take:materials:minecraft:oak_log"
+      },
+      {
+        "line": 7419,
+        "actor": "9e43d06f-1279-441f-89c1-a3b25e786bb0",
+        "task": "b4bb718c-9aa1-4b04-ae12-930299157ac9",
+        "detail": "-3, 64, 285 TRANSFER_OBSERVED kind=HAUL target=take:materials:minecraft:oak_planks"
+      },
+      {
+        "line": 7710,
+        "actor": "6dcf31b0-54c0-4c0a-9b21-fab91305fb10",
+        "task": "1ab5a182-1f6a-4a27-978a-f10b65cd5814",
+        "detail": "-7, 64, 283 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:oak_log"
+      },
+      {
+        "line": 7722,
+        "actor": "f4d21a44-460d-460e-bbc0-4a9723a7cf1d",
+        "task": "ea50b43c-e6c4-4cd8-ae72-8c646a1c9d6e",
+        "detail": "-6, 64, 284 TRANSFER_OBSERVED kind=HAUL target=materials:minecraft:birch_log"
+      }
+    ],
+    "facility_and_stock_events": [
+      {
+        "line": 4645,
+        "elapsed": 894,
+        "event": "FACILITY_SHARED",
+        "detail": "0, 64, 284 group=46a138e6-75d5-42f0-94a6-2b0bbcc6e2b2 role=table site=1, 64, 284"
+      },
+      {
+        "line": 5623,
+        "elapsed": 1027,
+        "event": "FACILITY_SHARED",
+        "detail": "-6, 64, 284 group=46a138e6-75d5-42f0-94a6-2b0bbcc6e2b2 role=materials site=-5, 64, 284"
+      },
+      {
+        "line": 6565,
+        "elapsed": 1226,
+        "event": "L1_STOCK_STATE",
+        "detail": "-3, 64, 285 category=materials state=SATISFIED actual_deficit=0 acquisition_deficit=0 confirmed_free=14 inbound=0 observation_complete=true"
+      },
+      {
+        "line": 6712,
+        "elapsed": 1236,
+        "event": "L1_STOCK_STATE",
+        "detail": "-3, 64, 285 category=materials state=ACQUIRE actual_deficit=2 acquisition_deficit=2 confirmed_free=11 inbound=0 observation_complete=true"
+      },
+      {
+        "line": 6865,
+        "elapsed": 1260,
+        "event": "L1_STOCK_STATE",
+        "detail": "-22, 63, 290 category=materials state=SATISFIED actual_deficit=0 acquisition_deficit=0 confirmed_free=13 inbound=11 observation_complete=true"
+      },
+      {
+        "line": 8902,
+        "elapsed": 1593,
+        "event": "FACILITY_SHARED",
+        "detail": "-5, 63, 289 group=46a138e6-75d5-42f0-94a6-2b0bbcc6e2b2 role=general site=-4, 63, 289"
+      },
+      {
+        "line": 10228,
+        "elapsed": 1816,
+        "event": "SHELTER_CONSTRUCTION_OBSERVED",
+        "detail": "-5, 63, 290 project=eed5d0e4-e489-469d-a93b-894b08bb4ebe cells=10 access_unverified=true"
+      },
+      {
+        "line": 30924,
+        "elapsed": 9021,
+        "event": "L1_STOCK_STATE",
+        "detail": "-10, 64, 282 category=materials state=INSPECT actual_deficit=8 acquisition_deficit=0 confirmed_free=0 inbound=0 observation_complete=false"
+      },
+      {
+        "line": 30994,
+        "elapsed": 9051,
+        "event": "L1_STOCK_STATE",
+        "detail": "-11, 64, 273 category=materials state=SATISFIED actual_deficit=0 acquisition_deficit=0 confirmed_free=58 inbound=0 observation_complete=true"
+      },
+      {
+        "line": 32459,
+        "elapsed": 9816,
+        "event": "L1_STOCK_STATE",
+        "detail": "-11, 60, 284 category=materials state=INSPECT actual_deficit=8 acquisition_deficit=0 confirmed_free=0 inbound=0 observation_complete=false"
+      },
+      {
+        "line": 32566,
+        "elapsed": 9873,
+        "event": "L1_STOCK_STATE",
+        "detail": "-7, 64, 283 category=materials state=SATISFIED actual_deficit=0 acquisition_deficit=0 confirmed_free=58 inbound=0 observation_complete=true"
+      },
+      {
+        "line": 38066,
+        "elapsed": 12456,
+        "event": "L1_STOCK_STATE",
+        "detail": "-13, 60, 277 category=materials state=INSPECT actual_deficit=8 acquisition_deficit=0 confirmed_free=0 inbound=0 observation_complete=false"
+      },
+      {
+        "line": 38298,
+        "elapsed": 12558,
+        "event": "L1_STOCK_STATE",
+        "detail": "-7, 64, 283 category=materials state=SATISFIED actual_deficit=0 acquisition_deficit=0 confirmed_free=48 inbound=0 observation_complete=true"
+      },
+      {
+        "line": 43410,
+        "elapsed": 15062,
+        "event": "L1_STOCK_STATE",
+        "detail": "-11, 63, 278 category=materials state=INSPECT actual_deficit=8 acquisition_deficit=0 confirmed_free=0 inbound=0 observation_complete=false"
+      },
+      {
+        "line": 43503,
+        "elapsed": 15105,
+        "event": "L1_STOCK_STATE",
+        "detail": "-7, 64, 283 category=materials state=SATISFIED actual_deficit=0 acquisition_deficit=0 confirmed_free=52 inbound=0 observation_complete=true"
+      },
+      {
+        "line": 55390,
+        "elapsed": 19770,
+        "event": "L1_STOCK_STATE",
+        "detail": "-15, 60, 285 category=materials state=INSPECT actual_deficit=8 acquisition_deficit=0 confirmed_free=0 inbound=0 observation_complete=false"
+      },
+      {
+        "line": 56130,
+        "elapsed": 19974,
+        "event": "L1_STOCK_STATE",
+        "detail": "-10, 61, 279 category=materials state=SATISFIED actual_deficit=0 acquisition_deficit=0 confirmed_free=78 inbound=0 observation_complete=true"
+      },
+      {
+        "line": 58239,
+        "elapsed": 20658,
+        "event": "L1_STOCK_STATE",
+        "detail": "-14, 63, 285 category=materials state=INSPECT actual_deficit=8 acquisition_deficit=0 confirmed_free=0 inbound=0 observation_complete=false"
+      },
+      {
+        "line": 58339,
+        "elapsed": 20674,
+        "event": "L1_STOCK_STATE",
+        "detail": "-15, 60, 285 category=materials state=SATISFIED actual_deficit=0 acquisition_deficit=0 confirmed_free=77 inbound=0 observation_complete=true"
+      },
+      {
+        "line": 63287,
+        "elapsed": 22193,
+        "event": "FACILITY_SHARED",
+        "detail": "-1, 64, 283 group=46a138e6-75d5-42f0-94a6-2b0bbcc6e2b2 role=minerals site=-2, 64, 281"
+      },
+      {
+        "line": 65901,
+        "elapsed": 22952,
+        "event": "L1_STOCK_STATE",
+        "detail": "-5, 63, 288 category=minerals state=DELIVERY_PENDING actual_deficit=3 acquisition_deficit=0 confirmed_free=5 inbound=7 observation_complete=true"
+      },
+      {
+        "line": 66036,
+        "elapsed": 22993,
+        "event": "L1_STOCK_STATE",
+        "detail": "-3, 64, 283 category=minerals state=SATISFIED actual_deficit=0 acquisition_deficit=0 confirmed_free=12 inbound=0 observation_complete=true"
+      },
+      {
+        "line": 67043,
+        "elapsed": 23456,
+        "event": "FACILITY_SHARED",
+        "detail": "-2, 64, 287 group=46a138e6-75d5-42f0-94a6-2b0bbcc6e2b2 role=furnace site=-1, 64, 287"
+      }
+    ],
+    "logistics": {
+      "matched_normal_transfers": 383,
+      "unmatched_stock_delta_records": 0,
+      "deposited_units": {
+        "minecraft:oak_log": 186,
+        "minecraft:oak_planks": 97,
+        "minecraft:birch_log": 11,
+        "minecraft:birch_wood": 2,
+        "minecraft:birch_planks": 73,
+        "minecraft:stick": 78,
+        "minecraft:wheat_seeds": 4,
+        "minecraft:dirt": 103,
+        "minecraft:cobblestone": 16
+      },
+      "withdrawn_units": {
+        "minecraft:oak_log": 146,
+        "minecraft:oak_planks": 49,
+        "minecraft:birch_log": 11,
+        "minecraft:birch_planks": 59,
+        "minecraft:stick": 55,
+        "minecraft:birch_wood": 2,
+        "minecraft:wheat_seeds": 4,
+        "minecraft:cobblestone": 7
+      },
+      "net_warehouse_change_from_matched_transfers": {
+        "minecraft:oak_log": 40,
+        "minecraft:oak_planks": 48,
+        "minecraft:birch_log": 0,
+        "minecraft:birch_wood": 0,
+        "minecraft:birch_planks": 14,
+        "minecraft:stick": 23,
+        "minecraft:wheat_seeds": 0,
+        "minecraft:dirt": 103,
+        "minecraft:cobblestone": 9
+      },
+      "reversal_leads_within_120_ticks": 22,
+      "reversal_examples": [
+        {
+          "actor": "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a",
+          "store": "b5b7e00e-cbbf-4b39-9b09-138f26fd931b",
+          "item": "minecraft:oak_log",
+          "first_tick": 1421,
+          "second_tick": 1431,
+          "first_delta": 3,
+          "second_delta": -3,
+          "first_line": 6531,
+          "second_line": 6657,
+          "first_task": "2a3cf0e9-4dd5-44d8-9a7a-4ce99612ed40",
+          "second_task": "f196bb77-1b5a-4f83-b424-0fe1a0cae245"
+        },
+        {
+          "actor": "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a",
+          "store": "b5b7e00e-cbbf-4b39-9b09-138f26fd931b",
+          "item": "minecraft:oak_planks",
+          "first_tick": 1421,
+          "second_tick": 1441,
+          "first_delta": 2,
+          "second_delta": -1,
+          "first_line": 6547,
+          "second_line": 6781,
+          "first_task": "49206a42-6d50-4526-82c0-ff2f1d242453",
+          "second_task": "0d91a869-21ab-47b7-a252-c04a0ade403c"
+        },
+        {
+          "actor": "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a",
+          "store": "b5b7e00e-cbbf-4b39-9b09-138f26fd931b",
+          "item": "minecraft:oak_log",
+          "first_tick": 1431,
+          "second_tick": 1456,
+          "first_delta": -3,
+          "second_delta": 3,
+          "first_line": 6657,
+          "second_line": 6841,
+          "first_task": "f196bb77-1b5a-4f83-b424-0fe1a0cae245",
+          "second_task": "f75520c8-37c8-4565-b20e-803c57f2f9db"
+        },
+        {
+          "actor": "0cdcef63-2be7-4523-bfdc-4a46c16f08e1",
+          "store": "b5b7e00e-cbbf-4b39-9b09-138f26fd931b",
+          "item": "minecraft:birch_planks",
+          "first_tick": 1715,
+          "second_tick": 1735,
+          "first_delta": 5,
+          "second_delta": -1,
+          "first_line": 8551,
+          "second_line": 8653,
+          "first_task": "271d1ee9-ef1f-491b-8b23-7bfd735a7c39",
+          "second_task": "a89d7d85-d40a-47fc-85a4-a30f381fe004"
+        },
+        {
+          "actor": "4d8b7340-7293-4b35-91c5-83fead07aed4",
+          "store": "9a051081-8f14-4ae2-979b-621297ab2b95",
+          "item": "minecraft:stick",
+          "first_tick": 2080,
+          "second_tick": 2134,
+          "first_delta": 2,
+          "second_delta": -2,
+          "first_line": 10513,
+          "second_line": 10846,
+          "first_task": "6c9fc660-01c6-4c64-8a20-f639ba35a562",
+          "second_task": "06922a7f-7a6a-41da-a118-bea886c8bc8a"
+        },
+        {
+          "actor": "9e43d06f-1279-441f-89c1-a3b25e786bb0",
+          "store": "b5b7e00e-cbbf-4b39-9b09-138f26fd931b",
+          "item": "minecraft:birch_planks",
+          "first_tick": 5002,
+          "second_tick": 5018,
+          "first_delta": 2,
+          "second_delta": -2,
+          "first_line": 20990,
+          "second_line": 21091,
+          "first_task": "0a7a6ba3-976e-4c10-8ef4-9fcb6e255b4a",
+          "second_task": "92a40b24-e52e-49ff-8eba-03390eb30613"
+        },
+        {
+          "actor": "9e43d06f-1279-441f-89c1-a3b25e786bb0",
+          "store": "b5b7e00e-cbbf-4b39-9b09-138f26fd931b",
+          "item": "minecraft:oak_log",
+          "first_tick": 4997,
+          "second_tick": 5028,
+          "first_delta": 4,
+          "second_delta": -4,
+          "first_line": 20938,
+          "second_line": 21110,
+          "first_task": "b66b6b50-981b-41b8-a889-c146b4fae984",
+          "second_task": "46cd338a-1598-4fce-82c6-2a5e8285c9e1"
+        },
+        {
+          "actor": "9e43d06f-1279-441f-89c1-a3b25e786bb0",
+          "store": "b5b7e00e-cbbf-4b39-9b09-138f26fd931b",
+          "item": "minecraft:oak_planks",
+          "first_tick": 4997,
+          "second_tick": 5033,
+          "first_delta": 2,
+          "second_delta": -2,
+          "first_line": 20962,
+          "second_line": 21125,
+          "first_task": "a34aefb3-ded0-4c53-8a15-192adfa24ebe",
+          "second_task": "46e19fe4-badf-4b5c-8c47-97fb75b4313b"
+        },
+        {
+          "actor": "9e43d06f-1279-441f-89c1-a3b25e786bb0",
+          "store": "9a051081-8f14-4ae2-979b-621297ab2b95",
+          "item": "minecraft:stick",
+          "first_tick": 4964,
+          "second_tick": 5077,
+          "first_delta": 2,
+          "second_delta": -1,
+          "first_line": 20831,
+          "second_line": 21202,
+          "first_task": "605d71fa-33de-4615-9a90-4a95c0827692",
+          "second_task": "ad5aeba2-6689-466a-849e-47954feb326e"
+        },
+        {
+          "actor": "6b4b1550-6f01-4789-ae59-d0ca3bbbdd5f",
+          "store": "9a051081-8f14-4ae2-979b-621297ab2b95",
+          "item": "minecraft:stick",
+          "first_tick": 5368,
+          "second_tick": 5386,
+          "first_delta": -2,
+          "second_delta": 2,
+          "first_line": 22018,
+          "second_line": 22089,
+          "first_task": "c898da86-2630-4124-afb4-c318736a4a63",
+          "second_task": "fe287fd6-f225-42ef-9ab3-f2683b160c25"
+        },
+        {
+          "actor": "6b4b1550-6f01-4789-ae59-d0ca3bbbdd5f",
+          "store": "b5b7e00e-cbbf-4b39-9b09-138f26fd931b",
+          "item": "minecraft:birch_planks",
+          "first_tick": 5419,
+          "second_tick": 5527,
+          "first_delta": 4,
+          "second_delta": -1,
+          "first_line": 22229,
+          "second_line": 22585,
+          "first_task": "5097175e-ddc9-4a2f-9c47-1222feae2084",
+          "second_task": "5c2c321c-e22b-4858-a764-1d00f1f69b83"
+        },
+        {
+          "actor": "6b4b1550-6f01-4789-ae59-d0ca3bbbdd5f",
+          "store": "b5b7e00e-cbbf-4b39-9b09-138f26fd931b",
+          "item": "minecraft:oak_planks",
+          "first_tick": 5425,
+          "second_tick": 5532,
+          "first_delta": 4,
+          "second_delta": -1,
+          "first_line": 22280,
+          "second_line": 22629,
+          "first_task": "155024ab-591f-4a3e-abff-83d532cd3500",
+          "second_task": "2b9d6aa4-9de5-4a71-9377-99731af48382"
+        },
+        {
+          "actor": "b7fabedc-e724-4b3b-9a04-d8970683c0d1",
+          "store": "b5b7e00e-cbbf-4b39-9b09-138f26fd931b",
+          "item": "minecraft:birch_planks",
+          "first_tick": 10514,
+          "second_tick": 10525,
+          "first_delta": -1,
+          "second_delta": 1,
+          "first_line": 33465,
+          "second_line": 33526,
+          "first_task": "10153697-50fd-4063-83e5-990f6a0bd629",
+          "second_task": "e020ba76-190e-4a05-8885-172440be0e41"
+        },
+        {
+          "actor": "b7fabedc-e724-4b3b-9a04-d8970683c0d1",
+          "store": "b5b7e00e-cbbf-4b39-9b09-138f26fd931b",
+          "item": "minecraft:birch_planks",
+          "first_tick": 10525,
+          "second_tick": 10637,
+          "first_delta": 1,
+          "second_delta": -1,
+          "first_line": 33526,
+          "second_line": 33763,
+          "first_task": "e020ba76-190e-4a05-8885-172440be0e41",
+          "second_task": "417f62d7-1bed-4474-9c3a-5d951481a9b5"
+        },
+        {
+          "actor": "3b04b091-2684-4f94-8ddf-17c3b4b55b09",
+          "store": "b5b7e00e-cbbf-4b39-9b09-138f26fd931b",
+          "item": "minecraft:birch_planks",
+          "first_tick": 19134,
+          "second_tick": 19189,
+          "first_delta": 1,
+          "second_delta": -1,
+          "first_line": 53170,
+          "second_line": 53265,
+          "first_task": "7c59afa8-928a-4027-adf9-b950ccb7bde1",
+          "second_task": "5f1314ad-6937-452e-92a2-58090da63d38"
+        },
+        {
+          "actor": "3b04b091-2684-4f94-8ddf-17c3b4b55b09",
+          "store": "b5b7e00e-cbbf-4b39-9b09-138f26fd931b",
+          "item": "minecraft:oak_log",
+          "first_tick": 19129,
+          "second_tick": 19199,
+          "first_delta": 3,
+          "second_delta": -3,
+          "first_line": 53130,
+          "second_line": 53336,
+          "first_task": "b860dcef-ed31-4604-ba28-db2bad283e30",
+          "second_task": "355da0ff-a773-4e96-9482-d2b6c1c37a97"
+        },
+        {
+          "actor": "3b04b091-2684-4f94-8ddf-17c3b4b55b09",
+          "store": "b5b7e00e-cbbf-4b39-9b09-138f26fd931b",
+          "item": "minecraft:oak_planks",
+          "first_tick": 19129,
+          "second_tick": 19204,
+          "first_delta": 1,
+          "second_delta": -1,
+          "first_line": 53144,
+          "second_line": 53357,
+          "first_task": "1738ec0f-10b9-4e69-8f86-3e5f542f77ac",
+          "second_task": "a1b64123-d81e-4e3b-aba3-6b87203357be"
+        },
+        {
+          "actor": "6b4b1550-6f01-4789-ae59-d0ca3bbbdd5f",
+          "store": "b5b7e00e-cbbf-4b39-9b09-138f26fd931b",
+          "item": "minecraft:oak_log",
+          "first_tick": 20926,
+          "second_tick": 20946,
+          "first_delta": 2,
+          "second_delta": -3,
+          "first_line": 58688,
+          "second_line": 58801,
+          "first_task": "16f47b2e-d4a1-4d0b-9f34-db054a7c0468",
+          "second_task": "3837d500-d8ae-4f9f-a7ea-163f52af25af"
+        },
+        {
+          "actor": "6b4b1550-6f01-4789-ae59-d0ca3bbbdd5f",
+          "store": "b5b7e00e-cbbf-4b39-9b09-138f26fd931b",
+          "item": "minecraft:oak_planks",
+          "first_tick": 20926,
+          "second_tick": 20951,
+          "first_delta": 4,
+          "second_delta": -1,
+          "first_line": 58674,
+          "second_line": 58821,
+          "first_task": "dc2b2de9-26fb-4d2f-a2b5-a7ac1f6254d5",
+          "second_task": "c11e7827-0bed-49a9-9b7f-872f2ced5718"
+        },
+        {
+          "actor": "4d8b7340-7293-4b35-91c5-83fead07aed4",
+          "store": "b5b7e00e-cbbf-4b39-9b09-138f26fd931b",
+          "item": "minecraft:oak_planks",
+          "first_tick": 21349,
+          "second_tick": 21369,
+          "first_delta": 4,
+          "second_delta": -1,
+          "first_line": 60447,
+          "second_line": 60592,
+          "first_task": "848c029d-7a42-42e4-b740-e0658b1b7985",
+          "second_task": "27131255-f3f5-4564-a1aa-44f52aaeb0b0"
+        },
+        {
+          "actor": "6b4b1550-6f01-4789-ae59-d0ca3bbbdd5f",
+          "store": "b5b7e00e-cbbf-4b39-9b09-138f26fd931b",
+          "item": "minecraft:birch_planks",
+          "first_tick": 22423,
+          "second_tick": 22458,
+          "first_delta": 1,
+          "second_delta": -1,
+          "first_line": 63443,
+          "second_line": 63541,
+          "first_task": "ed7e131a-2e8c-4f41-954d-296969126c88",
+          "second_task": "99af47dd-11f6-4bbb-923b-a5686e9c342a"
+        },
+        {
+          "actor": "6b4b1550-6f01-4789-ae59-d0ca3bbbdd5f",
+          "store": "b5b7e00e-cbbf-4b39-9b09-138f26fd931b",
+          "item": "minecraft:oak_planks",
+          "first_tick": 22423,
+          "second_tick": 22473,
+          "first_delta": 1,
+          "second_delta": -1,
+          "first_line": 63429,
+          "second_line": 63607,
+          "first_task": "edeaca38-3bd8-42df-8080-24fa846c78cc",
+          "second_task": "2ff9dcd6-d80c-43f0-ac74-c2a5364c8113"
+        }
+      ],
+      "cross_member_store_item_pairs": [
+        {
+          "store": "866ae588-5a57-42de-a6c0-555b074741e7",
+          "item": "minecraft:cobblestone",
+          "donors": [
+            "0cdcef63-2be7-4523-bfdc-4a46c16f08e1",
+            "48d8a977-cbe6-4e26-8638-a6eb5c51db8a",
+            "4d8b7340-7293-4b35-91c5-83fead07aed4",
+            "9e43d06f-1279-441f-89c1-a3b25e786bb0",
+            "b7fabedc-e724-4b3b-9a04-d8970683c0d1"
+          ],
+          "recipients": [
+            "3b04b091-2684-4f94-8ddf-17c3b4b55b09",
+            "b7fabedc-e724-4b3b-9a04-d8970683c0d1"
+          ]
+        },
+        {
+          "store": "9a051081-8f14-4ae2-979b-621297ab2b95",
+          "item": "minecraft:stick",
+          "donors": [
+            "0cdcef63-2be7-4523-bfdc-4a46c16f08e1",
+            "3b04b091-2684-4f94-8ddf-17c3b4b55b09",
+            "48d8a977-cbe6-4e26-8638-a6eb5c51db8a",
+            "4d8b7340-7293-4b35-91c5-83fead07aed4",
+            "545551dd-b838-4488-8129-6acf7b272ff5",
+            "5c30011f-7131-4af5-8531-1b83f3f83736",
+            "6b4b1550-6f01-4789-ae59-d0ca3bbbdd5f",
+            "6dcf31b0-54c0-4c0a-9b21-fab91305fb10",
+            "9553b96d-1ff9-40dd-a8a4-c6e92227ea5a",
+            "9e43d06f-1279-441f-89c1-a3b25e786bb0",
+            "b7fabedc-e724-4b3b-9a04-d8970683c0d1",
+            "bd8d89a0-5d10-4be2-a520-7d1e324df864",
+            "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a",
+            "ccfabc49-72d4-4e80-9b9d-ff8587469a07",
+            "f4d21a44-460d-460e-bbc0-4a9723a7cf1d"
+          ],
+          "recipients": [
+            "3b04b091-2684-4f94-8ddf-17c3b4b55b09",
+            "48d8a977-cbe6-4e26-8638-a6eb5c51db8a",
+            "4d8b7340-7293-4b35-91c5-83fead07aed4",
+            "545551dd-b838-4488-8129-6acf7b272ff5",
+            "5c30011f-7131-4af5-8531-1b83f3f83736",
+            "6b4b1550-6f01-4789-ae59-d0ca3bbbdd5f",
+            "6dcf31b0-54c0-4c0a-9b21-fab91305fb10",
+            "9e43d06f-1279-441f-89c1-a3b25e786bb0",
+            "b7fabedc-e724-4b3b-9a04-d8970683c0d1",
+            "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a",
+            "ccfabc49-72d4-4e80-9b9d-ff8587469a07"
+          ]
+        },
+        {
+          "store": "9a051081-8f14-4ae2-979b-621297ab2b95",
+          "item": "minecraft:wheat_seeds",
+          "donors": [
+            "2090be5b-ddba-4a01-a3a8-6b2de08795c7",
+            "545551dd-b838-4488-8129-6acf7b272ff5",
+            "5c30011f-7131-4af5-8531-1b83f3f83736",
+            "6dcf31b0-54c0-4c0a-9b21-fab91305fb10"
+          ],
+          "recipients": [
+            "2090be5b-ddba-4a01-a3a8-6b2de08795c7",
+            "5c30011f-7131-4af5-8531-1b83f3f83736",
+            "6dcf31b0-54c0-4c0a-9b21-fab91305fb10"
+          ]
+        },
+        {
+          "store": "b5b7e00e-cbbf-4b39-9b09-138f26fd931b",
+          "item": "minecraft:birch_log",
+          "donors": [
+            "4d8b7340-7293-4b35-91c5-83fead07aed4",
+            "5c30011f-7131-4af5-8531-1b83f3f83736",
+            "6dcf31b0-54c0-4c0a-9b21-fab91305fb10",
+            "f4d21a44-460d-460e-bbc0-4a9723a7cf1d"
+          ],
+          "recipients": [
+            "0cdcef63-2be7-4523-bfdc-4a46c16f08e1",
+            "5c30011f-7131-4af5-8531-1b83f3f83736",
+            "6b4b1550-6f01-4789-ae59-d0ca3bbbdd5f",
+            "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a",
+            "ccfabc49-72d4-4e80-9b9d-ff8587469a07"
+          ]
+        },
+        {
+          "store": "b5b7e00e-cbbf-4b39-9b09-138f26fd931b",
+          "item": "minecraft:birch_planks",
+          "donors": [
+            "0cdcef63-2be7-4523-bfdc-4a46c16f08e1",
+            "3b04b091-2684-4f94-8ddf-17c3b4b55b09",
+            "48d8a977-cbe6-4e26-8638-a6eb5c51db8a",
+            "4d8b7340-7293-4b35-91c5-83fead07aed4",
+            "545551dd-b838-4488-8129-6acf7b272ff5",
+            "5c30011f-7131-4af5-8531-1b83f3f83736",
+            "6b4b1550-6f01-4789-ae59-d0ca3bbbdd5f",
+            "6dcf31b0-54c0-4c0a-9b21-fab91305fb10",
+            "9e43d06f-1279-441f-89c1-a3b25e786bb0",
+            "b7fabedc-e724-4b3b-9a04-d8970683c0d1",
+            "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a",
+            "ccfabc49-72d4-4e80-9b9d-ff8587469a07",
+            "f4d21a44-460d-460e-bbc0-4a9723a7cf1d"
+          ],
+          "recipients": [
+            "0cdcef63-2be7-4523-bfdc-4a46c16f08e1",
+            "2090be5b-ddba-4a01-a3a8-6b2de08795c7",
+            "3b04b091-2684-4f94-8ddf-17c3b4b55b09",
+            "48d8a977-cbe6-4e26-8638-a6eb5c51db8a",
+            "4d8b7340-7293-4b35-91c5-83fead07aed4",
+            "545551dd-b838-4488-8129-6acf7b272ff5",
+            "5c30011f-7131-4af5-8531-1b83f3f83736",
+            "6b4b1550-6f01-4789-ae59-d0ca3bbbdd5f",
+            "6dcf31b0-54c0-4c0a-9b21-fab91305fb10",
+            "9e43d06f-1279-441f-89c1-a3b25e786bb0",
+            "b7fabedc-e724-4b3b-9a04-d8970683c0d1",
+            "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a",
+            "ccfabc49-72d4-4e80-9b9d-ff8587469a07"
+          ]
+        },
+        {
+          "store": "b5b7e00e-cbbf-4b39-9b09-138f26fd931b",
+          "item": "minecraft:birch_wood",
+          "donors": [
+            "0cdcef63-2be7-4523-bfdc-4a46c16f08e1",
+            "ccfabc49-72d4-4e80-9b9d-ff8587469a07"
+          ],
+          "recipients": [
+            "5c30011f-7131-4af5-8531-1b83f3f83736",
+            "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a"
+          ]
+        },
+        {
+          "store": "b5b7e00e-cbbf-4b39-9b09-138f26fd931b",
+          "item": "minecraft:oak_log",
+          "donors": [
+            "0cdcef63-2be7-4523-bfdc-4a46c16f08e1",
+            "3b04b091-2684-4f94-8ddf-17c3b4b55b09",
+            "48d8a977-cbe6-4e26-8638-a6eb5c51db8a",
+            "4d8b7340-7293-4b35-91c5-83fead07aed4",
+            "545551dd-b838-4488-8129-6acf7b272ff5",
+            "5c30011f-7131-4af5-8531-1b83f3f83736",
+            "6b4b1550-6f01-4789-ae59-d0ca3bbbdd5f",
+            "6dcf31b0-54c0-4c0a-9b21-fab91305fb10",
+            "9553b96d-1ff9-40dd-a8a4-c6e92227ea5a",
+            "9e43d06f-1279-441f-89c1-a3b25e786bb0",
+            "b7fabedc-e724-4b3b-9a04-d8970683c0d1",
+            "bd8d89a0-5d10-4be2-a520-7d1e324df864",
+            "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a",
+            "ccfabc49-72d4-4e80-9b9d-ff8587469a07",
+            "f4d21a44-460d-460e-bbc0-4a9723a7cf1d"
+          ],
+          "recipients": [
+            "0cdcef63-2be7-4523-bfdc-4a46c16f08e1",
+            "3b04b091-2684-4f94-8ddf-17c3b4b55b09",
+            "48d8a977-cbe6-4e26-8638-a6eb5c51db8a",
+            "4d8b7340-7293-4b35-91c5-83fead07aed4",
+            "545551dd-b838-4488-8129-6acf7b272ff5",
+            "5c30011f-7131-4af5-8531-1b83f3f83736",
+            "6b4b1550-6f01-4789-ae59-d0ca3bbbdd5f",
+            "6dcf31b0-54c0-4c0a-9b21-fab91305fb10",
+            "9e43d06f-1279-441f-89c1-a3b25e786bb0",
+            "b7fabedc-e724-4b3b-9a04-d8970683c0d1",
+            "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a",
+            "ccfabc49-72d4-4e80-9b9d-ff8587469a07"
+          ]
+        },
+        {
+          "store": "b5b7e00e-cbbf-4b39-9b09-138f26fd931b",
+          "item": "minecraft:oak_planks",
+          "donors": [
+            "0cdcef63-2be7-4523-bfdc-4a46c16f08e1",
+            "2090be5b-ddba-4a01-a3a8-6b2de08795c7",
+            "3b04b091-2684-4f94-8ddf-17c3b4b55b09",
+            "48d8a977-cbe6-4e26-8638-a6eb5c51db8a",
+            "4d8b7340-7293-4b35-91c5-83fead07aed4",
+            "545551dd-b838-4488-8129-6acf7b272ff5",
+            "5c30011f-7131-4af5-8531-1b83f3f83736",
+            "6b4b1550-6f01-4789-ae59-d0ca3bbbdd5f",
+            "6dcf31b0-54c0-4c0a-9b21-fab91305fb10",
+            "9553b96d-1ff9-40dd-a8a4-c6e92227ea5a",
+            "9e43d06f-1279-441f-89c1-a3b25e786bb0",
+            "b7fabedc-e724-4b3b-9a04-d8970683c0d1",
+            "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a",
+            "ccfabc49-72d4-4e80-9b9d-ff8587469a07"
+          ],
+          "recipients": [
+            "0cdcef63-2be7-4523-bfdc-4a46c16f08e1",
+            "2090be5b-ddba-4a01-a3a8-6b2de08795c7",
+            "3b04b091-2684-4f94-8ddf-17c3b4b55b09",
+            "48d8a977-cbe6-4e26-8638-a6eb5c51db8a",
+            "4d8b7340-7293-4b35-91c5-83fead07aed4",
+            "545551dd-b838-4488-8129-6acf7b272ff5",
+            "5c30011f-7131-4af5-8531-1b83f3f83736",
+            "6b4b1550-6f01-4789-ae59-d0ca3bbbdd5f",
+            "6dcf31b0-54c0-4c0a-9b21-fab91305fb10",
+            "9e43d06f-1279-441f-89c1-a3b25e786bb0",
+            "b7fabedc-e724-4b3b-9a04-d8970683c0d1",
+            "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a",
+            "ccfabc49-72d4-4e80-9b9d-ff8587469a07"
+          ]
+        }
+      ],
+      "note": "Matched receipt and actual actor stock change, not chest-unit provenance. Adjacent opposite transfers with no intervening recorded item change are leads, not proof of waste. Missing boundaries can hide changes."
+    },
+    "agriculture": {
+      "sampled_groups": 241,
+      "observed_prepared_bed_sites": 0,
+      "observed_farmland_sites": 0,
+      "observed_wheat_on_farmland_sites": 0,
+      "bed_receipts": 0,
+      "till_receipts": 0,
+      "plant_receipts": 0,
+      "note": "Separate physical sample sites from action/mission labels. No soil removal, seed acquisition, bed placement or plot attempt proves food production."
+    },
+    "mining": {
+      "project_events": {
+        "L2_MINE_PLANNED": 11,
+        "MINE_PROJECT_TERMINAL": 32,
+        "MINE_PROJECT_EXTENDED": 14,
+        "MINE_PROJECT_REDIRECTED": 8
+      },
+      "planned_modes": {
+        "descending": 11
+      },
+      "terminal_reasons": {
+        "geometry_finished": 16,
+        "stalled": 16
+      },
+      "bound_observed_blocks": {
+        "minecraft:oak_log": 99,
+        "minecraft:oak_leaves": 26,
+        "minecraft:birch_log": 22,
+        "minecraft:grass_block": 104,
+        "minecraft:dirt": 139,
+        "minecraft:stone": 36,
+        "minecraft:coal_ore": 1
+      },
+      "unbound_observed_results": 1,
+      "duplicate_native_process_records": 0,
+      "bound_mineral_cuts": 37,
+      "bound_soil_cuts": 243,
+      "matched_mineral_task_rows": 28,
+      "confirmed_mineral_task_inventory_gain": {
+        "minecraft:cobblestone": 21
+      },
+      "zero_gain_mineral_task_examples": [
+        {
+          "actor": "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a",
+          "task": "5bbed977-e1c8-4ca2-981e-20f41b7db0c6",
+          "item": "minecraft:cobblestone",
+          "gain": 0,
+          "line": 45272,
+          "outcome": "PICKUP_BLOCKED NO_REACHABLE_DROP return=BLOCKED"
+        },
+        {
+          "actor": "ccfabc49-72d4-4e80-9b9d-ff8587469a07",
+          "task": "189f599e-a5b0-45b0-9435-d53c0d6cb926",
+          "item": "minecraft:cobblestone",
+          "gain": 0,
+          "line": 49539,
+          "outcome": "PICKUP_BLOCKED NO_REACHABLE_DROP return=ARRIVED"
+        },
+        {
+          "actor": "2090be5b-ddba-4a01-a3a8-6b2de08795c7",
+          "task": "86de7ac8-f35e-44a1-bedb-0afe65fd8133",
+          "item": "minecraft:cobblestone",
+          "gain": 0,
+          "line": 51988,
+          "outcome": "PICKUP_BLOCKED NO_REACHABLE_DROP return=BLOCKED"
+        },
+        {
+          "actor": "0cdcef63-2be7-4523-bfdc-4a46c16f08e1",
+          "task": "906204c9-4f7a-4d58-9a79-1026e34da165",
+          "item": "minecraft:cobblestone",
+          "gain": 0,
+          "line": 52857,
+          "outcome": "PICKUP_BLOCKED NO_REACHABLE_DROP return=BLOCKED"
+        },
+        {
+          "actor": "0cdcef63-2be7-4523-bfdc-4a46c16f08e1",
+          "task": "97a69ef9-ba9f-447c-ba67-e41067331d8f",
+          "item": "minecraft:cobblestone",
+          "gain": 0,
+          "line": 53400,
+          "outcome": "PICKUP_BLOCKED NO_REACHABLE_DROP return=BLOCKED"
+        },
+        {
+          "actor": "545551dd-b838-4488-8129-6acf7b272ff5",
+          "task": "475a6c38-a6b7-41b7-be60-aaa2ec05b26f",
+          "item": "minecraft:cobblestone",
+          "gain": 0,
+          "line": 57191,
+          "outcome": "PICKUP_BLOCKED NO_REACHABLE_DROP"
+        },
+        {
+          "actor": "2090be5b-ddba-4a01-a3a8-6b2de08795c7",
+          "task": "2a667a7c-a707-4567-8fde-123bd2bc9834",
+          "item": "minecraft:coal",
+          "gain": 0,
+          "line": 59290,
+          "outcome": "PICKUP_BLOCKED NO_REACHABLE_DROP return=BLOCKED"
+        },
+        {
+          "actor": "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a",
+          "task": "06dbcfa7-f74c-46a9-b095-2aa8ab699369",
+          "item": "minecraft:cobblestone",
+          "gain": 0,
+          "line": 61267,
+          "outcome": "PICKUP_BLOCKED NO_REACHABLE_DROP return=ARRIVED"
+        },
+        {
+          "actor": "ccfabc49-72d4-4e80-9b9d-ff8587469a07",
+          "task": "e1858f98-b30b-40c3-85bd-7afe982be14b",
+          "item": "minecraft:cobblestone",
+          "gain": 0,
+          "line": 64052,
+          "outcome": "PICKUP_BLOCKED NO_REACHABLE_DROP return=ARRIVED"
+        },
+        {
+          "actor": "0cdcef63-2be7-4523-bfdc-4a46c16f08e1",
+          "task": "42cf0826-f08d-4ff6-971e-9440944ab055",
+          "item": "minecraft:cobblestone",
+          "gain": 0,
+          "line": 65548,
+          "outcome": "PICKUP_BLOCKED NO_REACHABLE_DROP return=ARRIVED"
+        }
+      ],
+      "ordinary_pickup_gain_provenance_unknown": {
+        "minecraft:cobblestone": 6
+      },
+      "note": "Native result and task-process binding must agree; unbound records may be outside the elapsed prefix. Task-boundary gains are not individual item provenance; pickups are separate, no addition to mine yield. Missing logs or incomplete tasks are unknown, not zero."
+    },
+    "organization": {
+      "paired_missions_with_matched_transfer": 18,
+      "paired_missions_with_matched_transfer_without_credit_or_strict_effect": 10,
+      "scope_detail_events": 602,
+      "unparsed_scope_records": 0,
+      "sampled_offer_shapes": [
+        {
+          "kind": "HAUL",
+          "restricted": true,
+          "count": 2070
+        },
+        {
+          "kind": "HAUL",
+          "restricted": false,
+          "count": 342
+        },
+        {
+          "kind": "ACQUIRE",
+          "restricted": false,
+          "count": 68
+        },
+        {
+          "kind": "ROAD",
+          "restricted": false,
+          "count": 42
+        },
+        {
+          "kind": "INSPECT",
+          "restricted": false,
+          "count": 6
+        },
+        {
+          "kind": "SEED_GATHER",
+          "restricted": false,
+          "count": 1
+        },
+        {
+          "kind": "PICKUP",
+          "restricted": false,
+          "count": 1
+        }
+      ],
+      "sampled_empty_scope_by_kind": {
+        "ACQUIRE": 63,
+        "SEED_GATHER": 1,
+        "ROAD": 42,
+        "HAUL": 2410,
+        "INSPECT": 6,
+        "PICKUP": 1
+      },
+      "available_goal_mentions": {
+        "FACILITY:materials": 9,
+        "SUPPLY:food": 590,
+        "RECOVER:food": 602,
+        "RECOVER:materials": 602,
+        "SUPPLY:minerals": 10,
+        "RECOVER:minerals": 601,
+        "RECOVER:general": 601,
+        "EQUIP:basic_pick": 9,
+        "EQUIP:weapon": 10,
+        "SURVEY:frontier": 601,
+        "SUPPLY:terrain": 244,
+        "REFOREST:renewal": 159,
+        "INFRASTRUCTURE:lighting": 10,
+        "FACILITY:furnace": 8,
+        "INFRASTRUCTURE:shelter": 1,
+        "CULTIVATE:food": 434,
+        "DELIVER:general": 32,
+        "INSPECT:materials": 1,
+        "DELIVER:materials": 1,
+        "DELIVER:minerals": 1
+      },
+      "blocked_releases": 195,
+      "superseded_unpaired_releases": 0,
+      "paired_next_assignments": 195,
+      "paired_within_100_ticks": 195,
+      "replacement_transitions": [
+        {
+          "from": "SUPPLY:minerals",
+          "to": "RECOVER:general",
+          "count": 30
+        },
+        {
+          "from": "CULTIVATE:food",
+          "to": "SUPPLY:minerals",
+          "count": 11
+        },
+        {
+          "from": "SUPPLY:food",
+          "to": "RECOVER:general",
+          "count": 6
+        },
+        {
+          "from": "RECOVER:general",
+          "to": "SUPPLY:minerals",
+          "count": 6
+        },
+        {
+          "from": "INFRASTRUCTURE:lighting",
+          "to": "SURVEY:frontier",
+          "count": 5
+        },
+        {
+          "from": "SUPPLY:minerals",
+          "to": "EQUIP:pick",
+          "count": 5
+        },
+        {
+          "from": "RECOVER:general",
+          "to": "CULTIVATE:food",
+          "count": 5
+        },
+        {
+          "from": "INFRASTRUCTURE:escape",
+          "to": "RECOVER:general",
+          "count": 5
+        },
+        {
+          "from": "INFRASTRUCTURE:lighting",
+          "to": "SUPPLY:minerals",
+          "count": 4
+        },
+        {
+          "from": "SUPPLY:minerals",
+          "to": "CULTIVATE:food",
+          "count": 4
+        },
+        {
+          "from": "INFRASTRUCTURE:lighting",
+          "to": "CULTIVATE:food",
+          "count": 4
+        },
+        {
+          "from": "CULTIVATE:food",
+          "to": "INFRASTRUCTURE:lighting",
+          "count": 4
+        },
+        {
+          "from": "SUPPLY:terrain",
+          "to": "CULTIVATE:food",
+          "count": 4
+        },
+        {
+          "from": "RECOVER:general",
+          "to": "SUPPLY:food",
+          "count": 4
+        },
+        {
+          "from": "DELIVER:general",
+          "to": "SUPPLY:minerals",
+          "count": 4
+        },
+        {
+          "from": "DELIVER:materials",
+          "to": "CULTIVATE:food",
+          "count": 3
+        },
+        {
+          "from": "SURVEY:frontier",
+          "to": "SUPPLY:minerals",
+          "count": 3
+        },
+        {
+          "from": "SUPPLY:food",
+          "to": "SUPPLY:minerals",
+          "count": 3
+        },
+        {
+          "from": "SUPPLY:terrain",
+          "to": "SUPPLY:minerals",
+          "count": 3
+        },
+        {
+          "from": "FACILITY:furnace",
+          "to": "RECOVER:general",
+          "count": 3
+        },
+        {
+          "from": "CULTIVATE:food",
+          "to": "RECOVER:general",
+          "count": 3
+        },
+        {
+          "from": "RECOVER:minerals",
+          "to": "RECOVER:general",
+          "count": 3
+        },
+        {
+          "from": "INFRASTRUCTURE:lighting",
+          "to": "SUPPLY:food",
+          "count": 2
+        },
+        {
+          "from": "SUPPLY:terrain",
+          "to": "INFRASTRUCTURE:lighting",
+          "count": 2
+        },
+        {
+          "from": "SUPPLY:terrain",
+          "to": "SURVEY:frontier",
+          "count": 2
+        },
+        {
+          "from": "RECOVER:general",
+          "to": "SURVEY:frontier",
+          "count": 2
+        },
+        {
+          "from": "SUPPLY:terrain",
+          "to": "SUPPLY:food",
+          "count": 2
+        },
+        {
+          "from": "FACILITY:furnace",
+          "to": "SUPPLY:minerals",
+          "count": 2
+        },
+        {
+          "from": "INFRASTRUCTURE:lighting",
+          "to": "FACILITY:furnace",
+          "count": 2
+        },
+        {
+          "from": "DELIVER:general",
+          "to": "RECOVER:general",
+          "count": 2
+        },
+        {
+          "from": "SUPPLY:minerals",
+          "to": "FACILITY:furnace",
+          "count": 2
+        },
+        {
+          "from": "RECOVER:general",
+          "to": "EQUIP:pick",
+          "count": 2
+        },
+        {
+          "from": "DELIVER:materials",
+          "to": "SUPPLY:minerals",
+          "count": 2
+        },
+        {
+          "from": "INFRASTRUCTURE:escape",
+          "to": "SURVEY:frontier",
+          "count": 2
+        },
+        {
+          "from": "INFRASTRUCTURE:escape",
+          "to": "SUPPLY:minerals",
+          "count": 2
+        },
+        {
+          "from": "INFRASTRUCTURE:access",
+          "to": "RECOVER:general",
+          "count": 2
+        },
+        {
+          "from": "INFRASTRUCTURE:access",
+          "to": "SUPPLY:minerals",
+          "count": 2
+        },
+        {
+          "from": "CULTIVATE:food",
+          "to": "INFRASTRUCTURE:shelter",
+          "count": 1
+        },
+        {
+          "from": "INFRASTRUCTURE:shelter",
+          "to": "EQUIP:basic_pick",
+          "count": 1
+        },
+        {
+          "from": "INFRASTRUCTURE:lighting",
+          "to": "SUPPLY:materials",
+          "count": 1
+        },
+        {
+          "from": "INFRASTRUCTURE:lighting",
+          "to": "FACILITY:general",
+          "count": 1
+        },
+        {
+          "from": "INFRASTRUCTURE:shelter",
+          "to": "SUPPLY:minerals",
+          "count": 1
+        },
+        {
+          "from": "SUPPLY:minerals",
+          "to": "INFRASTRUCTURE:shelter",
+          "count": 1
+        },
+        {
+          "from": "INFRASTRUCTURE:shelter",
+          "to": "CULTIVATE:food",
+          "count": 1
+        },
+        {
+          "from": "SUPPLY:terrain",
+          "to": "RECOVER:materials",
+          "count": 1
+        },
+        {
+          "from": "DELIVER:general",
+          "to": "INFRASTRUCTURE:lighting",
+          "count": 1
+        },
+        {
+          "from": "CULTIVATE:food",
+          "to": "RECOVER:materials",
+          "count": 1
+        },
+        {
+          "from": "RECOVER:materials",
+          "to": "SURVEY:frontier",
+          "count": 1
+        },
+        {
+          "from": "SURVEY:frontier",
+          "to": "CULTIVATE:food",
+          "count": 1
+        },
+        {
+          "from": "SUPPLY:minerals",
+          "to": "INFRASTRUCTURE:lighting",
+          "count": 1
+        },
+        {
+          "from": "EQUIP:pick",
+          "to": "CULTIVATE:food",
+          "count": 1
+        },
+        {
+          "from": "SURVEY:frontier",
+          "to": "EQUIP:pick",
+          "count": 1
+        },
+        {
+          "from": "RECOVER:general",
+          "to": "FACILITY:furnace",
+          "count": 1
+        },
+        {
+          "from": "SUPPLY:food",
+          "to": "EQUIP:pick",
+          "count": 1
+        },
+        {
+          "from": "SUPPLY:food",
+          "to": "INSPECT:general",
+          "count": 1
+        },
+        {
+          "from": "SUPPLY:minerals",
+          "to": "INSPECT:materials",
+          "count": 1
+        },
+        {
+          "from": "DELIVER:general",
+          "to": "SUPPLY:food",
+          "count": 1
+        },
+        {
+          "from": "SUPPLY:food",
+          "to": "INSPECT:materials",
+          "count": 1
+        },
+        {
+          "from": "DELIVER:general",
+          "to": "CULTIVATE:food",
+          "count": 1
+        },
+        {
+          "from": "RECOVER:general",
+          "to": "INSPECT:materials",
+          "count": 1
+        },
+        {
+          "from": "CULTIVATE:food",
+          "to": "EQUIP:pick",
+          "count": 1
+        },
+        {
+          "from": "RECOVER:general",
+          "to": "INFRASTRUCTURE:lighting",
+          "count": 1
+        },
+        {
+          "from": "SUPPLY:food",
+          "to": "FACILITY:furnace",
+          "count": 1
+        },
+        {
+          "from": "DELIVER:materials",
+          "to": "RECOVER:general",
+          "count": 1
+        },
+        {
+          "from": "INFRASTRUCTURE:lighting",
+          "to": "RECOVER:general",
+          "count": 1
+        },
+        {
+          "from": "SUPPLY:food",
+          "to": "INFRASTRUCTURE:lighting",
+          "count": 1
+        },
+        {
+          "from": "FACILITY:minerals",
+          "to": "RECOVER:general",
+          "count": 1
+        },
+        {
+          "from": "DELIVER:general",
+          "to": "RECOVER:minerals",
+          "count": 1
+        },
+        {
+          "from": "FACILITY:minerals",
+          "to": "INFRASTRUCTURE:access",
+          "count": 1
+        },
+        {
+          "from": "RECOVER:general",
+          "to": "RECOVER:minerals",
+          "count": 1
+        },
+        {
+          "from": "RECOVER:general",
+          "to": "INFRASTRUCTURE:access",
+          "count": 1
+        },
+        {
+          "from": "INFRASTRUCTURE:access",
+          "to": "INSPECT:materials",
+          "count": 1
+        },
+        {
+          "from": "DELIVER:general",
+          "to": "SURVEY:frontier",
+          "count": 1
+        },
+        {
+          "from": "INFRASTRUCTURE:lighting",
+          "to": "FACILITY:minerals",
+          "count": 1
+        },
+        {
+          "from": "INFRASTRUCTURE:lighting",
+          "to": "DELIVER:minerals",
+          "count": 1
+        },
+        {
+          "from": "CULTIVATE:food",
+          "to": "INFRASTRUCTURE:access",
+          "count": 1
+        },
+        {
+          "from": "RECOVER:minerals",
+          "to": "CULTIVATE:food",
+          "count": 1
+        },
+        {
+          "from": "SUPPLY:food",
+          "to": "RECOVER:minerals",
+          "count": 1
+        },
+        {
+          "from": "RECOVER:minerals",
+          "to": "SUPPLY:food",
+          "count": 1
+        },
+        {
+          "from": "CULTIVATE:food",
+          "to": "RECOVER:minerals",
+          "count": 1
+        }
+      ],
+      "replacement_outcome_evidence": {
+        "strict_effect_observed": 19,
+        "mission_credit_without_strict_effect": 55,
+        "terminal_no_credit_or_strict_effect": 119,
+        "unfinished_or_missing_terminal": 2
+      },
+      "replacement_examples_no_credit_or_strict_effect": [
+        {
+          "actor": "b7fabedc-e724-4b3b-9a04-d8970683c0d1",
+          "old_mission": "8800f0b8-ed58-43c6-9f4c-953854aa5ef1",
+          "old_goal": "SUPPLY:minerals",
+          "release_tick": 1861,
+          "release_line": 9299,
+          "proposed_goal": "INFRASTRUCTURE:shelter",
+          "next_mission": "ba98b671-832c-477a-83ad-a896655ecee5",
+          "next_goal": "INFRASTRUCTURE:shelter",
+          "assigned_tick": 1861,
+          "assigned_line": 9303,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 1,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "b7fabedc-e724-4b3b-9a04-d8970683c0d1",
+          "old_mission": "ba98b671-832c-477a-83ad-a896655ecee5",
+          "old_goal": "INFRASTRUCTURE:shelter",
+          "release_tick": 1935,
+          "release_line": 9716,
+          "proposed_goal": "CULTIVATE:food",
+          "next_mission": "81f10a31-2525-4232-bd8c-13bde24c20a1",
+          "next_goal": "CULTIVATE:food",
+          "assigned_tick": 1935,
+          "assigned_line": 9720,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 8,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "f4d21a44-460d-460e-bbc0-4a9723a7cf1d",
+          "old_mission": "aa21fda9-dbf9-4d03-8b13-b795fb105536",
+          "old_goal": "INFRASTRUCTURE:lighting",
+          "release_tick": 1994,
+          "release_line": 10033,
+          "proposed_goal": "SUPPLY:food",
+          "next_mission": "08be375e-82da-4960-a70d-c0d669b045c6",
+          "next_goal": "SUPPLY:food",
+          "assigned_tick": 1994,
+          "assigned_line": 10037,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 2,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "ccfabc49-72d4-4e80-9b9d-ff8587469a07",
+          "old_mission": "2b942f21-9e22-49f0-bec9-831f9ccb775b",
+          "old_goal": "INFRASTRUCTURE:lighting",
+          "release_tick": 2266,
+          "release_line": 11683,
+          "proposed_goal": "CULTIVATE:food",
+          "next_mission": "74731287-b960-4528-8386-de41e7451019",
+          "next_goal": "CULTIVATE:food",
+          "assigned_tick": 2266,
+          "assigned_line": 11687,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 9,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "b7fabedc-e724-4b3b-9a04-d8970683c0d1",
+          "old_mission": "81f10a31-2525-4232-bd8c-13bde24c20a1",
+          "old_goal": "CULTIVATE:food",
+          "release_tick": 2323,
+          "release_line": 12047,
+          "proposed_goal": "RECOVER:materials",
+          "next_mission": "6267e85b-e601-4795-b7cb-485a6327715c",
+          "next_goal": "RECOVER:materials",
+          "assigned_tick": 2323,
+          "assigned_line": 12051,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 1,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "f4d21a44-460d-460e-bbc0-4a9723a7cf1d",
+          "old_mission": "88f2eccc-78e8-4132-affe-3a1562231827",
+          "old_goal": "DELIVER:materials",
+          "release_tick": 2330,
+          "release_line": 12074,
+          "proposed_goal": "CULTIVATE:food",
+          "next_mission": "cf54069f-9e05-479b-bb64-a4323586376e",
+          "next_goal": "CULTIVATE:food",
+          "assigned_tick": 2330,
+          "assigned_line": 12078,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 16,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "b7fabedc-e724-4b3b-9a04-d8970683c0d1",
+          "old_mission": "6267e85b-e601-4795-b7cb-485a6327715c",
+          "old_goal": "RECOVER:materials",
+          "release_tick": 2410,
+          "release_line": 12404,
+          "proposed_goal": "SURVEY:frontier",
+          "next_mission": "068088b9-d7b2-4232-ad08-3a157772cd66",
+          "next_goal": "SURVEY:frontier",
+          "assigned_tick": 2410,
+          "assigned_line": 12408,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 2,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "b7fabedc-e724-4b3b-9a04-d8970683c0d1",
+          "old_mission": "068088b9-d7b2-4232-ad08-3a157772cd66",
+          "old_goal": "SURVEY:frontier",
+          "release_tick": 2651,
+          "release_line": 13278,
+          "proposed_goal": "SUPPLY:minerals",
+          "next_mission": "5640a247-32cf-4e11-8dac-3099ff8401cd",
+          "next_goal": "SUPPLY:minerals",
+          "assigned_tick": 2651,
+          "assigned_line": 13282,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 9,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "6b4b1550-6f01-4789-ae59-d0ca3bbbdd5f",
+          "old_mission": "60469f57-48d7-4733-9c04-9efffd64cbca",
+          "old_goal": "SUPPLY:food",
+          "release_tick": 2784,
+          "release_line": 13782,
+          "proposed_goal": "SUPPLY:minerals",
+          "next_mission": "e12f5ed2-b9ef-4a56-994e-bb6562ff5242",
+          "next_goal": "SUPPLY:minerals",
+          "assigned_tick": 2784,
+          "assigned_line": 13786,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 7,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "9553b96d-1ff9-40dd-a8a4-c6e92227ea5a",
+          "old_mission": "4643703e-ee79-4c7d-9aee-bb4391281218",
+          "old_goal": "SURVEY:frontier",
+          "release_tick": 3122,
+          "release_line": 14911,
+          "proposed_goal": "CULTIVATE:food",
+          "next_mission": "4d66da6a-191e-464a-a0b0-59ef983c3ffd",
+          "next_goal": "CULTIVATE:food",
+          "assigned_tick": 3122,
+          "assigned_line": 14915,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 10,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "ccfabc49-72d4-4e80-9b9d-ff8587469a07",
+          "old_mission": "d47bf32c-ac57-4b36-9e45-c00fbbffff02",
+          "old_goal": "INFRASTRUCTURE:lighting",
+          "release_tick": 3332,
+          "release_line": 15714,
+          "proposed_goal": "CULTIVATE:food",
+          "next_mission": "72b408d5-ced6-4ccf-99a7-2fc2de144467",
+          "next_goal": "CULTIVATE:food",
+          "assigned_tick": 3332,
+          "assigned_line": 15718,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 6,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "5c30011f-7131-4af5-8531-1b83f3f83736",
+          "old_mission": "3dc1b0fd-c08b-4492-b0b1-1424b92763d5",
+          "old_goal": "CULTIVATE:food",
+          "release_tick": 3337,
+          "release_line": 15740,
+          "proposed_goal": "INFRASTRUCTURE:lighting",
+          "next_mission": "3a7887b2-46c9-4787-a5b5-868ca7c73850",
+          "next_goal": "INFRASTRUCTURE:lighting",
+          "assigned_tick": 3337,
+          "assigned_line": 15744,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 3,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 3,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "b7fabedc-e724-4b3b-9a04-d8970683c0d1",
+          "old_mission": "5640a247-32cf-4e11-8dac-3099ff8401cd",
+          "old_goal": "SUPPLY:minerals",
+          "release_tick": 3343,
+          "release_line": 15767,
+          "proposed_goal": "CULTIVATE:food",
+          "next_mission": "d1305f55-0735-42eb-afde-8eed403f8dac",
+          "next_goal": "CULTIVATE:food",
+          "assigned_tick": 3343,
+          "assigned_line": 15771,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 3,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "5c30011f-7131-4af5-8531-1b83f3f83736",
+          "old_mission": "3a7887b2-46c9-4787-a5b5-868ca7c73850",
+          "old_goal": "INFRASTRUCTURE:lighting",
+          "release_tick": 3719,
+          "release_line": 16936,
+          "proposed_goal": "SURVEY:frontier",
+          "next_mission": "f40565ff-4f12-4271-a897-f1430e30addf",
+          "next_goal": "SURVEY:frontier",
+          "assigned_tick": 3719,
+          "assigned_line": 16940,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 1,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "2090be5b-ddba-4a01-a3a8-6b2de08795c7",
+          "old_mission": "dfc9d3ed-d063-4afc-b087-4f3c3430e9d7",
+          "old_goal": "SUPPLY:minerals",
+          "release_tick": 3725,
+          "release_line": 16963,
+          "proposed_goal": "INFRASTRUCTURE:lighting",
+          "next_mission": "47a8e763-2516-4248-944e-82826b504393",
+          "next_goal": "INFRASTRUCTURE:lighting",
+          "assigned_tick": 3725,
+          "assigned_line": 16967,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 5,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "3b04b091-2684-4f94-8ddf-17c3b4b55b09",
+          "old_mission": "039bd9f4-2d5a-4a0e-9c68-2e9236d27914",
+          "old_goal": "EQUIP:pick",
+          "release_tick": 3727,
+          "release_line": 16983,
+          "proposed_goal": "CULTIVATE:food",
+          "next_mission": "c6529405-93cc-4448-9386-88116f712df6",
+          "next_goal": "CULTIVATE:food",
+          "assigned_tick": 3727,
+          "assigned_line": 16987,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 1,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "9e43d06f-1279-441f-89c1-a3b25e786bb0",
+          "old_mission": "329e0fd0-98f8-477f-9c5d-cc9913ed9661",
+          "old_goal": "SURVEY:frontier",
+          "release_tick": 3728,
+          "release_line": 16996,
+          "proposed_goal": "EQUIP:pick",
+          "next_mission": "2c3ed231-e37d-4693-a386-2d8623467e8e",
+          "next_goal": "EQUIP:pick",
+          "assigned_tick": 3728,
+          "assigned_line": 17000,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 16,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 4,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "b7fabedc-e724-4b3b-9a04-d8970683c0d1",
+          "old_mission": "d1305f55-0735-42eb-afde-8eed403f8dac",
+          "old_goal": "CULTIVATE:food",
+          "release_tick": 3728,
+          "release_line": 17009,
+          "proposed_goal": "SUPPLY:minerals",
+          "next_mission": "b62ba800-115d-4e5c-a998-22b5ff1fc932",
+          "next_goal": "SUPPLY:minerals",
+          "assigned_tick": 3728,
+          "assigned_line": 17013,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 8,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "4d8b7340-7293-4b35-91c5-83fead07aed4",
+          "old_mission": "1ace3f69-79da-4185-b5ac-5ed06b275c31",
+          "old_goal": "SUPPLY:minerals",
+          "release_tick": 4088,
+          "release_line": 18194,
+          "proposed_goal": "RECOVER:general",
+          "next_mission": "9161445f-cfdc-4961-9446-3b0528c2210b",
+          "next_goal": "RECOVER:general",
+          "assigned_tick": 4088,
+          "assigned_line": 18198,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 1,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "3b04b091-2684-4f94-8ddf-17c3b4b55b09",
+          "old_mission": "c6529405-93cc-4448-9386-88116f712df6",
+          "old_goal": "CULTIVATE:food",
+          "release_tick": 4140,
+          "release_line": 18389,
+          "proposed_goal": "SUPPLY:minerals",
+          "next_mission": "d33316d4-a4b1-411c-9dd6-140753ac3ca1",
+          "next_goal": "SUPPLY:minerals",
+          "assigned_tick": 4140,
+          "assigned_line": 18393,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 4,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "b7fabedc-e724-4b3b-9a04-d8970683c0d1",
+          "old_mission": "b62ba800-115d-4e5c-a998-22b5ff1fc932",
+          "old_goal": "SUPPLY:minerals",
+          "release_tick": 4269,
+          "release_line": 18737,
+          "proposed_goal": "RECOVER:general",
+          "next_mission": "030dcd03-e445-4941-92b4-d1174809eb4a",
+          "next_goal": "RECOVER:general",
+          "assigned_tick": 4269,
+          "assigned_line": 18741,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 1,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "4d8b7340-7293-4b35-91c5-83fead07aed4",
+          "old_mission": "9161445f-cfdc-4961-9446-3b0528c2210b",
+          "old_goal": "RECOVER:general",
+          "release_tick": 4496,
+          "release_line": 19414,
+          "proposed_goal": "FACILITY:furnace",
+          "next_mission": "151e888e-5b4f-4289-9573-8ff3dc37aaf4",
+          "next_goal": "FACILITY:furnace",
+          "assigned_tick": 4496,
+          "assigned_line": 19418,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 9,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 3,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "bd8d89a0-5d10-4be2-a520-7d1e324df864",
+          "old_mission": "47111b64-29e6-410b-a7e0-89a3a1e2afd8",
+          "old_goal": "SUPPLY:minerals",
+          "release_tick": 4826,
+          "release_line": 20345,
+          "proposed_goal": "RECOVER:general",
+          "next_mission": "3ccef532-97fb-4131-a79e-ae9caf167713",
+          "next_goal": "RECOVER:general",
+          "assigned_tick": 4826,
+          "assigned_line": 20349,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 1,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "bd8d89a0-5d10-4be2-a520-7d1e324df864",
+          "old_mission": "3ccef532-97fb-4131-a79e-ae9caf167713",
+          "old_goal": "RECOVER:general",
+          "release_tick": 5185,
+          "release_line": 21447,
+          "proposed_goal": "CULTIVATE:food",
+          "next_mission": "b9051bc3-ea4d-41a8-af8e-39ccb307b10d",
+          "next_goal": "CULTIVATE:food",
+          "assigned_tick": 5185,
+          "assigned_line": 21451,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 3,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "4d8b7340-7293-4b35-91c5-83fead07aed4",
+          "old_mission": "0991214c-aaca-4ea2-9c60-b01a30b351cf",
+          "old_goal": "SUPPLY:food",
+          "release_tick": 5501,
+          "release_line": 22473,
+          "proposed_goal": "SUPPLY:minerals",
+          "next_mission": "fe98fb39-7969-4fcc-9572-765f3829d617",
+          "next_goal": "SUPPLY:minerals",
+          "assigned_tick": 5501,
+          "assigned_line": 22477,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 4,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "f4d21a44-460d-460e-bbc0-4a9723a7cf1d",
+          "old_mission": "aa474b49-f665-4eae-ae3a-d37a0ef69014",
+          "old_goal": "SUPPLY:food",
+          "release_tick": 5657,
+          "release_line": 23033,
+          "proposed_goal": "RECOVER:general",
+          "next_mission": "396b7443-d93c-4ddb-a68e-4be30db27fa8",
+          "next_goal": "RECOVER:general",
+          "assigned_tick": 5657,
+          "assigned_line": 23037,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 2,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "6dcf31b0-54c0-4c0a-9b21-fab91305fb10",
+          "old_mission": "5f95baa1-f3c5-4711-a973-0cded86299d3",
+          "old_goal": "SUPPLY:terrain",
+          "release_tick": 5824,
+          "release_line": 23442,
+          "proposed_goal": "SURVEY:frontier",
+          "next_mission": "5eba772d-80d9-45b7-886a-6f5545da960b",
+          "next_goal": "SURVEY:frontier",
+          "assigned_tick": 5824,
+          "assigned_line": 23446,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 2,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "6dcf31b0-54c0-4c0a-9b21-fab91305fb10",
+          "old_mission": "01f4cbb1-99cf-4c41-884a-edc370d78736",
+          "old_goal": "SUPPLY:terrain",
+          "release_tick": 6038,
+          "release_line": 23933,
+          "proposed_goal": "SUPPLY:food",
+          "next_mission": "7d66ebda-8542-421c-9952-081e86586c31",
+          "next_goal": "SUPPLY:food",
+          "assigned_tick": 6038,
+          "assigned_line": 23937,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 2,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "b7fabedc-e724-4b3b-9a04-d8970683c0d1",
+          "old_mission": "aacefbc6-ff8b-4fd9-8aef-002cfb0fa122",
+          "old_goal": "FACILITY:furnace",
+          "release_tick": 6093,
+          "release_line": 24039,
+          "proposed_goal": "SUPPLY:minerals",
+          "next_mission": "d785b9a2-164e-4562-bce4-5e244b462ead",
+          "next_goal": "SUPPLY:minerals",
+          "assigned_tick": 6093,
+          "assigned_line": 24043,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 3,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        },
+        {
+          "actor": "9e43d06f-1279-441f-89c1-a3b25e786bb0",
+          "old_mission": "36fb5c4d-cf18-44e8-9ee4-6189e9b79522",
+          "old_goal": "INFRASTRUCTURE:lighting",
+          "release_tick": 6095,
+          "release_line": 24066,
+          "proposed_goal": "FACILITY:furnace",
+          "next_mission": "a3bb4ee9-b237-4db2-bd64-4870c72fd5d1",
+          "next_goal": "FACILITY:furnace",
+          "assigned_tick": 6095,
+          "assigned_line": 24070,
+          "delay_ticks": 0,
+          "next_progress": 0,
+          "next_terminal": "MISSION_PAUSED",
+          "next_effect_rows": 6,
+          "next_strict_effect_rows": 0,
+          "next_confirmed_transfer_rows": 0,
+          "next_strict_effect_classes": {}
+        }
+      ],
+      "short_return_cycle_leads_600_ticks": 10,
+      "short_return_cycle_examples": [
+        {
+          "actor": "b7fabedc-e724-4b3b-9a04-d8970683c0d1",
+          "goals": [
+            "SUPPLY:minerals",
+            "CULTIVATE:food",
+            "SUPPLY:minerals"
+          ],
+          "missions": [
+            "5640a247-32cf-4e11-8dac-3099ff8401cd",
+            "d1305f55-0735-42eb-afde-8eed403f8dac",
+            "b62ba800-115d-4e5c-a998-22b5ff1fc932"
+          ],
+          "release_ticks": [
+            3343,
+            3728
+          ],
+          "return_tick": 3728,
+          "middle_credit": 0,
+          "middle_strict_effect_rows": 0
+        },
+        {
+          "actor": "3b04b091-2684-4f94-8ddf-17c3b4b55b09",
+          "goals": [
+            "SUPPLY:food",
+            "RECOVER:general",
+            "SUPPLY:food"
+          ],
+          "missions": [
+            "c5fe771c-e5eb-4e3f-8644-044370098a08",
+            "1e550b80-85f8-4d51-a354-d25e1b123693",
+            "5b1c97a5-4956-4eff-8d47-6b3d222a54ab"
+          ],
+          "release_ticks": [
+            17766,
+            18141
+          ],
+          "return_tick": 18141,
+          "middle_credit": 0,
+          "middle_strict_effect_rows": 0
+        },
+        {
+          "actor": "3b04b091-2684-4f94-8ddf-17c3b4b55b09",
+          "goals": [
+            "RECOVER:general",
+            "SUPPLY:food",
+            "RECOVER:general"
+          ],
+          "missions": [
+            "1e550b80-85f8-4d51-a354-d25e1b123693",
+            "5b1c97a5-4956-4eff-8d47-6b3d222a54ab",
+            "16799f30-bc78-4fa0-bf81-3dfc34ad3fef"
+          ],
+          "release_ticks": [
+            18141,
+            18331
+          ],
+          "return_tick": 18331,
+          "middle_credit": 0,
+          "middle_strict_effect_rows": 0
+        },
+        {
+          "actor": "5c30011f-7131-4af5-8531-1b83f3f83736",
+          "goals": [
+            "CULTIVATE:food",
+            "INFRASTRUCTURE:lighting",
+            "CULTIVATE:food"
+          ],
+          "missions": [
+            "2f75afa6-f98c-496f-a5c6-9551b05f3849",
+            "e2ab843a-e76d-4266-9013-3e171ed24340",
+            "0d7401bb-1490-47b5-aade-3d2d5f9a5a44"
+          ],
+          "release_ticks": [
+            17860,
+            18451
+          ],
+          "return_tick": 18451,
+          "middle_credit": 0,
+          "middle_strict_effect_rows": 0
+        },
+        {
+          "actor": "6b4b1550-6f01-4789-ae59-d0ca3bbbdd5f",
+          "goals": [
+            "SUPPLY:minerals",
+            "RECOVER:general",
+            "SUPPLY:minerals"
+          ],
+          "missions": [
+            "1494ea9f-c1fd-4546-81e1-60a08ba19924",
+            "e522ff37-cff5-47d2-9df9-a6f2599a32c2",
+            "e17585d6-6337-48af-9459-ae2739632ce0"
+          ],
+          "release_ticks": [
+            8452,
+            9035
+          ],
+          "return_tick": 9035,
+          "middle_credit": 0,
+          "middle_strict_effect_rows": 0
+        },
+        {
+          "actor": "0cdcef63-2be7-4523-bfdc-4a46c16f08e1",
+          "goals": [
+            "SUPPLY:minerals",
+            "CULTIVATE:food",
+            "SUPPLY:minerals"
+          ],
+          "missions": [
+            "6adef89d-9960-46c8-a531-d185de646d5d",
+            "ff5c1cbf-fee2-44c0-aac2-ed176106204a",
+            "48badaaa-5624-4d6a-96bc-590a0b6e43b8"
+          ],
+          "release_ticks": [
+            6645,
+            7139
+          ],
+          "return_tick": 7139,
+          "middle_credit": 0,
+          "middle_strict_effect_rows": 0
+        },
+        {
+          "actor": "2090be5b-ddba-4a01-a3a8-6b2de08795c7",
+          "goals": [
+            "SUPPLY:minerals",
+            "RECOVER:general",
+            "SUPPLY:minerals"
+          ],
+          "missions": [
+            "1e957653-0b5f-4f0c-851a-3adedfa5f13f",
+            "d1483d3b-04d9-408c-8cdd-5c22775d00b3",
+            "a0b4e55b-ef6f-47b5-84b4-2882cc6f87c5"
+          ],
+          "release_ticks": [
+            7907,
+            8455
+          ],
+          "return_tick": 8455,
+          "middle_credit": 0,
+          "middle_strict_effect_rows": 0
+        },
+        {
+          "actor": "ccfabc49-72d4-4e80-9b9d-ff8587469a07",
+          "goals": [
+            "SUPPLY:minerals",
+            "RECOVER:general",
+            "SUPPLY:minerals"
+          ],
+          "missions": [
+            "c257d831-0d9a-468e-b716-1e75f5f1a493",
+            "9e80eb4b-f2ae-41f0-aee6-42e6b3673eaa",
+            "dbe3ea8f-b318-4905-a490-d39e71e10265"
+          ],
+          "release_ticks": [
+            20071,
+            20587
+          ],
+          "return_tick": 20587,
+          "middle_credit": 0,
+          "middle_strict_effect_rows": 0
+        },
+        {
+          "actor": "9e43d06f-1279-441f-89c1-a3b25e786bb0",
+          "goals": [
+            "SUPPLY:minerals",
+            "RECOVER:general",
+            "SUPPLY:minerals"
+          ],
+          "missions": [
+            "2a865cb3-6eee-4766-a60b-bfe7bf11f568",
+            "e1f29935-afc6-4951-bb82-550521f8b486",
+            "9d841319-ad17-4f32-a569-d15c6549744e"
+          ],
+          "release_ticks": [
+            12133,
+            12445
+          ],
+          "return_tick": 12445,
+          "middle_credit": 0,
+          "middle_strict_effect_rows": 0
+        },
+        {
+          "actor": "bfd42dfd-3a98-4e9c-8d52-c1b7af081b4a",
+          "goals": [
+            "SUPPLY:food",
+            "RECOVER:minerals",
+            "SUPPLY:food"
+          ],
+          "missions": [
+            "25953065-da44-4cad-9c83-40be01a86043",
+            "c35fc1ec-e613-4297-a99b-170b53b7503b",
+            "744f9ff3-3c22-4be7-8ab7-f606f73aea06"
+          ],
+          "release_ticks": [
+            23636,
+            23838
+          ],
+          "return_tick": 23838,
+          "middle_credit": 0,
+          "middle_strict_effect_rows": 0
+        }
+      ],
+      "proposed_matches_next_goal": 195,
+      "proposed_differs_from_next_goal": 0,
+      "replacement_recheck_status": {
+        "ADMITTED": 210
+      },
+      "note": "Next assignment paired by actor and chronological mission ID, not causal proof. Strict effect classes exclude warehouse transfer, map gain and many preparatory effects; mission credit is reported separately and is not independent production evidence. Scope details sample up to eight offers per event, not unique targets. Missing/unfinished outcomes are unknown; short cycles require review, not automatic waste."
+    },
+    "state_samples": 241,
+    "full_live_state_samples": 241,
+    "perf_samples": 241,
+    "continuous_population_samples": true,
+    "state_matches_performance": true,
+    "mean_mod_ms": 2.5195975103734436,
+    "evidence_errors": [],
+    "evidence_error_count": 0,
+    "verdict": null,
+    "note": "Triage only. Work-time counters use consecutive deltas and explicitly registered reset epochs; coverage gaps and unobserved intervals remain unknown, not exact effective work. Gain is strict task-boundary observation, not total yield; zero with coverage gaps is not proof of absence. Repeated failures are leads for review, not proof of identical conditions. World and server elapsed clocks anchored separately. No causal or acceptance pass."
+  },
+  "comparisons": []
+}

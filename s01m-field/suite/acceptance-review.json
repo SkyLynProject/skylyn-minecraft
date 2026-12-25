@@ -1,0 +1,134 @@
+{
+  "status": "EVIDENCE_READY",
+  "findings": [],
+  "cases": [
+    {
+      "actors": 16,
+      "repeat": 1,
+      "status": "EVIDENCE_READY",
+      "issues": [],
+      "abilities": {
+        "movement": "OBSERVED",
+        "gathering": "OBSERVED",
+        "mining": "OBSERVED",
+        "tilling": "NOT_OBSERVED",
+        "planting": "NOT_OBSERVED",
+        "renewal": "NOT_OBSERVED",
+        "crafting": "OBSERVED",
+        "smelting": "NOT_OBSERVED",
+        "combat_damage": "NOT_OBSERVED",
+        "combat_defeat": "NOT_OBSERVED",
+        "storage_deposit": "OBSERVED",
+        "resume": "NOT_OBSERVED",
+        "replanting": "NOT_OBSERVED",
+        "animal_feed": "NOT_OBSERVED",
+        "road_placement": "NOT_OBSERVED",
+        "facility_placement": "OBSERVED",
+        "ranged_launch": "NOT_OBSERVED",
+        "ranged_damage": "NOT_OBSERVED",
+        "shelter_placement": "OBSERVED",
+        "light_placement": "NOT_OBSERVED",
+        "water_pickup": "NOT_OBSERVED",
+        "water_placement": "NOT_OBSERVED",
+        "seed_gather": "OBSERVED",
+        "crop_harvest": "NOT_OBSERVED",
+        "food_acquire": "NOT_OBSERVED",
+        "nutrition": "NOT_OBSERVED"
+      },
+      "observed_counts": {
+        "seed_gather": 8,
+        "gathering": 32,
+        "crafting": 112,
+        "shelter_placement": 10,
+        "facility_placement": 5,
+        "storage_deposit": 204,
+        "mining": 18,
+        "movement": 1970,
+        "resume": 0
+      },
+      "repeated_noop_review": false,
+      "cost": {
+        "mod_avg_ms": {
+          "n": 240,
+          "mean": 2.4979583333333335,
+          "median": 2.3445,
+          "p95_window": 3.619,
+          "max": 5.39
+        },
+        "mod_max_ms": {
+          "n": 240,
+          "mean": 8.350220833333333,
+          "median": 5.7125,
+          "p95_window": 17.785,
+          "max": 114.731
+        },
+        "move_avg_ms": {
+          "n": 240,
+          "mean": 0.26542083333333333,
+          "median": 0.2525,
+          "p95_window": 0.459,
+          "max": 0.626
+        },
+        "production_avg_ms": {
+          "n": 240,
+          "mean": 0.007054166666666667,
+          "median": 0.0,
+          "p95_window": 0.062,
+          "max": 0.203
+        },
+        "settlement_avg_ms": {
+          "n": 240,
+          "mean": 2.1494708333333334,
+          "median": 2.0065,
+          "p95_window": 3.225,
+          "max": 4.994
+        },
+        "queue_depth": {
+          "n": 240,
+          "mean": 0.0,
+          "median": 0.0,
+          "p95_window": 0.0,
+          "max": 0.0
+        },
+        "post_tick_interval_ms": {
+          "n": 240,
+          "mean": 2.7340166666666668,
+          "median": 2.6020000000000003,
+          "p95_window": 3.928,
+          "max": 5.728
+        },
+        "progress_avg_ms": {
+          "n": 240,
+          "mean": 0.095253125,
+          "median": 0.0649835,
+          "p95_window": 0.280665,
+          "max": 1.07403
+        },
+        "observation_avg_ms": {
+          "n": 240,
+          "mean": 0.16154093749999998,
+          "median": 0.141907,
+          "p95_window": 0.289026,
+          "max": 0.411172
+        },
+        "decision_avg_ms": {
+          "n": 240,
+          "mean": 1.8864407416666666,
+          "median": 1.7725179999999998,
+          "p95_window": 2.749106,
+          "max": 4.756113
+        },
+        "snapshot_ms": {
+          "n": 240,
+          "mean": 1.58968875,
+          "median": 1.47505,
+          "p95_window": 2.4109,
+          "max": 5.1245
+        }
+      }
+    }
+  ],
+  "autonomy_pass": null,
+  "non_regression_pass": null,
+  "note": "Evidence readiness only. No proof of autonomous survival, causal service benefit, or non-regression. Compare matched environments and opportunities; missing ability observations are not zero output."
+}

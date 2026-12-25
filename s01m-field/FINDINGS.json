@@ -1,0 +1,92 @@
+{
+  "run_id": "S01-M-0.4.0-alpha.29-16full-24000t-worldspawn-sprint",
+  "version": "0.4.0-alpha.29",
+  "baseline_version": "0.4.0-alpha.28 (S01-L, non-controlled sprint)",
+  "config": {
+    "actors": 16, "profile": "FULL", "radius": 24, "ticks_measured": 24000,
+    "seed": 19970823, "origin_mode": "world_spawn", "world_spawn": [0, 64, 288],
+    "tick_mode": "sprint", "snapshot": true, "java": "dragonwell-21", "neoforge": "21.1.251 (template; project declares 21.1.200)",
+    "gradle_wrapper": "8.10.2", "errors": 0,
+    "ticks_observed": [200, 24200], "actors_alive_end": "16/16", "deaths": 0, "respawns": 0,
+    "sprint_tps": 363, "perf_samples": 241, "missing_ticks": 0, "extra_ticks": 0, "clean_exit": true
+  },
+  "findings": [
+    {
+      "claim": "生存机制：饥饿保留2HP，全程无死亡",
+      "status": "PASS", "qualitative": "保持（进化核心延续）",
+      "evidence": {"deaths": 0, "respawns": 0, "last_health_all": 2.0, "last_hunger_all": 0},
+      "evidence_path": "s01m-field/suite/runs/n16-r1/20261225-152216-33d625b4/server.log",
+      "source_entry": "ACTOR_DEATH=0; SKYLYN_RESPAWN=0; SKYLYN_STATE actors[].health/hunger",
+      "confidence": "high"
+    },
+    {
+      "claim": "农业：农床/耕地/种植实际发生",
+      "status": "FAIL", "qualitative": "证据不足（农床/种植未实际发生）",
+      "evidence": {"farm_bed_observed": 0, "plot_tilled": 0, "plot_planted": 0, "crop_mature": 0, "wheat_seeds_deposited": 4, "harvest": 8, "eat": 797},
+      "evidence_path": "s01m-field/suite/runs/n16-r1/20261225-152216-33d625b4/server.log",
+      "source_entry": "FARM_BED_OBSERVED/PLOT_TILLED/PLOT_PLANTED/CROP_MATURE",
+      "confidence": "high",
+      "note": "M-README预警L真实农田0；M农床位置实际成立才绑定CULTIVATE，本运行农床0，未实际发生，非农业成功"
+    },
+    {
+      "claim": "伐木：实际取得原木≥32",
+      "status": "PASS", "qualitative": "进化",
+      "evidence": {"log_gain_lower_bound": 98, "wood_mined_events": 122, "craft_gains": {"oak_planks":156,"stick":76,"wooden_pickaxe":14,"wooden_hoe":9}},
+      "evidence_path": "s01m-field/field-review.json",
+      "source_entry": "observed_acquisition_gain_lower_bound.log_gain; observed_craft_gains",
+      "confidence": "high"
+    },
+    {
+      "claim": "挖矿/石材：有效石材≥32",
+      "status": "PASS", "qualitative": "显著进化",
+      "evidence": {"stone_gain_lower_bound": 21, "stone_mined_events": 37, "cobblestone_confirmed": 21, "stone_pickaxe": 1, "coal_ore": 1},
+      "evidence_path": "s01m-field/field-review.json",
+      "source_entry": "observed_acquisition_gain_lower_bound.stone_gain; mining.bound_mineral_cuts; craft stone_pickaxe",
+      "confidence": "high",
+      "note": "L石材下界5→M21；cobblestone确认入库21"
+    },
+    {
+      "claim": "探索：≥2处新资源区域实际被利用",
+      "status": "PASS", "qualitative": "进化",
+      "evidence": {"adopted": {"oak_log":47,"birch_log":7,"cobblestone":35,"coal":2}},
+      "evidence_path": "s01m-field/suite/runs/n16-r1/20261225-152216-33d625b4/server.log",
+      "source_entry": "RESOURCE_SOURCE_ADOPTED",
+      "confidence": "high"
+    },
+    {
+      "claim": "基地与仓储：公共仓库+跨Actor存取",
+      "status": "PASS", "qualitative": "进化",
+      "evidence": {"confirmed_shared_materials": 102, "confirmed_shared_general": 126, "confirmed_shared_minerals": 9, "matched_transfers": 383, "cross_member_cobblestone": true},
+      "evidence_path": "s01m-field/field-review.json",
+      "source_entry": "logistics.cross_member; confirmed_shared",
+      "confidence": "high"
+    },
+    {
+      "claim": "稳定性：有效工作≥85%",
+      "status": "FAIL", "qualitative": "进化但未达标",
+      "evidence": {"effective_pct": 54.6, "idle_pct": 44.8, "scope_mismatch_ticks": 11429997, "no_local_offer_ticks": 9411679, "active_task_ticks": 19960913},
+      "evidence_path": "s01m-field/field-review.json",
+      "source_entry": "work_time; SCOPE_MISMATCH+NO_LOCAL_OFFER dominant",
+      "confidence": "medium"
+    },
+    {
+      "claim": "运行时健康：0错误、sprint 363TPS、mod开销低",
+      "status": "PASS", "qualitative": "保持",
+      "evidence": {"errors": 0, "sprint_tps": 363, "mean_mod_ms": 2.52, "alive_end": "16/16", "perf_samples": 241, "clean_exit": true},
+      "evidence_path": "s01m-field/suite/runs/n16-r1/20261225-152216-33d625b4/server.log",
+      "source_entry": "SKYLYN_PERF; Sprint completed 363tps",
+      "confidence": "high"
+    }
+  ],
+  "build_identity": {
+    "build_receipt_jar_sha256": "df3e6cdfa903803ca61906bc9104146ec2c38054aca388795a3eebef6b850e4c",
+    "run_manifest_jar_sha256": "0b07017bc7fdb87c97ccdd736f9c22faa85e4e7f1ff28cfe574cef046f40e8d5",
+    "run_build_receipt": "s01m-field/suite/runs/n16-r1/20261225-152216-33d625b4/run-build-receipt.json"
+  },
+  "version_note": "M项目声明NeoForge21.1.200/Gradle8.10.2；实际运行模板21.1.251（同L）；如实报告版本差额",
+  "comparison": {
+    "baseline": "S01-L 0.4.0-alpha.28 (sprint)",
+    "controlled": false,
+    "note": "同sprint模式非受控；石材显著进化(5→21)，农业农床0未实际发生"
+  }
+}

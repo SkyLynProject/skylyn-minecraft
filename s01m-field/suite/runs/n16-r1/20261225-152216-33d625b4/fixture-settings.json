@@ -1,0 +1,21 @@
+{
+  "properties_sha256": "a970f64a1f95ad8cefe32b31b1a56f65cd2653ed490665575250bacb56857e16",
+  "settings": {
+    "level-name": "world",
+    "level-seed": "19970823",
+    "level-type": "minecraft:normal",
+    "difficulty": "normal",
+    "gamemode": "survival",
+    "spawn-protection": "0",
+    "view-distance": "6",
+    "simulation-distance": "6",
+    "op-permission-level": "3",
+    "enable-command-block": "false",
+    "enable-rcon": "false",
+    "white-list": "true",
+    "online-mode": "true",
+    "server-ip": "127.0.0.1",
+    "server-port": "25576"
+  },
+  "tick_mode": "sprint"
+}

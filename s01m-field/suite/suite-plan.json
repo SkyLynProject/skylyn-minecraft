@@ -1,0 +1,30 @@
+{
+  "template": "E:\\LocalGames\\Minecraft\\Minecraft-1.21.1\\server",
+  "native": "libraries/net/neoforged/neoforge/21.1.251/win_args.txt",
+  "neoForge": "21.1.251",
+  "native_sha256": "ed6770c51ccff1ab5c2cde47297c1c471aa6c75a42e4d445f855d432cd1f4ea2",
+  "output": "E:\\Projects\\skylyn-minecraft\\s01m-field\\suite",
+  "seed": 19970823,
+  "ticks": 24000,
+  "tick_mode": "sprint",
+  "work_radius": 24,
+  "heap_gb": 4,
+  "port": 25576,
+  "repeats": 1,
+  "cases": [
+    {
+      "actors": 16,
+      "repeat": 1
+    }
+  ],
+  "origin": [
+    0,
+    0
+  ],
+  "origin_mode": "world_spawn",
+  "version": "0.4.0-alpha.29",
+  "standard": "S01-16",
+  "field_contract": "S01-M",
+  "fixed_seed_world_spawn": true,
+  "java_version": "openjdk version \"21.0.8.0.8\" 2025-07-15\nOpenJDK Runtime Environment (Alibaba Dragonwell Standard Edition)-21.0.8.0.8+9-GA (build 21.0.8.0.8)\nOpenJDK 64-Bit Server VM (Alibaba Dragonwell Standard Edition)-21.0.8.0.8+9-GA (build 21.0.8.0.8, mixed mode, sharing)\n"
+}
