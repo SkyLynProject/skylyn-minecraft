@@ -11,6 +11,11 @@ public final class SurvivalDevelopmentSmoke {
    assert SurvivalDevelopment.plotTarget(true,8,0)==8;
    assert SurvivalDevelopment.plotTarget(false,8,3)==3;
    assert SurvivalDevelopment.plotTarget(true,2,3)==3;
+   // G2-A7 call-site continuation: existing>0 is passed as observedWater; stale evidence must
+   // not collapse an established farm's desired target. A cold start without water/bucket stays 0.
+   assert SurvivalDevelopment.plotTarget(false,false||1>0,8,1)==8;
+   assert SurvivalDevelopment.plotTarget(false,false||0>0,8,0)==0;
+   assert SurvivalDevelopment.plotTarget(false,false,8,1)==1;
    var cell=new Cell(0,64,0);var forest=new ForestMemory();
    forest.removed(cell,"minecraft:oak_sapling",10,true);
    forest.planted(cell,"minecraft:oak_sapling",11);

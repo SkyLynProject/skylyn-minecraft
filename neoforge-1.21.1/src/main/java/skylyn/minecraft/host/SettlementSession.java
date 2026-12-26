@@ -1812,8 +1812,11 @@ final class SettlementSession {
    g.bucketReady=bucketReady;
    boolean naturalWater=g.water.entrySet().stream().anyMatch(e->now>=e.getValue()&&now-e.getValue()<=1200);
    int previousPlots=g.desiredPlots;
-   g.desiredPlots=SurvivalDevelopment.plotTarget(bucketReady,naturalWater,needs.desiredPlots(),g.farm.snapshot().size());g.memberCount=n;
-   if(previousPlots!=g.desiredPlots)report(w,"FARM_DEVELOPMENT","target="+g.desiredPlots+" bucket="+bucketReady+" observed_water="+naturalWater+" existing="+g.farm.snapshot().size());
+   int existingPlots=g.farm.snapshot().size();
+   // An existing plot means the natural-water start already happened. Fresh water is still
+   // required for every new plot by waterNear(); stale water evidence no longer collapses demand.
+   g.desiredPlots=SurvivalDevelopment.plotTarget(bucketReady,naturalWater||existingPlots>0,needs.desiredPlots(),existingPlots);g.memberCount=n;
+   if(previousPlots!=g.desiredPlots)report(w,"FARM_DEVELOPMENT","target="+g.desiredPlots+" bucket="+bucketReady+" observed_water="+naturalWater+" existing="+existingPlots);
    if(g.heldSeeds!=heldSeeds||g.sharedSeeds!=sharedSeeds)report(w,"FARM_SEED_SUPPLY","held="+heldSeeds+" shared_available="+sharedSeeds+" target="+CultivationSupplyAdvisor.target(g.desiredPlots,g.farm.planted()));
    g.heldSeeds=heldSeeds;g.sharedSeeds=sharedSeeds;
    var planningStock=new HashMap<>(projected);
