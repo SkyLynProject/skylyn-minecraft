@@ -82,19 +82,26 @@ final class MoveSession implements AutoCloseable {
    if(!liveActor(actor,level))return PlayerMoveAdmission.refused("ACTOR_UNAVAILABLE");
    if(!level.hasChunkAt(target))return PlayerMoveAdmission.refused("TARGET_NOT_LOADED");
    var grant=moveAuthority.current(actor.getUUID(),player.getUUID());
-   if(grant==null)return PlayerMoveAdmission.refused("NOT_AUTHORIZED_FOR_THIS_ACTOR");
+   if(grant==null||!moveAuthority.attach(actor.getUUID(),actor.moveIncarnation)||!moveAuthority.isBound(grant,actor.moveIncarnation))return PlayerMoveAdmission.refused("NOT_AUTHORIZED_FOR_THIS_ACTOR");
    if(active(actor)||!playerMoveIdle.test(actor))return PlayerMoveAdmission.refused("ACTOR_HAS_OTHER_SKYLYN_CONTROL_OR_JOB");
    if(!supported(actor.blockPosition(),target)||!admitted(actor,target))return PlayerMoveAdmission.refused("TARGET_OUTSIDE_SUPPORTED_MOVE_SCOPE");
    // The command handler and tick run on the server thread.  This final identity
    // check closes any re-entrant path that could change the grant during admission.
-   if(!moveAuthority.isCurrent(grant))return PlayerMoveAdmission.refused("NOT_AUTHORIZED_FOR_THIS_ACTOR");
+   if(!moveAuthority.isCurrent(grant)||!moveAuthority.isBound(grant,actor.moveIncarnation))return PlayerMoveAdmission.refused("NOT_AUTHORIZED_FOR_THIS_ACTOR");
+   if(!operations.canBegin(actor.getUUID()))return PlayerMoveAdmission.refused("OPERATION_HISTORY_CAPACITY");
    Job job=createJob(actor,level,target,null,grant);
    if(job==null)return PlayerMoveAdmission.refused("MOVE_NOT_ADMITTED");
    SkyLynMod.LOG.info("SKYLYN_MOVE_ACCEPT operation="+job.operationId+" actor="+actor.getUUID()+" player="+player.getUUID()+" generation="+grant.generation()+" target="+level.dimension().location()+":"+target.toShortString()+" tick="+tick);
    return PlayerMoveAdmission.accepted(job.operationId);
  }
- void revokeGrant(UUID actor,String cause){for(var j:List.copyOf(jobs.values()))if(j.playerGrant!=null&&j.playerGrant.actor().equals(actor))finish(j,"AUTHORITY_REVOKED",cause);}
- void revokePlayerGrant(UUID player,String cause){for(var j:List.copyOf(jobs.values()))if(j.playerGrant!=null&&j.playerGrant.player().equals(player))finish(j,"AUTHORITY_REVOKED",cause);}
+ void revokeGrant(PlayerMoveAuthority.Grant grant,String cause){
+   var j=jobs.get(grant.actor());
+   if(j!=null&&grant.equals(j.playerGrant))finish(j,"AUTHORITY_REVOKED",cause);
+ }
+ void playerActorUnavailable(SkyLynMod.Actor actor){
+   var j=jobs.get(actor.getUUID());
+   if(j!=null&&j.actor==actor&&j.playerGrant!=null)finish(j,"INVALID_OR_TIMEOUT","ACTOR_UNAVAILABLE");
+ }
  static boolean supported(BlockPos a,BlockPos b){return a.distSqr(b)<=1024&&Math.abs(a.getY()-b.getY())<=8;}
  boolean active(SkyLynMod.Actor a){return jobs.containsKey(a.getUUID());}
  CapabilityProcess process(SkyLynMod.Actor a){var j=jobs.get(a.getUUID());return j==null?null:j.process;}
@@ -293,12 +300,14 @@ final class MoveSession implements AutoCloseable {
  }
  /** Issue the next already accepted edge immediately; sensing is never a per-step barrier. */
  private boolean beginNext(Job j){
+   if(!playerJobCurrent(j))return false;
    if(j.route.isEmpty()||!j.actor.onGround())return false;
    var from=j.actor.blockPosition();var next=pos(j.route.peekFirst());
    if(!admitted(j.actor,next)){finish(j,"OUTSIDE_SCOPE");return false;}
    var checked=edge(j.level,from,next,j.actor,j.ignoredThreat);
    if(checked==EdgeCheck.THREAT_DENSITY_LIMIT){finish(j,"THREAT_DENSITY_LIMIT");return false;}
    if(checked!=EdgeCheck.CLEAR){retry(j);return false;}
+   if(!playerJobCurrent(j))return false;
    String key=transitKey(j,next);
    if(peerBlocked(j,next)||!transit.acquire(key,j.actor.getUUID(),tick,tick+65)){
      if(j.waitSince<0){j.waitSince=tick;j.peerWaits++;halt(j.actor);}
@@ -308,18 +317,19 @@ final class MoveSession implements AutoCloseable {
    j.waitSince=-1;j.reservedCell=key;j.route.removeFirst();j.stepOrigin=from.immutable();j.step=next;j.stepDeadline=tick+60;
    j.lastProgressTick=tick;j.bestStepDistance=j.actor.position().distanceToSqr(Vec3.atBottomCenterOf(next));
    drive(j);
-   if(next.getY()>from.getY())j.actor.getJumpControl().jump();
+   if(playerJobCurrent(j)&&next.getY()>from.getY())j.actor.getJumpControl().jump();
    return true;
  }
  private Job createJob(SkyLynMod.Actor actor,ServerLevel level,BlockPos target,UUID ignoredThreat,PlayerMoveAuthority.Grant playerGrant){
    if(!admitted(actor,target)){statuses.put(actor.getUUID(),"OUTSIDE_SCOPE");return null;}
    if(!supported(actor.blockPosition(),target)){statuses.put(actor.getUUID(),"UNSUPPORTED_RANGE");return null;}
-   var id=actor.getUUID();var cache=caches.remove(id);
+   if(playerGrant!=null&&!operations.canBegin(actor.getUUID()))return null;
+   var id=actor.getUUID();var cache=caches.get(id);
    var evidence=cache!=null&&cache.level()==level?cache.evidence():new NavigationEvidence(MAX_MEMORY_CELLS,MEMORY_TTL);
-   evidence.prune(tick);caches.put(id,new Cache(level,evidence,tick));
-   while(caches.size()>MAX_CACHES)caches.remove(caches.keySet().iterator().next());
    var job=new Job(actor,level,target,ignoredThreat,tick,evidence,playerGrant);
-   if(job.operationId!=null&&!operations.begin(job.operationId,actor.getUUID(),level.dimension().location().toString(),target.toShortString(),playerGrant.player(),playerGrant.generation(),tick)){statuses.put(id,"OPERATION_UNAVAILABLE");return null;}
+   if(job.operationId!=null&&!operations.begin(job.operationId,actor.getUUID(),level.dimension().location().toString(),target.toShortString(),playerGrant.player(),playerGrant.generation(),tick))return null;
+   evidence.prune(tick);caches.remove(id);caches.put(id,new Cache(level,evidence,tick));
+   while(caches.size()>MAX_CACHES)caches.remove(caches.keySet().iterator().next());
    jobs.put(id,job);statuses.put(id,"ACTIVE");return job;
  }
  private boolean start(SkyLynMod.Actor actor,ServerLevel level,BlockPos target,UUID ignoredThreat){return createJob(actor,level,target,ignoredThreat,null)!=null;}
@@ -458,6 +468,7 @@ final class MoveSession implements AutoCloseable {
    return active(actor);
  }
  private void drive(Job j){
+   if(!playerJobCurrent(j))return;
    var from=cell(j.stepOrigin);var to=cell(j.step);var next=j.route.peekFirst();
    // Sprint only on confirmed straight level runs, never during tactical approaches.
    boolean sprintAllowed=j.ignoredThreat==null&&j.actor.hunger>=12&&j.actor.getHealth()>=j.actor.getMaxHealth()*.65f
@@ -479,15 +490,19 @@ final class MoveSession implements AutoCloseable {
    var v=Vec3.atBottomCenterOf(j.step);
    j.actor.getMoveControl().setWantedPosition(v.x,v.y,v.z,gait==MovementCost.Gait.CAUTIOUS?.95:1.10);
  }
+ // Host safety cleanup only: zero-speed hold at the current position, not a job target.
  private void halt(SkyLynMod.Actor a){
    a.setSprinting(false);a.setShiftKeyDown(false);a.getNavigation().stop();a.getMoveControl().setWantedPosition(a.getX(),a.getY(),a.getZ(),0);
  }
  private void cancelPlan(Job j){
    if(j.future!=null)j.future.cancel(true);j.future=null;j.ticket=null;j.lookaheadPlan=false;
  }
- void stop(SkyLynMod.Actor a){var j=jobs.remove(a.getUUID());if(j!=null){j.process.cancel(tick,"STOPPED");terminal(j,"STOPPED","STOPPED");releaseStep(j);cancelPlan(j);
-   var cached=caches.get(a.getUUID());if(cached!=null&&cached.evidence()==j.memory)caches.put(a.getUUID(),new Cache(j.level,j.memory,tick));
-   }halt(a);statuses.put(a.getUUID(),"STOPPED");}
+ private void cleanup(Job j){
+   jobs.remove(j.actor.getUUID(),j);releaseStep(j);cancelPlan(j);
+   var cached=caches.get(j.actor.getUUID());if(cached!=null&&cached.evidence()==j.memory)caches.put(j.actor.getUUID(),new Cache(j.level,j.memory,tick));
+ }
+ void stop(SkyLynMod.Actor a){var j=jobs.get(a.getUUID());if(j!=null){j.process.cancel(tick,"STOPPED");terminal(j,"STOPPED","STOPPED");cleanup(j);}
+   halt(a);statuses.put(a.getUUID(),"STOPPED");}
  private void terminal(Job j,String result,String cause){if(j.operationId!=null)operations.finish(j.operationId,result,cause,tick);}
  private void finish(Job j,String s){finish(j,s,null);}
  private void finish(Job j,String s,String cause){
@@ -496,7 +511,7 @@ final class MoveSession implements AutoCloseable {
    SkyLynMod.LOG.info("SKYLYN_MOVE actor="+j.actor.getUUID()+" target="+j.target.toShortString()+" result="+s+" continuous="+j.uninterruptedTransitions+" retries="+j.failures+" peer_waits="+j.peerWaits+" drive_ticks="+j.driveTicks+" wait_ticks="+j.waitTicks+" distance="+Math.round(j.traveled*100)/100.0
      +" scan_ticks="+j.scanTicks+" search_ticks="+j.searchTicks+" peer_wait_ticks="+j.peerWaitTicks+" other_wait_ticks="+j.otherWaitTicks+" scanned_cells="+j.scannedCells+" cache_plans="+j.cachePlans+" lookahead_plans="+j.lookaheadPlans+" lookahead_accepted="+j.lookaheadAccepted
      +(j.operationId==null?"":" operation="+j.operationId+" source=player generation="+j.playerGrant.generation()+" cause="+(cause==null?"NONE":cause)));
-   terminal(j,s,cause);stop(j.actor);statuses.put(j.actor.getUUID(),s);
+   terminal(j,s,cause);cleanup(j);halt(j.actor);statuses.put(j.actor.getUUID(),s);
  }
  private boolean live(Job j){return liveActor(j.actor,j.level);}
  private boolean centered(Job j,BlockPos p){var a=j.actor;return a.onGround()&&a.blockPosition().equals(p)&&Math.abs(a.getX()-p.getX()-.5)<.3&&Math.abs(a.getZ()-p.getZ()-.5)<.3;}
@@ -556,11 +571,13 @@ final class MoveSession implements AutoCloseable {
    }
  }
  private void pollPlan(Job j){
+   if(!playerJobCurrent(j))return;
    if(j.future==null||!j.future.isDone())return;
    var future=j.future;var ticket=j.ticket;boolean ahead=j.lookaheadPlan,full=j.fullScanPlan;
    j.future=null;j.ticket=null;j.lookaheadPlan=false;
    try{
      var answer=future.get();
+     if(!playerJobCurrent(j))return;
      var tail=j.route.peekLast();if(tail==null)tail=j.step==null?cell(j.actor.blockPosition()):cell(j.step);
      if(!ahead&&(j.step!=null||!j.route.isEmpty()||!j.actor.onGround()||!ticket.anchor().equals(tail))){
        j.scan=null;return;
@@ -580,10 +597,14 @@ final class MoveSession implements AutoCloseable {
    }catch(InterruptedException ex){Thread.currentThread().interrupt();finish(j,"INTERRUPTED");}
     catch(ExecutionException|CancellationException ex){if(!ahead)finish(j,"MOVEMENT_ERROR");}
  }
+ private boolean playerJobCurrent(Job j){
+   return j.playerGrant==null||(jobs.get(j.actor.getUUID())==j&&live(j)&&playerAuthorityFailure(j,j.level.getServer())==null);
+ }
  private String playerAuthorityFailure(Job j,MinecraftServer server){
    if(j.playerGrant==null)return null;
    if(!server.usesAuthentication())return "AUTHENTICATION_REQUIRED";
    if(!moveAuthority.isCurrent(j.playerGrant))return moveAuthority.active(j.playerGrant.actor())==null?"GRANT_REVOKED":"GRANT_SUPERSEDED";
+   if(!moveAuthority.isBound(j.playerGrant,j.actor.moveIncarnation))return "ACTOR_UNAVAILABLE";
    if(server.getPlayerList().getPlayer(j.playerGrant.player())==null)return "PLAYER_DISCONNECTED";
    return null;
  }
@@ -592,12 +613,16 @@ final class MoveSession implements AutoCloseable {
    if(tick%100==0)caches.entrySet().removeIf(e->!jobs.containsKey(e.getKey())&&tick-e.getValue().touched()>MEMORY_TTL);
    for(var j:List.copyOf(jobs.values())){
      if(!live(j)){
-       if(j.playerGrant!=null&&(!j.actor.isAlive()||j.actor.isRemoved()))moveAuthority.revokeIfCurrent(j.playerGrant);
+       // Only confirmed destruction invalidates the grant, not chunk unload or dimension transfer.
+       var reason=j.actor.getRemovalReason();
+       if(j.playerGrant!=null&&moveAuthority.isBound(j.playerGrant,j.actor.moveIncarnation)
+           &&(reason==net.minecraft.world.entity.Entity.RemovalReason.KILLED||reason==net.minecraft.world.entity.Entity.RemovalReason.DISCARDED))
+         moveAuthority.revokeIfCurrent(j.playerGrant);
        finish(j,"INVALID_OR_TIMEOUT",j.playerGrant==null?null:"ACTOR_UNAVAILABLE");continue;
      }
      if(j.playerGrant!=null){
        String authorityFailure=playerAuthorityFailure(j,server);
-       if(authorityFailure!=null){moveAuthority.revokeIfCurrent(j.playerGrant);finish(j,"AUTHORITY_REVOKED",authorityFailure);continue;}
+       if(authorityFailure!=null){if(!"ACTOR_UNAVAILABLE".equals(authorityFailure))moveAuthority.revokeIfCurrent(j.playerGrant);finish(j,"AUTHORITY_REVOKED",authorityFailure);continue;}
      }
      if(tick>j.deadline){finish(j,"INVALID_OR_TIMEOUT",j.playerGrant==null?null:"TIMEOUT");continue;}
      if(!admitted(j.actor,j.actor.blockPosition())){finish(j,"OUTSIDE_SCOPE");continue;}

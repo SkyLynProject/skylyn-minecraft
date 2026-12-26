@@ -270,7 +270,11 @@ operator `/skylyn stop`（不撤 grant），或由 operator `move_revoke`（撤 
    - 该玩家仍由 `PlayerList.getPlayer(player UUID)` 解析为在线、同 UUID 的玩家；
    - `server.usesAuthentication()` 仍为 true；任何查找失败/异常按不授权。
    不满足则以 `AUTHORITY_REVOKED`（附 reason）结束该 job，立即停止本 session 的驱动，
-   不再调用 `setWantedPosition`，并且**不进入 `centered` 到达分支**。
+   不再以旧 job 的运动目标调用 `setWantedPosition`，并且**不进入 `centered` 到达分支**。
+   I2-R 澄清：Host 终止清理仍需取消 future/ticket、释放 reservation、停止导航和 sprint，
+   并以 `setWantedPosition(currentX,currentY,currentZ,0)` 作零速安全停止。此调用不是旧
+   Operation 的获权运动，不表示 Applied 或原生回滚；只能用于清理，绝不接收旧异步路径
+   或重新发出旧目标。终态写入一次；清理前后旧 job 身份、授权代次均不得重新用于执行。
 3. 只有授权仍有效，才继续现有 deadline、无进展、边界、路径搜索、step、arrival 判定。
    因此“该 tick 既撤权又满足目标条件”的线性化顺序是撤权优先，不记 ARRIVED。
 
@@ -309,9 +313,11 @@ Minecraft 没有 VERA 的独立 proposal/邮箱阶段，命令处理在 server t
 | 显式 `move_revoke` | 删除当前 grant，保留 high-water generation | 该 grant 的所有在途 job 以 `AUTHORITY_REVOKED` 结束且不 ARRIVED | 旧 op 可查旧终态；已走位移保留；不发“原生取消”或回滚声明 |
 | 玩家 logout/被踢 | 该 player UUID 的所有当前 grant 删除；重连不自动恢复 | 该 grant 的 job 以 `AUTHORITY_REVOKED`/原因 `DISCONNECTED` 结束 | 旧结果可留内存；重连同 UUID 身份仍须重新授权 |
 | 玩家被 `/deop`（grantor 或者原 op） | 不因 permission 改变而自动撤销 grant | 已有玩家授权 job 不因 operator permission 改变而停 | 管理命令按新权限被拒绝；这是和 operator permission 分离的证据 |
-| Actor 死亡/丢弃/对象或 level 失效 | 不得转移到新对象；该 Actor UUID 不再可接纳新 job，当前 grant 失效（最迟下次校验时拒绝并清理） | 既有 `live` 检查以非 ARRIVED 结束并记录 Actor 不可用原因；不重新绑定 | 没有 `ARRIVED` 继承；独立位置看实体结果；新实体必须重新 grant |
+| Actor 确认死亡/销毁（KILLED / DISCARDED；非取消的死亡） | 无论是否存在活动 job，当前实例绑定的 grant 立即失效；保留 high-water。原 UUID 再出现也必须显式获新 grant；旧实例或旧代次事件不得撤新版 | 既有 job 非 ARRIVED 结束（ACTOR_UNAVAILABLE），不重新绑定 | 无 ARRIVED 继承；同 UUID 的新实例也不恢复旧授权 |
+| Actor 临时卸载（UNLOADED_TO_CHUNK / UNLOADED_WITH_PLAYER） | 不因临时离开撤销；仅释放实例绑定，真实重新加载的同 UUID Actor 恢复该代授权 | 旧 job 非 ARRIVED 结束，不续跑 | 重新加载后需显式新提交 |
+| Actor 对象/level 失效而未确认销毁 | 不从一次 `live` 失败推断销毁；实例未合法转接时拒绝接纳 | 既有 job 非 ARRIVED 结束 | 不重新绑定旧 job，不凭对象失效制造死亡证据 |
 | 玩家切换维度（principal 在另一维度） | 不自动撤销；仍是同 player/actor grant | 已启动、仍同 job level 的 job 不受影响（身份授权，不按距离）；不续新路径 | 新提交被同维度检查拒绝；回同维度可再用原 grant |
-| Actor 被外部传送到另一维度 | grant 仍是同 Actor UUID（不转移到其它对象） | 现有 job.level 固定，`live` 失败，非 ARRIVED | 不跨维度续跑；在新 level 重新提交需 player 同维度和新 job |
+| Actor 被外部传送到另一维度 | grant 仍是同 Actor UUID；确认 CHANGED_DIMENSION 后可绑定该 Actor 的实际新 level 实例，旧对象事件不得影响其后继 | 现有 job.level 固定，`live` 失败，非 ARRIVED | 不跨维度续跑；在新 level 重新提交需 player 同维度和新 job |
 | server restart | 所有 grant、generation、job、operation 记录均为空 | 不恢复、不重放；重连后不能自动 move | 旧 operation ID 查询 `NOT_RETAINED`；旧 `move_status` 默认 IDLE；中间位置可能留在世界但非本 session 成功/失败证据 |
 | 查询失败/记录淘汰/退出 | 与 grant 无关 | 不产生或恢复权限 | `NOT_RETAINED` 仅表示内存查不到，**不是**未执行/失败/已完成 |
 
@@ -383,7 +389,10 @@ operation source player UUID** 查询自己的记录（不要求 grant 当前仍
 
 - 每 Actor 只保留有界的最近若干**命令来源**操作记录（含活动 job；具体 N 在实现时
   固定并测试，建议不小于最近两个终态）并设置全局上限；不是无限账本。淘汰后查询
-  `NOT_RETAINED`。
+  `NOT_RETAINED`。I2-R 固定全局**硬上限 128**、每 Actor 8 条。新增前只淘汰最旧
+  终态（先满足 Actor 上限，再满足全局上限）；不能淘汰 ACTIVE。若容量全为 ACTIVE，
+  玩家 Move 在创建 job 前以 OPERATION_HISTORY_CAPACITY 拒绝，无 ID、无新 job、无
+  状态覆盖；不影响旧 operator 路径。一个活动记录结束后可再次接纳。
 - 活动 job 的记录必须存在；终态在淘汰前不可被后续 job 覆盖或改回 RUNNING。旧 op
   的终态不可因重授权变 ARRIVED。
 - `close`/server stop 可以清空；重启后不存在旧查询结果。丢失记录不等于旧操作没发生。

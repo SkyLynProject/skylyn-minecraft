@@ -35,30 +35,31 @@ public final class SkyM04Probe {
         UUID p1 = UUID.randomUUID();
         UUID p2 = UUID.randomUUID();
 
+        Object incarnation = new Object(), incarnationB = new Object(), incarnationC = new Object();
         PlayerMoveAuthority authority = new PlayerMoveAuthority();
         check(authority.active(actor) == null, "no initial grant");
-        var g1 = authority.grant(actor, p1);
+        var g1 = authority.grant(actor, p1, incarnation);
         check(g1.generation() == 1, "first generation");
-        check(authority.grant(actor, p1) == g1, "same active grant is idempotent");
-        check(authority.grant(actor, p2) == null, "another player cannot take an active grant");
+        check(authority.grant(actor, p1, incarnation) == g1, "same active grant is idempotent");
+        check(authority.grant(actor, p2, incarnation) == null, "another player cannot take an active grant");
         check(authority.current(actor, p2) == null, "conflicting player has no current grant");
         check(authority.isCurrent(g1), "g1 is current");
         authority.revoke(actor);
         check(authority.revoke(actor) == null, "repeat revoke has no grant");
-        var g2 = authority.grant(actor, p1);
+        var g2 = authority.grant(actor, p1, incarnation);
         check(g2.generation() == 2, "same actor/player regrant must not reuse generation");
         check(!g2.equals(g1), "old and new grants are distinct");
         authority.revoke(actor);
-        var g3 = authority.grant(actor, p1);
+        var g3 = authority.grant(actor, p1, incarnation);
         check(g3.generation() == 3, "second regrant is generation three, removing stale grants never resets high-water");
 
-        var gb = authority.grant(actorB, p1);
-        var gc = authority.grant(actorC, p2);
+        var gb = authority.grant(actorB, p1, incarnationB);
+        var gc = authority.grant(actorC, p2, incarnationC);
         var removed = authority.revokePlayer(p1);
         check(removed.size() == 2, "logout removes every current grant of that player");
         check(authority.active(actor) == null && authority.active(actorB) == null, "logged-out player grants are removed");
         check(authority.isCurrent(gc), "another player's grant survives");
-        var g4 = authority.grant(actor, p1);
+        var g4 = authority.grant(actor, p1, incarnation);
         check(g4.generation() == 4, "relogin requires a fresh grant and next generation");
         check(!authority.revokeIfCurrent(g3), "older exact grant cannot be revoked through a newer grant");
         check(authority.isCurrent(g4), "new regrant survives stale revokeIfCurrent");
@@ -66,7 +67,31 @@ public final class SkyM04Probe {
         check(!authority.isCurrent(g4), "revoked grant is not current");
         check(authority.highWater(actor) == 4, "revoke retains high-water generation");
         authority.clear();
-        check(authority.grant(actor, p1).generation() == 1, "only server lifecycle clear resets memory");
+        check(authority.grant(actor, p1, incarnation).generation() == 1, "only server lifecycle clear resets memory");
+
+        // Idle death/discard: no job, no operation history, still invalidate grant.
+        var idle = authority.active(actor);
+        check(authority.destroy(actor, incarnation).equals(idle), "idle destruction invalidates grant");
+        check(authority.active(actor) == null && authority.highWater(actor) == 1, "destroy retains high-water only");
+        Object replacement = new Object();
+        check(!authority.attach(actor, replacement), "same UUID after destruction cannot inherit grant");
+        var regrant = authority.grant(actor, p1, replacement);
+        check(regrant.generation() == 2 && authority.isBound(regrant, replacement), "replacement needs fresh grant");
+        check(authority.destroy(actor, incarnation) == null, "late old destruction cannot revoke new generation");
+        check(!authority.revokeIfCurrent(idle) && authority.isBound(regrant, replacement), "late old grant termination is harmless");
+        // Temporary unload/transfer releases only the binding, not the grant.
+        authority.detach(actor, replacement);
+        check(authority.isCurrent(regrant) && !authority.isBound(regrant, replacement), "temporary unload keeps grant");
+        Object reloaded = new Object();
+        check(authority.attach(actor, reloaded), "valid reload can attach detached grant");
+        authority.detach(actor, replacement);
+        check(authority.destroy(actor, replacement) == null && authority.isBound(regrant, reloaded), "late departed object cannot affect reloaded actor");
+        Object dimensionCopy = new Object();
+        check(!authority.attach(actor, dimensionCopy), "cannot steal a live object's binding before temporary departure");
+        authority.detach(actor, reloaded);
+        check(authority.attach(actor, dimensionCopy) && authority.isBound(regrant, dimensionCopy), "dimension transfer preserves generation");
+        check(authority.destroy(actor, dimensionCopy).equals(regrant), "destruction after transfer still invalidates idle grant");
+        check(authority.destroy(actor, dimensionCopy) == null, "duplicate destruction is idempotent");
 
         MoveOperationHistory history = new MoveOperationHistory();
         UUID op1 = UUID.randomUUID();
@@ -114,6 +139,30 @@ public final class SkyM04Probe {
         check(global.begin(activeOp, activeActor, "minecraft:overworld", "1, 64, 0", p1, 1, 5000), "begin active op at cap");
         check(global.size() == MoveOperationHistory.GLOBAL_LIMIT, "terminal record is evicted to admit active op");
         check(global.adminView(activeOp) != null, "active operation is retained");
+        MoveOperationHistory full = new MoveOperationHistory();
+        UUID[] pinned = new UUID[128];
+        for (int i=0;i<pinned.length;i++) {
+            pinned[i]=UUID.randomUUID();
+            check(full.begin(pinned[i], UUID.randomUUID(), "d", "t", p1, 1, i), "fill active " + i);
+            check(full.size()==i+1, "hard size at every insertion");
+        }
+        UUID refused=UUID.randomUUID(), newActor=UUID.randomUUID();
+        check(!full.canBegin(newActor), "all active capacity preflight refuses");
+        check(!full.begin(refused,newActor,"d","t",p1,1,200), "129th active refused");
+        check(full.size()==128 && full.adminView(refused)==null, "refusal is mutation-free");
+        for (UUID id:pinned) check(full.adminView(id)!=null && !full.adminView(id).ended(),"no active eviction");
+        check(full.finish(pinned[72],"AUTHORITY_REVOKED","GRANT_REVOKED",201), "one terminal opens room");
+        check(!full.finish(pinned[72],"ARRIVED",null,202), "late answer cannot overwrite terminal");
+        check(full.canBegin(newActor) && full.begin(refused,newActor,"d","t",p1,1,203), "admit after terminal");
+        check(full.size()==128 && full.adminView(pinned[72])==null, "evict sole terminal, not oldest active");
+        for(int i=0;i<pinned.length;i++) if(i!=72)check(full.adminView(pinned[i])!=null,"all other active preserved");
+        MoveOperationHistory perActor=new MoveOperationHistory();
+        UUID[] same=new UUID[8];
+        for(int i=0;i<8;i++){same[i]=UUID.randomUUID();check(perActor.begin(same[i],actor,"d","t",p1,1,i),"actor fill");}
+        check(!perActor.canBegin(actor)&&!perActor.begin(refused,actor,"d","t",p1,1,9),"per-actor active full");
+        check(perActor.finish(same[3],"STOPPED","STOPPED",10),"middle terminal");
+        check(perActor.begin(refused,actor,"d","t",p1,1,11)&&perActor.actorSize(actor)==8,"evict middle terminal not pinned head");
+        check(perActor.adminView(same[0])!=null&&perActor.adminView(same[3])==null,"active head remains");
         System.out.println("SKYM04_PROBE_PASS");
     }
 }
@@ -205,6 +254,49 @@ class PlayerMoveSourceContractTest(unittest.TestCase):
         self.assertIn("server.getPlayerList().getPlayer(player.getUUID())!=player", admission)
         self.assertLess(admission.index("moveAuthority.current("), admission.index("createJob(actor,level,target,null,grant)"))
         self.assertIn("PlayerMoveAdmission.accepted(job.operationId)", admission)
+
+    def test_history_refusal_precedes_job_creation_and_operator_path_is_not_gated(self):
+        body = self.move[self.move.index("PlayerMoveAdmission acceptPlayerMove("):self.move.index("void revokeGrant(")]
+        self.assertLess(body.index("operations.canBegin("), body.index("createJob("))
+        self.assertIn('refused("OPERATION_HISTORY_CAPACITY")', body)
+        create = self.move[self.move.index("private Job createJob("):self.move.index("private boolean start(")]
+        self.assertLess(create.index("operations.begin("), create.index("jobs.put("))
+        self.assertLess(create.index("operations.begin("), create.index("caches.put("))
+        self.assertIn("playerGrant!=null&&!operations.canBegin", create)
+        self.assertIn("job.operationId!=null&&!operations.begin", create)
+
+    def test_idle_lifecycle_and_exact_generation_termination_wiring(self):
+        self.assertIn("this::actorConfirmedDeath", self.mod)
+        self.assertIn("this::actorLeave", self.mod)
+        self.assertIn("!e.isCanceled()", self.mod)
+        self.assertIn("moveAuthority.destroy(a.getUUID(),a.moveIncarnation)", self.mod)
+        self.assertIn("moveAuthority.detach(a.getUUID(),a.moveIncarnation)", self.mod)
+        self.assertIn("Entity.RemovalReason.CHANGED_DIMENSION", self.mod)
+        self.assertIn("Entity.RemovalReason.UNLOADED_TO_CHUNK", self.mod)
+        self.assertIn("Entity.RemovalReason.KILLED", self.mod)
+        self.assertIn("Entity.RemovalReason.DISCARDED", self.mod)
+        self.assertIn("session.revokeGrant(removed", self.mod)
+        self.assertIn("grant.equals(j.playerGrant)", self.move)
+        self.assertIn("j.actor==actor&&j.playerGrant!=null", self.move)
+        self.assertIn("onAddedToLevel()", self.mod)
+
+    def test_safety_halt_and_terminal_cleanup_cannot_reenter_old_operation(self):
+        halt = self.move[self.move.index("private void halt("):self.move.index("private void cancelPlan(")]
+        self.assertIn("setWantedPosition(a.getX(),a.getY(),a.getZ(),0)", halt)
+        self.assertIn("getNavigation().stop()", halt)
+        finish = self.move[self.move.index("private void finish(Job j,String s,String cause)"):self.move.index("private boolean live(Job")]
+        self.assertIn("if(jobs.get(j.actor.getUUID())!=j)return;", finish)
+        self.assertIn("terminal(j,s,cause);cleanup(j);halt(j.actor);", finish)
+        self.assertNotIn("stop(j.actor)", finish)
+        cleanup = self.move[self.move.index("private void cleanup("):self.move.index("private void terminal(")]
+        self.assertIn("jobs.remove(j.actor.getUUID(),j)", cleanup)
+        self.assertIn("cancelPlan(j)", cleanup)
+        for method in ("private void drive(Job j)", "private void pollPlan(Job j)", "private boolean beginNext(Job j)"):
+            body = self.move[self.move.index(method):self.move.index(method)+150]
+            self.assertIn("if(!playerJobCurrent(j))return", body)
+        current = self.move[self.move.index("private boolean playerJobCurrent("):self.move.index("void tick(MinecraftServer")]
+        self.assertIn("jobs.get(j.actor.getUUID())==j", current)
+        self.assertIn("moveAuthority.isBound(j.playerGrant,j.actor.moveIncarnation)", current)
 
 
 if __name__ == "__main__":

@@ -49,6 +49,8 @@ public final class SkyLynMod {
    NeoForge.EVENT_BUS.addListener(this::humanPlace);
    NeoForge.EVENT_BUS.addListener(this::humanInteract);
    NeoForge.EVENT_BUS.addListener(this::actorDeath);
+   NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,this::actorConfirmedDeath);
+   NeoForge.EVENT_BUS.addListener(this::actorLeave);
    NeoForge.EVENT_BUS.addListener(this::scopedArrowImpact);
    NeoForge.EVENT_BUS.addListener(this::scopedArrowDamage);
    NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,this::soundAtPosition);
@@ -79,10 +81,38 @@ public final class SkyLynMod {
    if(settlement!=null&&e.getEntity() instanceof Actor a&&a.level() instanceof net.minecraft.server.level.ServerLevel
       &&settlement.respawn(a,e.getSource().getMsgId()))e.setCanceled(true);
  }
+ // A canceled settlement rescue is not a confirmed death.
+ private void actorConfirmedDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent e){
+   if(!e.isCanceled()&&e.getEntity() instanceof Actor a&&a.level() instanceof net.minecraft.server.level.ServerLevel level){
+     // Dimension join can precede the old object's departure. Bind only a loaded
+     // actual instance if the grant was detached; never bind a stale removed object.
+     if(!a.isRemoved()&&level.getEntity(a.getUUID())==a)observeMoveActor(a);
+     destroyMoveActor(a);
+   }
+ }
+ private void actorLeave(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent e){
+   if(!(e.getLevel() instanceof net.minecraft.server.level.ServerLevel)||!(e.getEntity() instanceof Actor a))return;
+   var reason=a.getRemovalReason();
+   if(reason==Entity.RemovalReason.KILLED||reason==Entity.RemovalReason.DISCARDED){destroyMoveActor(a);return;}
+   if(moveAuthority!=null&&(reason==Entity.RemovalReason.UNLOADED_TO_CHUNK||reason==Entity.RemovalReason.UNLOADED_WITH_PLAYER||reason==Entity.RemovalReason.CHANGED_DIMENSION))
+     moveAuthority.detach(a.getUUID(),a.moveIncarnation);
+   if(session!=null)session.playerActorUnavailable(a);
+ }
+ private void observeMoveActor(Actor a){
+   if(moveAuthority!=null)moveAuthority.attach(a.getUUID(),a.moveIncarnation);
+ }
+ private void destroyMoveActor(Actor a){
+   if(moveAuthority!=null){
+     var removed=moveAuthority.destroy(a.getUUID(),a.moveIncarnation);
+     if(removed!=null)LOG.info("SKYLYN_MOVE_GRANT_REVOKED actor="+removed.actor()+" player="+removed.player()+" generation="+removed.generation()+" reason=ACTOR_DESTROYED");
+   }
+   if(session!=null)session.playerActorUnavailable(a);
+ }
  private void playerLoggedOut(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e){
    if(!(e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p))return;
-   if(moveAuthority!=null)moveAuthority.revokePlayer(p.getUUID());
-   if(session!=null)session.revokePlayerGrant(p.getUUID(),"PLAYER_DISCONNECTED");
+   if(moveAuthority!=null){
+     for(var removed:moveAuthority.revokePlayer(p.getUUID()))if(session!=null)session.revokeGrant(removed,"PLAYER_DISCONNECTED");
+   }
    LOG.info("SKYLYN_MOVE_GRANT_REVOKED player="+p.getUUID()+" reason=PLAYER_DISCONNECTED");
  }
  private void humanBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e){
@@ -602,7 +632,7 @@ public final class SkyLynMod {
      ||!actor.isAlive()||actor.isRemoved()||level.getEntity(actor.getUUID())!=actor){source.sendFailure(Component.literal("Player Move grant requires a live loaded SkyLyn actor"));return 0;}
    var current=moveAuthority.active(actor.getUUID());
    if(current!=null&&!current.player().equals(player.getUUID())){source.sendFailure(Component.literal("Actor already has a player Move grant for another player"));return 0;}
-   var grant=moveAuthority.grant(actor.getUUID(),player.getUUID());
+   var grant=moveAuthority.grant(actor.getUUID(),player.getUUID(),actor.moveIncarnation);
    if(grant==null){source.sendFailure(Component.literal("No new Move grant could be created"));return 0;}
    boolean created=current==null;
    LOG.info("SKYLYN_MOVE_GRANT actor="+grant.actor()+" player="+grant.player()+" generation="+grant.generation()+" created="+created);
@@ -615,7 +645,7 @@ public final class SkyLynMod {
    if(!(EntityArgument.getEntity(c,"actor") instanceof Actor actor))return 0;
    var removed=moveAuthority.revoke(actor.getUUID());
    if(removed==null){source.sendFailure(Component.literal("No active player Move grant for this actor"));return 0;}
-   session.revokeGrant(actor.getUUID(),"GRANT_REVOKED");
+   session.revokeGrant(removed,"GRANT_REVOKED");
    LOG.info("SKYLYN_MOVE_GRANT_REVOKED actor="+removed.actor()+" player="+removed.player()+" generation="+removed.generation()+" reason=GRANT_REVOKED");
    source.sendSuccess(()->Component.literal("Player Move grant revoked actor="+removed.actor()+" player="+removed.player()+" generation="+removed.generation()),false);
    return 1;
@@ -772,6 +802,7 @@ public final class SkyLynMod {
      getEntityData().set(VISUAL_ACTION,skylyn.minecraft.core.ActionPresentation.IDLE.id());
      getEntityData().set(VISUAL_ITEM,net.minecraft.world.item.ItemStack.EMPTY);visualUntil=0;
    }
+   final Object moveIncarnation=new Object(); // transient identity, never NBT
    boolean autonomous=false;
    skylyn.minecraft.core.RecoveryRecord.Identity recoveryIdentity;
    skylyn.minecraft.core.RecoveryRecord.Checkpoint recoveryCheckpoint;
@@ -782,6 +813,7 @@ public final class SkyLynMod {
    @Override public void tick(){
      super.tick();
      if(!(level() instanceof net.minecraft.server.level.ServerLevel l)||!isAlive())return;
+     if(instance!=null&&l.getEntity(getUUID())==this)instance.observeMoveActor(this);
      if(visualAction()!=skylyn.minecraft.core.ActionPresentation.IDLE&&tickCount>=visualUntil)clearPresentation(visualAction());
      // Research hold: legacy autonomous world mutation is not admitted yet.
      // Diagnostic status is updated by MaintenanceSession; no native autonomous actions.
@@ -789,6 +821,10 @@ public final class SkyLynMod {
    private final ActorInventory inventory=new ActorInventory();
    ActorInventory inventory(){return inventory;}
    public Actor(EntityType<? extends PathfinderMob> type,Level level){super(type,level);}
+   @Override public void onAddedToLevel(){
+     super.onAddedToLevel();
+     if(instance!=null&&level() instanceof net.minecraft.server.level.ServerLevel&&isAlive())instance.observeMoveActor(this);
+   }
    @Override public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag){
      super.addAdditionalSaveData(tag);tag.putBoolean("SkyLynAuto",autonomous);tag.putInt("SkyLynHunger",hunger);tag.putInt("SkyLynHungerTicks",hungerTicks);
      var data=new net.minecraft.nbt.CompoundTag();inventory.save(data,registryAccess());tag.put("SkyLynInventory",data);

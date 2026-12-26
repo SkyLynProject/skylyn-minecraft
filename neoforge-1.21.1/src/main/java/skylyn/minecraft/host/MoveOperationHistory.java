@@ -60,14 +60,23 @@ final class MoveOperationHistory {
  private final LinkedHashMap<UUID, Entry> byId = new LinkedHashMap<>();
  private final Map<UUID, Deque<UUID>> byActor = new HashMap<>();
 
+ /** Pure admission check; never evict on a refused request. Server thread only. */
+ boolean canBegin(UUID actor) {
+  Deque<UUID> ids = byActor.get(actor);
+  if (ids != null && ids.size() >= PER_ACTOR_LIMIT && oldestEnded(ids) == null) return false;
+  return byId.size() < GLOBAL_LIMIT || oldestEnded(byId.keySet()) != null;
+ }
+
  boolean begin(UUID operationId, UUID actor, String dimension, String target,
                UUID player, long generation, long acceptedTick) {
-  if (byId.containsKey(operationId)) return false;
+  if (byId.containsKey(operationId) || !canBegin(actor)) return false;
   Entry entry = new Entry(operationId, actor, dimension, target, player, generation, acceptedTick);
+  // Make room BEFORE insertion: both limits are hard, including all-active saturation.
+  Deque<UUID> ids = byActor.get(actor);
+  if (ids != null && ids.size() >= PER_ACTOR_LIMIT) evict(oldestEnded(ids));
+  if (byId.size() >= GLOBAL_LIMIT) evict(oldestEnded(byId.keySet()));
   byId.put(operationId, entry);
   byActor.computeIfAbsent(actor, ignored -> new ArrayDeque<>()).addLast(operationId);
-  trimActor(actor);
-  trimGlobal();
   return true;
  }
 
@@ -79,8 +88,6 @@ final class MoveOperationHistory {
   entry.cause = cause == null ? "" : cause;
   entry.updatedTick = tick;
   entry.ended = true;
-  trimActor(entry.actor);
-  trimGlobal();
   return true;
  }
 
@@ -110,36 +117,21 @@ final class MoveOperationHistory {
       + " updated_tick=" + view.updatedTick();
  }
 
- private void trimActor(UUID actor) {
-  Deque<UUID> ids = byActor.get(actor);
-  if (ids == null) return;
-  while (ids.size() > PER_ACTOR_LIMIT) {
-   UUID oldest = ids.peekFirst();
-   Entry entry = byId.get(oldest);
-   if (entry != null && !entry.ended) break;
-   ids.removeFirst();
-   byId.remove(oldest);
+ private UUID oldestEnded(Iterable<UUID> ids) {
+  for (UUID id : ids) {
+   Entry entry = byId.get(id);
+   if (entry != null && entry.ended) return id;
   }
-  if (ids.isEmpty()) byActor.remove(actor);
+  return null;
  }
 
- private void trimGlobal() {
-  while (byId.size() > GLOBAL_LIMIT) {
-   UUID victim = null;
-   for (Map.Entry<UUID, Entry> item : byId.entrySet()) {
-    if (item.getValue().ended) {
-     victim = item.getKey();
-     break;
-    }
-   }
-   if (victim == null) return; // active operations are never evicted
-   Entry removed = byId.remove(victim);
-   Deque<UUID> ids = byActor.get(removed.actor);
-   if (ids != null) {
-    ids.remove(victim);
-    if (ids.isEmpty()) byActor.remove(removed.actor);
-   }
-  }
+ private void evict(UUID id) {
+  Entry entry = byId.get(id);
+  if (entry == null || !entry.ended) throw new IllegalStateException("Cannot evict active operation");
+  byId.remove(id);
+  Deque<UUID> ids = byActor.get(entry.actor);
+  ids.remove(id);
+  if (ids.isEmpty()) byActor.remove(entry.actor);
  }
 
  // Test diagnostics only; production queries use the bounded views above.
