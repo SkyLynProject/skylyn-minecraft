@@ -52,5 +52,7 @@ final class ObservationExecution {
   boolean accepted=ledger.accept(task,1,observation,scope,now);
   return receipt.outcome()+"; observation="+frame+"; taskAccepted="+accepted;
  }
+ /** Only a completed observation/task acceptance is a positive command result. */
+ static int commandResult(String result){return result.endsWith("taskAccepted=true")?1:0;}
  private static AdmissionPolicy.State state(boolean b){return b?AdmissionPolicy.State.VERIFIED:AdmissionPolicy.State.DENIED;}
 }

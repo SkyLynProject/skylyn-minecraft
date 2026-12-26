@@ -167,7 +167,7 @@ public final class SkyLynMod {
          if(!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
          var result=ObservationExecution.run(a,c.getSource().getLevel(),BlockPosArgument.getLoadedBlockPos(c,"target"),c.getSource().hasPermission(2));
          c.getSource().sendSuccess(()->Component.literal(result),false);
-         return result.endsWith("taskAccepted=true")?1:0;
+         return ObservationExecution.commandResult(result);
        }))))
      .then(Commands.literal("solve_query").then(Commands.argument("actor",EntityArgument.entity())
        .then(Commands.argument("output",com.mojang.brigadier.arguments.StringArgumentType.word())
