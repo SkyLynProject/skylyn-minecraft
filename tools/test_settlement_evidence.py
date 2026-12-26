@@ -40,3 +40,24 @@ class SettlementEvidenceTest(unittest.TestCase):
         self.assertIsNone(r["scout_decision_fraction"])
         self.assertFalse(r["respawn_receipts"])
         self.assertIsNone(r["autonomy_pass"])
+
+class MineCellReceiptTest(unittest.TestCase):
+    def mine(self,progress,removed=None):
+        detail=f"project=p site=1,64,0 progress={progress}"
+        if removed is not None:detail+=f" removed={removed}"
+        return work("MINE_CELL_REMOVED",detail,"mine")
+
+    def test_variable_total_and_removed_continuity(self):
+        rows=[self.mine("1/9",1),self.mine("2/9",2),self.mine("8/9",3),
+              self.mine("7/9",4),self.mine("9/9",5)]
+        r=analyze(rows)
+        self.assertEqual(r["diagnostic_error_count"],0,r["diagnostic_errors"])
+        self.assertEqual(r["mine_project_receipts"]["observed_cell_removals"],5)
+
+    def test_progress_bounds_and_removed_sequence(self):
+        r=analyze([self.mine("0/9",1),self.mine("10/9",2)])
+        self.assertEqual(r["diagnostic_error_count"],2)
+        self.assertEqual(r["mine_project_receipts"].get("observed_cell_removals",0),0)
+        r=analyze([self.mine("1/9",1),self.mine("2/9",2),self.mine("3/9",2)])
+        self.assertEqual(r["diagnostic_error_count"],1)
+        self.assertEqual(r["mine_project_receipts"]["observed_cell_removals"],2)

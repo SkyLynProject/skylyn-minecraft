@@ -14,7 +14,7 @@ def analyze(lines):
     capacity=collections.Counter();stock=collections.Counter();base={}
     placed={};support=collections.Counter();batch={};respawns=[];invalid=[]
     task_results={};idle=collections.Counter()
-    workload={};assignments=collections.Counter();processes={};process_counts=collections.Counter();plans=collections.Counter();layout={};survey_sectors=collections.Counter();forest=collections.Counter();husbandry=collections.Counter();engineering=collections.Counter();engineering_cells=set();defense=collections.Counter();equipment=collections.Counter();recovery=collections.Counter();recovery_totals={};returns=collections.Counter();material=collections.Counter();ranged=collections.Counter();ranged_ids=set();expeditions=collections.Counter();mine_projects={};mine_receipts=collections.Counter();districts=collections.Counter();facility_plans={};work_time={};epochs={};admission_retries=collections.Counter();releases=collections.Counter()
+    workload={};assignments=collections.Counter();processes={};process_counts=collections.Counter();plans=collections.Counter();layout={};survey_sectors=collections.Counter();forest=collections.Counter();husbandry=collections.Counter();engineering=collections.Counter();engineering_cells=set();defense=collections.Counter();equipment=collections.Counter();recovery=collections.Counter();recovery_totals={};returns=collections.Counter();material=collections.Counter();ranged=collections.Counter();ranged_ids=set();expeditions=collections.Counter();mine_projects={};mine_removed={};mine_receipts=collections.Counter();districts=collections.Counter();facility_plans={};work_time={};epochs={};admission_retries=collections.Counter();releases=collections.Counter()
     for line in lines:
         if (m:=SUPPORT.search(line)):
             actor,event,pos,item=m.groups()
@@ -175,11 +175,18 @@ def analyze(lines):
             if match:
                 mine_projects.setdefault(match.group(1),0);mine_receipts["planned"]+=1
         if event=="MINE_CELL_REMOVED":
-            match=re.search(r"\bproject=(\S+).*?\bprogress=(\d+)/6\b",detail)
+            match=re.search(r"\bproject=(\S+).*?\bprogress=(\d+)/(\d+)\b",detail)
             if match:
-                project=match.group(1);n=int(match.group(2))
+                project=match.group(1);n=int(match.group(2));total=int(match.group(3))
                 prior=mine_projects.get(project)
-                if not 1<=n<=6 or prior is not None and n!=prior+1:invalid.append("inconsistent mine cell sequence")
+                removed=re.search(r"\bremoved=(\d+)\b",detail)
+                if not 1<=n<=total:invalid.append("inconsistent mine cell sequence")
+                elif removed is not None:
+                    count=int(removed.group(1));last=mine_removed.get(project)
+                    if last is not None and count!=last+1:invalid.append("inconsistent mine cell sequence")
+                    else:
+                        mine_projects[project]=n;mine_removed[project]=count;mine_receipts["observed_cell_removals"]+=1
+                elif prior is not None and n!=prior+1:invalid.append("inconsistent mine cell sequence")
                 else:
                     mine_projects[project]=n;mine_receipts["observed_cell_removals"]+=1
             else:invalid.append("malformed mine cell receipt")
