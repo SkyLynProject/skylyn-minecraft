@@ -179,6 +179,7 @@ public final class SkyLynMod {
    production.stop(a);mining.stop(a);pickup.stop(a);session.stop(a);
  }
  private void commands(RegisterCommandsEvent e){
+   if(Boolean.getBoolean("skylyn.testfixture"))TestFixtureCommands.register(e.getDispatcher());
    e.getDispatcher().register(Commands.literal("skylyn").requires(s->s.hasPermission(2))
      .then(Commands.literal("version").executes(c->{
        c.getSource().sendSuccess(()->Component.literal("SkyLyn S01-L / 0.4.0-alpha.28; integrated field candidate; console sprint and evidence gate"),false);
