@@ -61,6 +61,7 @@ REQUIRED_CLASSES=(
     "core/L0ModuleRegistry","core/L0ObjectViews","core/MinecraftKnowledge","core/ForestryWorkJournal",
     "core/RelayReservations","core/WarehouseLedger","core/StrategicContinuity","core/StrategicStockAdvisor",
     "host/SettlementSession","host/TablePlacementPort","host/RestrictedActorPlacement","host/OrganizationCheckpoint","host/NutritionCapability","host/MoveSession",
+    "host/PlayerMoveAuthority","host/MoveOperationHistory",
     "host/PickupSession","host/MiningSession","host/CombatSession",
 )
 def verify_jar(directory, version=VERSION):

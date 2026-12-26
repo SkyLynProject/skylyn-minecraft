@@ -18,6 +18,7 @@ final class GuardSession {
   entries.put(a.getUUID(),new Entry(a,GuardPolicy.State.UNKNOWN,-1));return true;
  }
  void revoke(SkyLynMod.Actor a){entries.remove(a.getUUID());}
+ boolean controls(SkyLynMod.Actor a){var e=entries.get(a.getUUID());return e!=null&&e.actor()==a;}
  private boolean live(SkyLynMod.Actor a){return a.isAlive()&&!a.isRemoved()&&a.level() instanceof ServerLevel l&&l.getEntity(a.getUUID())==a;}
  void tick(){
   tick++;

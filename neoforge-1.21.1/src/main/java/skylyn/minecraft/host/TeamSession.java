@@ -16,6 +16,7 @@ final class TeamSession {
   if(!live(a)||!ledger.join(a.getUUID(),team))return false;
   members.put(a.getUUID(),a);return true;
  }
+ boolean member(SkyLynMod.Actor a){return members.get(a.getUUID())==a;}
  private void complete(UUID actor,UUID task,String state){
   if(ledger.finish(actor,task,state))outcomes.publish(task,state);
  }

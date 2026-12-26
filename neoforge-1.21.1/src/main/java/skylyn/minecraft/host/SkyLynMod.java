@@ -1,4 +1,5 @@
 package skylyn.minecraft.host;
+import java.util.UUID;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
@@ -23,6 +24,7 @@ public final class SkyLynMod {
  public static final java.util.function.Supplier<EntityType<Actor>> ACTOR=TYPES.register("actor",()->EntityType.Builder.of(Actor::new,MobCategory.MISC).sized(0.6f,1.8f).build("skylyn_minecraft:actor"));
  private static SkyLynMod instance;
  private MoveSession session;
+ private PlayerMoveAuthority moveAuthority;
  private MaintenanceSession maintenance;
  private SettlementSession settlement;
  private PickupSession pickup;
@@ -42,6 +44,7 @@ public final class SkyLynMod {
    NeoForge.EVENT_BUS.addListener(this::stopping);
    NeoForge.EVENT_BUS.addListener(this::tick);
    NeoForge.EVENT_BUS.addListener(this::commands);
+   NeoForge.EVENT_BUS.addListener(this::playerLoggedOut);
    NeoForge.EVENT_BUS.addListener(this::humanBreak);
    NeoForge.EVENT_BUS.addListener(this::humanPlace);
    NeoForge.EVENT_BUS.addListener(this::humanInteract);
@@ -76,6 +79,12 @@ public final class SkyLynMod {
    if(settlement!=null&&e.getEntity() instanceof Actor a&&a.level() instanceof net.minecraft.server.level.ServerLevel
       &&settlement.respawn(a,e.getSource().getMsgId()))e.setCanceled(true);
  }
+ private void playerLoggedOut(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e){
+   if(!(e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p))return;
+   if(moveAuthority!=null)moveAuthority.revokePlayer(p.getUUID());
+   if(session!=null)session.revokePlayerGrant(p.getUUID(),"PLAYER_DISCONNECTED");
+   LOG.info("SKYLYN_MOVE_GRANT_REVOKED player="+p.getUUID()+" reason=PLAYER_DISCONNECTED");
+ }
  private void humanBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e){
    if(e.getLevel() instanceof net.minecraft.server.level.ServerLevel l)HumanProtection.touch(l,e.getPos());
  }
@@ -100,8 +109,8 @@ public final class SkyLynMod {
    }
  }
  private void scopedArrowDamage(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post e){if(combat!=null)combat.rangedDamage(e);}
- private void started(ServerStartedEvent e){perfSamples=0;perfSum=perfMax=perfMove=perfProduction=perfSettlement=perfWindowStart=0;HumanProtection.open(e.getServer());MiningAuthority.clear();cognition=new java.util.concurrent.ThreadPoolExecutor(2,2,0,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<>(64),new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());session=new MoveSession(cognition);maintenance=new MaintenanceSession(this::legacyBusy,this::legacyOtherBusy,session,cognition);pickup=new PickupSession(cognition,session);mining=new MiningSession(cognition);production=new ProductionSession(cognition);production.warm(e.getServer().overworld());gather=new GatherSession(session,mining,pickup,production);smelt=new SmeltSession();toolGoal=new ToolGoalSession(cognition,gather,production,session,smelt);combat=new CombatSession(session);guard=new GuardSession(session,this::busy);team=new TeamSession(session,this::busy);strategy=new StrategySession(team);settlement=new SettlementSession(session,mining,pickup,production,combat,smelt,e.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("skylyn-world-memory.bin"));}
- private void stopping(ServerStoppingEvent e){if(settlement!=null){settlement.close();settlement=null;}if(maintenance!=null){maintenance.close();maintenance=null;}HumanProtection.close();MiningAuthority.clear();if(session!=null){strategy.close();strategy=null;team.close();team=null;guard.close();guard=null;combat.close();combat=null;toolGoal.close();toolGoal=null;smelt.close();smelt=null;gather.close();gather=null;pickup.close();pickup=null;session.close();session=null;mining.close();mining=null;production.close();production=null;cognition.shutdownNow();cognition=null;}}
+ private void started(ServerStartedEvent e){perfSamples=0;perfSum=perfMax=perfMove=perfProduction=perfSettlement=perfWindowStart=0;HumanProtection.open(e.getServer());MiningAuthority.clear();cognition=new java.util.concurrent.ThreadPoolExecutor(2,2,0,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<>(64),new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());moveAuthority=new PlayerMoveAuthority();session=new MoveSession(cognition,moveAuthority,this::playerMoveIdle);maintenance=new MaintenanceSession(this::legacyBusy,this::legacyOtherBusy,session,cognition);pickup=new PickupSession(cognition,session);mining=new MiningSession(cognition);production=new ProductionSession(cognition);production.warm(e.getServer().overworld());gather=new GatherSession(session,mining,pickup,production);smelt=new SmeltSession();toolGoal=new ToolGoalSession(cognition,gather,production,session,smelt);combat=new CombatSession(session);guard=new GuardSession(session,this::busy);team=new TeamSession(session,this::busy);strategy=new StrategySession(team);settlement=new SettlementSession(session,mining,pickup,production,combat,smelt,e.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("skylyn-world-memory.bin"));}
+ private void stopping(ServerStoppingEvent e){if(settlement!=null){settlement.close();settlement=null;}if(maintenance!=null){maintenance.close();maintenance=null;}HumanProtection.close();MiningAuthority.clear();if(session!=null){strategy.close();strategy=null;team.close();team=null;guard.close();guard=null;combat.close();combat=null;toolGoal.close();toolGoal=null;smelt.close();smelt=null;gather.close();gather=null;pickup.close();pickup=null;session.close();session=null;if(moveAuthority!=null){moveAuthority.clear();moveAuthority=null;}mining.close();mining=null;production.close();production=null;cognition.shutdownNow();cognition=null;}}
  private long perfSum,perfMax,perfMove,perfProduction,perfSettlement,perfWindowStart;private int perfSamples;
  private void tick(ServerTickEvent.Post e){
    if(session==null)return;
@@ -131,6 +140,7 @@ public final class SkyLynMod {
  private boolean legacyBusy(Actor a){return session.active(a)||legacyOtherBusy(a);}
  private boolean legacyOtherBusy(Actor a){return pickup.active(a)||mining.active(a)||production.active(a)
    ||gather.active(a)||smelt.active(a)||toolGoal.active(a)||combat.busy(a);}
+ private boolean playerMoveIdle(Actor a){return !a.autonomous&&!busy(a)&&(guard==null||!guard.controls(a))&&(team==null||!team.member(a));}
  private void stopTasks(Actor a){
    if(settlement!=null)settlement.revoke(a);
    a.autonomous=false;
@@ -362,6 +372,10 @@ public final class SkyLynMod {
        if(session==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a))return 0;
        c.getSource().sendSuccess(()->Component.literal(session.status(a)),false);return 1;
      })))
+     .then(Commands.literal("move_grant").then(Commands.argument("player",EntityArgument.player())
+       .then(Commands.argument("actor",EntityArgument.entity()).executes(this::moveGrant))))
+     .then(Commands.literal("move_revoke").then(Commands.argument("actor",EntityArgument.entity()).executes(this::moveRevoke)))
+     .then(Commands.literal("move_op").then(Commands.argument("operation",com.mojang.brigadier.arguments.StringArgumentType.word()).executes(this::moveOperation)))
      .then(Commands.literal("pickup").then(Commands.argument("actor",EntityArgument.entity())
        .then(Commands.argument("item",com.mojang.brigadier.arguments.StringArgumentType.string())
        .then(Commands.argument("count",com.mojang.brigadier.arguments.IntegerArgumentType.integer(1,64)).executes(c->{
@@ -572,6 +586,65 @@ public final class SkyLynMod {
        if(session==null||!(EntityArgument.getEntity(c,"actor") instanceof Actor a))return 0;
        a.autonomous=false;guard.revoke(a);team.leave(a);stopTasks(a);return 1;
      }))));
+   e.getDispatcher().register(Commands.literal("skylyn_player")
+     .requires(s->s.getEntity() instanceof net.minecraft.server.level.ServerPlayer)
+     .then(Commands.literal("move").then(Commands.argument("actor",EntityArgument.entity())
+       .then(Commands.argument("target",BlockPosArgument.blockPos()).executes(this::playerMove))))
+     .then(Commands.literal("move_status").then(Commands.argument("operation",com.mojang.brigadier.arguments.StringArgumentType.word()).executes(this::playerMoveStatus))));
+ }
+ private static UUID parseOperationId(String text){try{return UUID.fromString(text);}catch(IllegalArgumentException ex){return null;}}
+ private int moveGrant(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> c)throws com.mojang.brigadier.exceptions.CommandSyntaxException{
+   var source=c.getSource();
+   if(session==null||moveAuthority==null)return 0;
+   if(!source.getServer().usesAuthentication()){source.sendFailure(Component.literal("Player Move grants require an online-mode server"));return 0;}
+   if(!(EntityArgument.getEntity(c,"player") instanceof net.minecraft.server.level.ServerPlayer player))return 0;
+   if(!(EntityArgument.getEntity(c,"actor") instanceof Actor actor)||!(actor.level() instanceof net.minecraft.server.level.ServerLevel level)
+     ||!actor.isAlive()||actor.isRemoved()||level.getEntity(actor.getUUID())!=actor){source.sendFailure(Component.literal("Player Move grant requires a live loaded SkyLyn actor"));return 0;}
+   var current=moveAuthority.active(actor.getUUID());
+   if(current!=null&&!current.player().equals(player.getUUID())){source.sendFailure(Component.literal("Actor already has a player Move grant for another player"));return 0;}
+   var grant=moveAuthority.grant(actor.getUUID(),player.getUUID());
+   if(grant==null){source.sendFailure(Component.literal("No new Move grant could be created"));return 0;}
+   boolean created=current==null;
+   LOG.info("SKYLYN_MOVE_GRANT actor="+grant.actor()+" player="+grant.player()+" generation="+grant.generation()+" created="+created);
+   source.sendSuccess(()->Component.literal("Player Move grant "+(created?"created":"already active")+" actor="+grant.actor()+" player="+grant.player()+" generation="+grant.generation()),false);
+   return 1;
+ }
+ private int moveRevoke(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> c)throws com.mojang.brigadier.exceptions.CommandSyntaxException{
+   var source=c.getSource();
+   if(session==null||moveAuthority==null)return 0;
+   if(!(EntityArgument.getEntity(c,"actor") instanceof Actor actor))return 0;
+   var removed=moveAuthority.revoke(actor.getUUID());
+   if(removed==null){source.sendFailure(Component.literal("No active player Move grant for this actor"));return 0;}
+   session.revokeGrant(actor.getUUID(),"GRANT_REVOKED");
+   LOG.info("SKYLYN_MOVE_GRANT_REVOKED actor="+removed.actor()+" player="+removed.player()+" generation="+removed.generation()+" reason=GRANT_REVOKED");
+   source.sendSuccess(()->Component.literal("Player Move grant revoked actor="+removed.actor()+" player="+removed.player()+" generation="+removed.generation()),false);
+   return 1;
+ }
+ private int moveOperation(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> c){
+   var source=c.getSource();
+   if(session==null)return 0;
+   UUID id=parseOperationId(com.mojang.brigadier.arguments.StringArgumentType.getString(c,"operation"));
+   if(id==null){source.sendFailure(Component.literal("Invalid Move operation ID"));return 0;}
+   var view=session.operationForAdmin(id);
+   if(view==null){source.sendFailure(Component.literal("Move operation not found or not retained"));return 0;}
+   source.sendSuccess(()->Component.literal(MoveOperationHistory.describe(view)),false);return 1;
+ }
+ private int playerMove(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> c)throws com.mojang.brigadier.exceptions.CommandSyntaxException{
+   var source=c.getSource();
+   if(session==null||!(source.getEntity() instanceof net.minecraft.server.level.ServerPlayer player))return 0;
+   if(!(EntityArgument.getEntity(c,"actor") instanceof Actor actor)){source.sendFailure(Component.literal("Expected a SkyLyn actor"));return 0;}
+   var target=BlockPosArgument.getLoadedBlockPos(c,"target");
+   var result=session.acceptPlayerMove(actor,target,player,source.getServer());
+   if(!result.accepted()){source.sendFailure(Component.literal("Player Move refused: "+result.refusal()));return 0;}
+   source.sendSuccess(()->Component.literal("Player Move accepted operation="+result.operationId()),false);return 1;
+ }
+ private int playerMoveStatus(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> c){
+   var source=c.getSource();
+   if(session==null||!(source.getEntity() instanceof net.minecraft.server.level.ServerPlayer player))return 0;
+   UUID id=parseOperationId(com.mojang.brigadier.arguments.StringArgumentType.getString(c,"operation"));
+   var view=id==null?null:session.operationForPlayer(player.getUUID(),id);
+   if(view==null){source.sendFailure(Component.literal("Move operation NOT_RETAINED"));return 0;}
+    source.sendSuccess(()->Component.literal(MoveOperationHistory.describe(view)),false);return 1;
  }
  /** Bounded group spawn; no stacking, forcing chunks, or fabricated successes. */
  /** Disposable-world research initializer; no world editing or automatic task completion. */
