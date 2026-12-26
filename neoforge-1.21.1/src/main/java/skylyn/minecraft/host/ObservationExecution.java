@@ -5,8 +5,13 @@ import net.minecraft.server.level.ServerLevel;
 import skylyn.minecraft.core.*;
 /** One-shot operator diagnostic, not autonomous delegation. */
 final class ObservationExecution {
+ static final String REJECTED="REJECTED";
+ /** Generic receipt for actor-shape/level rejection; no entity or dimension detail is exposed. */
+ static String earlyRejectionReceipt(Object entity,ServerLevel sourceLevel){
+  return !(entity instanceof SkyLynMod.Actor actor)||actor.level()!=sourceLevel?REJECTED:null;
+ }
  static String run(SkyLynMod.Actor actor,ServerLevel level,BlockPos pos,boolean operator){
-  if(!operator||actor.level()!=level||!actor.isAlive())return "REJECTED";
+  if(!operator||actor.level()!=level||!actor.isAlive())return REJECTED;
   long now=level.getGameTime();
   var scope=new Knowledge.Scope("diagnostic",level.dimension().location().toString(),actor.getUUID(),0);
   String target=scope.world()+":"+pos.getX()+","+pos.getY()+","+pos.getZ();

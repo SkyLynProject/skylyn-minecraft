@@ -164,7 +164,10 @@ public final class SkyLynMod {
      })))
      .then(Commands.literal("observe_block").then(Commands.argument("actor",EntityArgument.entity())
        .then(Commands.argument("target",BlockPosArgument.blockPos()).executes(c->{
-         if(!(EntityArgument.getEntity(c,"actor") instanceof Actor a)||a.level()!=c.getSource().getLevel())return 0;
+         var candidate=EntityArgument.getEntity(c,"actor");
+         var rejection=ObservationExecution.earlyRejectionReceipt(candidate,c.getSource().getLevel());
+         if(rejection!=null){c.getSource().sendFailure(Component.literal(rejection));return 0;}
+         var a=(Actor)candidate;
          var result=ObservationExecution.run(a,c.getSource().getLevel(),BlockPosArgument.getLoadedBlockPos(c,"target"),c.getSource().hasPermission(2));
          c.getSource().sendSuccess(()->Component.literal(result),false);
          return ObservationExecution.commandResult(result);
