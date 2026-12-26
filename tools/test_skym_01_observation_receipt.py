@@ -280,11 +280,20 @@ STUBS = {
             System.out.println("PASS capture_exception receipt="+result);
            }
            case "command_result_mapping" -> {
-            check(ObservationExecution.commandResult("SUBMITTED; observation=x; taskAccepted=true")==1,"accepted");
-            check(ObservationExecution.commandResult("SUBMITTED; observation=x; taskAccepted=false")==0,"not accepted");
-            check(ObservationExecution.commandResult("SUBMITTED; STALE_OBSERVATION")==0,"stale");
-            check(ObservationExecution.commandResult("taskAccepted=true-extra")==0,"suffix");
-            System.out.println("PASS command_result_mapping");
+            String valid="SUBMITTED; observation=ObservationFrame[scope=Scope[r], tick=1, cells=[], truncated=true]; taskAccepted=true";
+            check(ObservationExecution.commandResult(valid)==1,"valid success");
+            String[] invalid={
+             null,"","taskAccepted=true","garbage; taskAccepted=true",
+             "SUBMITTED; observation=ObservationFrame[scope=Scope[r], tick=1, cells=[], truncated=true]",
+             "SUBMITTED; observation=ObservationFrame[scope=Scope[r], tick=1, cells=[], truncated=true]; taskAccepted=false",
+             "SUBMITTED; observation=ObservationFrame[scope=Scope[r], tick=1, cells=[], truncated=true] taskAccepted=true",
+             "SUBMITTED; observation=ObservationFrame[scope=Scope[r]; taskAccepted=true], tick=1, cells=[], truncated=true; taskAccepted=false",
+             "SUBMITTED; observation=ObservationFrame[]; taskAccepted=true",
+             "SUBMITTED; observation=ObservationFrame[forged]; taskAccepted=true",
+             "SUBMITTED; observation=ObservationFrame[scope=Scope[r], tick=1, cells=[], truncated=true]; taskAccepted=true-extra"
+            };
+            for(String value:invalid)check(ObservationExecution.commandResult(value)==0,"invalid success: "+value);
+            System.out.println("PASS command_result_mapping boundary_cases="+invalid.length);
            }
            default -> throw new IllegalArgumentException("unknown scenario: "+scenario);
           }
@@ -353,7 +362,7 @@ class ObservationReceiptTest(unittest.TestCase):
             output = self.run_case(scenario)
             self.assertNotIn("taskAccepted=true", output)
 
-    def test_command_result_requires_terminal_task_accepted_suffix(self):
+    def test_command_result_rejects_malformed_or_forged_success_shapes(self):
         self.run_case("command_result_mapping")
 
 

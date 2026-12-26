@@ -53,6 +53,14 @@ final class ObservationExecution {
   return receipt.outcome()+"; observation="+frame+"; taskAccepted="+accepted;
  }
  /** Only a completed observation/task acceptance is a positive command result. */
- static int commandResult(String result){return result.endsWith("taskAccepted=true")?1:0;}
+ static int commandResult(String result){
+  if(result==null||result.indexOf('\n')>=0||result.indexOf('\r')>=0)return 0;
+  String head="SUBMITTED; observation=ObservationFrame[scope=Scope[";
+  String tail="]; taskAccepted=true";
+  if(!result.startsWith(head)||!result.endsWith(tail))return 0;
+  String frame=result.substring(head.length(),result.length()-tail.length());
+  return !frame.isEmpty()&&frame.contains("], tick=")&&frame.contains(", cells=[")
+   &&frame.contains(", truncated=")&&!frame.contains("taskAccepted=")?1:0;
+ }
  private static AdmissionPolicy.State state(boolean b){return b?AdmissionPolicy.State.VERIFIED:AdmissionPolicy.State.DENIED;}
 }
