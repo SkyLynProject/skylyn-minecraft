@@ -246,7 +246,7 @@ final class SettlementSession {
        }
      }
    }
-   group.facilityTasks=facilityTaskHistory.computeIfAbsent(group.id,key->new FacilityCommitment());group.planDirty=true;group.preparationsDirty=true;workers.put(a.getUUID(),w);a.autonomous=true;move.setBoundary(a,p->inside(w,p)&&!TemporarySupportSession.foreignColumn(l,p,a.getUUID()));
+   group.facilityTasks=facilityTaskHistory.computeIfAbsent(group.id,key->new FacilityCommitment());group.planDirty=true;group.preparationsDirty=true;workers.put(a.getUUID(),w);a.autonomous=true;move.setBoundary(a,p->inside(w,p)&&!TemporarySupportSession.foreignColumn(l,p,a.getUUID()),p->insideSafe(w,p),w.home);
    if(!group.cx0&&group.sponsor!=null&&group.memoryKey==null){
      var anchor=group.memoryAnchor==null?group.anchor:group.memoryAnchor;
      try{
@@ -617,6 +617,7 @@ final class SettlementSession {
  String status(SkyLynMod.Actor a){var w=workers.get(a.getUUID());return w==null?"no production lease":"group="+w.group.id+" profile="+w.group.profile+" mission="+w.group.commitments.current(a.getUUID()).map(m->m.goal().key()+" "+m.progress()+"/"+m.goal().quantity()).orElse("guard")+" phase="+w.phase+" action="+a.visualAction()+" task="+(w.task==null?"none":w.task.id()+" "+w.task.offer().identity())+" observed="+w.resources.size()+" shared_observed="+w.group.resources.size()+" roads="+w.group.traffic.size()+" warehouses="+w.warehouses.size()+" aid="+(w.group.aidRequest==null?"none":w.group.aidRequest.state()+":"+w.group.aidRequest.remaining())+" farm="+w.group.farm.planted()+"/"+w.group.desiredPlots+" movement="+move.diagnostic(a)+" until="+w.expires;}
  private static boolean live(Worker w){var a=w.actor;var l=w.level;return !w.revoked&&a.autonomous&&a.isAlive()&&!a.isRemoved()&&!a.isPassenger()&&a.level()==l&&l.getEntity(a.getUUID())==a&&l.getGameTime()<=w.expires;}
  private static boolean inside(Worker w,BlockPos p){return Math.abs(p.getX()-w.home.getX())<=w.group.workRadius&&Math.abs(p.getZ()-w.home.getZ())<=w.group.workRadius&&p.getY()-w.home.getY()<=ABOVE&&w.home.getY()-p.getY()<=BELOW;}
+ private static boolean insideSafe(Worker w,BlockPos p){return BoundarySafety.safe(c->inside(w,pos(c)),new VoxelTerrain.Cell(p.getX(),p.getY(),p.getZ()));}
  private static boolean known(Worker w,BlockPos p){return inside(w,p)&&!w.level.isOutsideBuildHeight(p)&&w.level.hasChunkAt(p)&&w.level.getWorldBorder().isWithinBounds(p);}
  /** Explicit selected region is necessary but not sufficient. Buffer known human edits and recheck every mutation. */
  private static boolean land(Worker w,BlockPos p){
@@ -793,7 +794,7 @@ final class SettlementSession {
        revoke(w.actor);continue;
      }
      if(!inside(w,w.actor.blockPosition())){
-       report(w,"CONTROL_BOUNDARY_LOST","home="+w.home.toShortString()+" radius="+w.group.workRadius+" actual="+w.actor.blockPosition().toShortString()+" phase="+w.phase);
+       report(w,"CONTROL_BOUNDARY_LOST","home="+w.home.toShortString()+" radius="+w.group.workRadius+" actual="+w.actor.blockPosition().toShortString()+" phase="+w.phase+" "+move.boundaryTrace(w.actor));
        revoke(w.actor,"WORK_BOUNDARY_LOST");continue;
      }
      if(w.group.irrigationWindow!=null&&!w.group.irrigationWindow.live(w.level.getGameTime()))clearIrrigationOpportunity(w,"hard_expiry");

@@ -37,7 +37,8 @@ final class MoveSession implements AutoCloseable {
  Scan scan;int fullScanWaits;Future<VoxelSearch.Answer> future;RouteContinuation.Ticket ticket;boolean fullScanPlan,lookaheadPlan;
  BlockPos stepOrigin,step;long stepDeadline,waitSince=-1,lastProgressTick,nextLookaheadTick,lastMotionTick;double bestStepDistance;
  String reservedCell;int uninterruptedTransitions,peerWaits,driveTicks,waitTicks,scanTicks,searchTicks,peerWaitTicks,otherWaitTicks,cachePlans,lookaheadPlans,lookaheadAccepted,scannedCells;
- double traveled;Vec3 lastPosition,lastMotionPosition;boolean shortcutChecked,cacheAttempted;
+ double traveled;Vec3 lastPosition,lastMotionPosition;boolean shortcutChecked,cacheAttempted,boundaryNear,boundaryNearLogged;
+ BlockPos lastBoundaryStep;Vec3 lastBoundaryVelocity;
  final ArrayDeque<Cell> route=new ArrayDeque<>();final Set<Cell> visitedWaypoints=new HashSet<>();
  Cell pendingWaypoint,lookaheadAttempted;int failures;
  Job(SkyLynMod.Actor a,ServerLevel l,BlockPos p,UUID ignored,long t,NavigationEvidence memory,PlayerMoveAuthority.Grant playerGrant){
@@ -60,10 +61,26 @@ final class MoveSession implements AutoCloseable {
  private final PlayerMoveAuthority moveAuthority;private final MoveOperationHistory operations=new MoveOperationHistory();
  private final java.util.function.Predicate<SkyLynMod.Actor> playerMoveIdle;
  private final LinkedHashMap<UUID,Cache> caches=new LinkedHashMap<>();
- private final Map<UUID,java.util.function.Predicate<BlockPos>> boundaries=new HashMap<>();
- void setBoundary(SkyLynMod.Actor actor,java.util.function.Predicate<BlockPos> boundary){boundaries.put(actor.getUUID(),Objects.requireNonNull(boundary));}
+ private record Boundary(java.util.function.Predicate<BlockPos> admitted,java.util.function.Predicate<BlockPos> safe,BlockPos home){}
+ private final Map<UUID,Boundary> boundaries=new HashMap<>();
+ void setBoundary(SkyLynMod.Actor actor,java.util.function.Predicate<BlockPos> boundary,java.util.function.Predicate<BlockPos> safe,BlockPos home){boundaries.put(actor.getUUID(),new Boundary(Objects.requireNonNull(boundary),Objects.requireNonNull(safe),Objects.requireNonNull(home).immutable()));}
  void clearBoundary(SkyLynMod.Actor actor){boundaries.remove(actor.getUUID());caches.remove(actor.getUUID());}
- private boolean admitted(SkyLynMod.Actor actor,BlockPos p){var boundary=boundaries.get(actor.getUUID());return boundary==null||boundary.test(p);}
+ private boolean admitted(SkyLynMod.Actor actor,BlockPos p){var boundary=boundaries.get(actor.getUUID());return boundary==null||boundary.admitted().test(p);}
+ private boolean safeAdmitted(SkyLynMod.Actor actor,BlockPos p){var b=boundaries.get(actor.getUUID());return b==null||b.admitted().test(p)&&b.safe().test(p);}
+ private boolean recoveryStep(SkyLynMod.Actor actor,BlockPos anchor,BlockPos p){
+   if(!admitted(actor,p))return false;
+   if(safeAdmitted(actor,p))return true;
+   var b=boundaries.get(actor.getUUID());
+   return b!=null&&!safeAdmitted(actor,anchor)&&BoundarySafety.inward(cell(anchor),cell(p),cell(b.home()));
+ }
+ private boolean planAllowed(SkyLynMod.Actor actor,BlockPos anchor,BlockPos p){
+   return admitted(actor,p)&&(p.equals(anchor)||recoveryStep(actor,anchor,p));
+ }
+ private boolean newTargetAllowed(SkyLynMod.Actor actor,BlockPos p){
+   if(!safeAdmitted(actor,p))return false;
+   var b=boundaries.get(actor.getUUID());
+   return b==null||safeAdmitted(actor,actor.blockPosition())||BoundarySafety.inward(cell(actor.blockPosition()),cell(p),cell(b.home()));
+ }
  private final Map<UUID,String> statuses=new HashMap<>();private final ContinuousRoute.Reservations transit=new ContinuousRoute.Reservations();private long tick;
  private final FairWork quickWork=new FairWork(),scanWork=new FairWork(),refreshWork=new FairWork(),lookaheadWork=new FairWork(),pollWork=new FairWork();
  MoveSession(ThreadPoolExecutor pool,PlayerMoveAuthority moveAuthority,java.util.function.Predicate<SkyLynMod.Actor> playerMoveIdle){worker=Objects.requireNonNull(pool);this.moveAuthority=Objects.requireNonNull(moveAuthority);this.playerMoveIdle=Objects.requireNonNull(playerMoveIdle);}
@@ -84,7 +101,7 @@ final class MoveSession implements AutoCloseable {
    var grant=moveAuthority.current(actor.getUUID(),player.getUUID());
    if(grant==null||!moveAuthority.attach(actor.getUUID(),actor.moveIncarnation)||!moveAuthority.isBound(grant,actor.moveIncarnation))return PlayerMoveAdmission.refused("NOT_AUTHORIZED_FOR_THIS_ACTOR");
    if(active(actor)||!playerMoveIdle.test(actor))return PlayerMoveAdmission.refused("ACTOR_HAS_OTHER_SKYLYN_CONTROL_OR_JOB");
-   if(!supported(actor.blockPosition(),target)||!admitted(actor,target))return PlayerMoveAdmission.refused("TARGET_OUTSIDE_SUPPORTED_MOVE_SCOPE");
+   if(!supported(actor.blockPosition(),target)||!newTargetAllowed(actor,target))return PlayerMoveAdmission.refused("TARGET_OUTSIDE_SUPPORTED_MOVE_SCOPE");
    // The command handler and tick run on the server thread.  This final identity
    // check closes any re-entrant path that could change the grant during admission.
    if(!moveAuthority.isCurrent(grant)||!moveAuthority.isBound(grant,actor.moveIncarnation))return PlayerMoveAdmission.refused("NOT_AUTHORIZED_FOR_THIS_ACTOR");
@@ -110,6 +127,13 @@ final class MoveSession implements AutoCloseable {
  String status(SkyLynMod.Actor a){return active(a)?"ACTIVE":statuses.getOrDefault(a.getUUID(),"IDLE");}
  String diagnostic(SkyLynMod.Actor a){var j=jobs.get(a.getUUID());return j==null?status(a):
     "target="+j.target.toShortString()+" phase="+(j.step!=null?"DRIVE":j.waitSince>=0?"PEER_WAIT":j.future!=null?"SEARCH":j.route.isEmpty()?"OBSERVE":"ROUTE")+" edges="+j.route.size()+" continuous="+j.uninterruptedTransitions+" retries="+j.failures+" peer_waits="+j.peerWaits;}
+ /** Low-volume boundary-lost diagnostic only; never an authority or threshold input. */
+ String boundaryTrace(SkyLynMod.Actor a){
+   var j=jobs.get(a.getUUID());var d=a.getDeltaMovement();
+   if(j==null)return "move_trace=none velocity="+d+" ground="+a.onGround();
+   return "move_target="+j.target.toShortString()+" move_step="+(j.step==null?"none":j.step.toShortString())+" move_origin="+(j.stepOrigin==null?"none":j.stepOrigin.toShortString())+" move_edges="+j.route.size()+" boundary_near="+j.boundaryNear+" last_near_step="+(j.lastBoundaryStep==null?"none":j.lastBoundaryStep.toShortString())+" last_near_velocity="+(j.lastBoundaryVelocity==null?"none":j.lastBoundaryVelocity)+" last_position="+(j.lastPosition==null?"none":j.lastPosition)+" velocity="+d+" ground="+a.onGround();
+ }
+
  private static Cell cell(BlockPos p){return new Cell(p.getX(),p.getY(),p.getZ());}
  private static BlockPos pos(Cell c){return new BlockPos(c.x(),c.y(),c.z());}
  private static boolean known(ServerLevel l,BlockPos p){return !l.isOutsideBuildHeight(p)&&l.hasChunkAt(p)&&l.getWorldBorder().isWithinBounds(p);}
@@ -248,7 +272,7 @@ final class MoveSession implements AutoCloseable {
      var accepted=new ArrayList<Cell>();
      for(int i=1;i<path.size();i++){
        var a=pos(path.get(i-1));var b=pos(path.get(i));
-       if(!admitted(j.actor,b)||!geometry(j.level,a,b,j.actor)||!visibleCell(j.actor,j.level,b)||!visibleCell(j.actor,j.level,b.above())||!threatSafeEdge(a,b,threats)||peerBlocked(j,b)||j.visitedWaypoints.contains(path.get(i)))break;
+       if(!planAllowed(j.actor,pos(start),b)||!geometry(j.level,a,b,j.actor)||!visibleCell(j.actor,j.level,b)||!visibleCell(j.actor,j.level,b.above())||!threatSafeEdge(a,b,threats)||peerBlocked(j,b)||j.visitedWaypoints.contains(path.get(i)))break;
        accepted.add(path.get(i));
      }
      if(accepted.size()>best.size())best=List.copyOf(accepted);
@@ -273,7 +297,7 @@ final class MoveSession implements AutoCloseable {
    var advice=LocalRouteAdvisor.plan(from,goal,96,7,excluded,(a,b)->{
      if(excluded.contains(b)&&!b.equals(goal))return false;
      var p=pos(a);var q=pos(b);
-     if(!admitted(j.actor,q)||j.actor.blockPosition().distSqr(q)>SENSOR_RADIUS*SENSOR_RADIUS||!geometry(j.level,p,q,j.actor)||!threatSafeEdge(p,q,threats))return false;
+     if(!planAllowed(j.actor,pos(from),q)||j.actor.blockPosition().distSqr(q)>SENSOR_RADIUS*SENSOR_RADIUS||!geometry(j.level,p,q,j.actor)||!threatSafeEdge(p,q,threats))return false;
      if(!visible.computeIfAbsent(q,x->visibleCell(j.actor,j.level,x))||!visible.computeIfAbsent(q.above(),x->visibleCell(j.actor,j.level,x)))return false;
      return !occupied.computeIfAbsent(q,x->peerBlocked(j,x));
    });
@@ -293,7 +317,7 @@ final class MoveSession implements AutoCloseable {
    if(submit(j,endpoint,true,false)){j.lookaheadAttempted=endpoint;j.lookaheadPlans++;}
  }
  boolean destinationAvailable(SkyLynMod.Actor a,BlockPos p){
-   if(!(a.level() instanceof ServerLevel l)||!admitted(a,p))return false;
+   if(!(a.level() instanceof ServerLevel l)||!newTargetAllowed(a,p))return false;
    if(!transit.free(l.dimension().location()+":"+p.asLong(),a.getUUID(),tick))return false;
    for(var j:jobs.values())if(j.actor!=a&&j.level==l&&j.target.equals(p))return false;
    return l.getEntitiesOfClass(SkyLynMod.Actor.class,new net.minecraft.world.phys.AABB(p),peer->peer!=a&&peer.isAlive()).isEmpty();
@@ -303,7 +327,7 @@ final class MoveSession implements AutoCloseable {
    if(!playerJobCurrent(j))return false;
    if(j.route.isEmpty()||!j.actor.onGround())return false;
    var from=j.actor.blockPosition();var next=pos(j.route.peekFirst());
-   if(!admitted(j.actor,next)){finish(j,"OUTSIDE_SCOPE");return false;}
+   if(!planAllowed(j.actor,from,next)){finish(j,"OUTSIDE_SCOPE");return false;}
    var checked=edge(j.level,from,next,j.actor,j.ignoredThreat);
    if(checked==EdgeCheck.THREAT_DENSITY_LIMIT){finish(j,"THREAT_DENSITY_LIMIT");return false;}
    if(checked!=EdgeCheck.CLEAR){retry(j);return false;}
@@ -321,7 +345,7 @@ final class MoveSession implements AutoCloseable {
    return true;
  }
  private Job createJob(SkyLynMod.Actor actor,ServerLevel level,BlockPos target,UUID ignoredThreat,PlayerMoveAuthority.Grant playerGrant){
-   if(!admitted(actor,target)){statuses.put(actor.getUUID(),"OUTSIDE_SCOPE");return null;}
+   if(!newTargetAllowed(actor,target)){statuses.put(actor.getUUID(),"OUTSIDE_SCOPE");return null;}
    if(!supported(actor.blockPosition(),target)){statuses.put(actor.getUUID(),"UNSUPPORTED_RANGE");return null;}
    if(playerGrant!=null&&!operations.canBegin(actor.getUUID()))return null;
    var id=actor.getUUID();var cache=caches.get(id);
@@ -472,17 +496,22 @@ final class MoveSession implements AutoCloseable {
    var from=cell(j.stepOrigin);var to=cell(j.step);var next=j.route.peekFirst();
    // Sprint only on confirmed straight level runs, never during tactical approaches.
    boolean sprintAllowed=j.ignoredThreat==null&&j.actor.hunger>=12&&j.actor.getHealth()>=j.actor.getMaxHealth()*.65f
-       &&next!=null&&admitted(j.actor,pos(next))&&edge(j.level,j.step,pos(next),j.actor,j.ignoredThreat)==EdgeCheck.CLEAR&&!peerBlocked(j,pos(next));
+       &&next!=null&&planAllowed(j.actor,j.step,pos(next))&&edge(j.level,j.step,pos(next),j.actor,j.ignoredThreat)==EdgeCheck.CLEAR&&!peerBlocked(j,pos(next));
    // Use cautious native gait near a scoped movement boundary. This
    // does not extend the boundary or assert that physics cannot carry the actor out.
    boolean boundaryNear=false;
    if(boundaries.containsKey(j.actor.getUUID())){
      for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++){
-       if(!admitted(j.actor,j.step.offset(dx,0,dz)))boundaryNear=true;
+       if(!safeAdmitted(j.actor,j.step.offset(dx,0,dz)))boundaryNear=true;
      }
      var delta=j.actor.getDeltaMovement();
      var predicted=BlockPos.containing(j.actor.getX()+delta.x*2,j.actor.getY(),j.actor.getZ()+delta.z*2);
-     if(!admitted(j.actor,predicted))boundaryNear=true;
+     if(!safeAdmitted(j.actor,predicted))boundaryNear=true;
+   }
+   j.boundaryNear=boundaryNear;
+   if(boundaryNear){
+     j.lastBoundaryStep=j.step;j.lastBoundaryVelocity=j.actor.getDeltaMovement();
+     if(!j.boundaryNearLogged){j.boundaryNearLogged=true;SkyLynMod.LOG.info("SKYLYN_MOVE_BOUNDARY_NEAR tick={} actor={} target={} step={} origin={} pos={} velocity={} ground={} route={}",tick,j.actor.getUUID(),j.target.toShortString(),j.step.toShortString(),j.stepOrigin.toShortString(),j.actor.position(),j.actor.getDeltaMovement(),j.actor.onGround(),j.route.size());}
    }
    var gait=boundaryNear?MovementCost.Gait.CAUTIOUS:MovementCost.gait(from,to,next,j.actor.onGround(),j.actor.isOnFire()||j.actor.isInWater(),sprintAllowed);
    if(j.actor.isSprinting()!=(gait==MovementCost.Gait.SPRINT))j.actor.setSprinting(gait==MovementCost.Gait.SPRINT);
@@ -529,7 +558,7 @@ final class MoveSession implements AutoCloseable {
    var occupied=new HashSet<Cell>();
    for(var peer:j.level.getEntitiesOfClass(SkyLynMod.Actor.class,j.actor.getBoundingBox().inflate(SENSOR_RADIUS),a->a!=j.actor&&a.isAlive()))occupied.add(cell(peer.blockPosition()));
    // Do not treat an active reservation as reusable standing evidence.
-   return j.memory.snapshot(tick,anchor,12,c->admitted(j.actor,pos(c))&&known(j.level,pos(c)),occupied,threats);
+   return j.memory.snapshot(tick,anchor,12,c->planAllowed(j.actor,pos(anchor),pos(c))&&known(j.level,pos(c)),occupied,threats);
  }
  private boolean submit(Job j,Cell anchor,boolean lookahead,boolean fullScan){
    if(j.future!=null)return false;
@@ -642,7 +671,7 @@ final class MoveSession implements AutoCloseable {
      }
      if(centered(j,j.target)||j.step==null&&j.actor.onGround()&&j.actor.blockPosition().equals(j.target)){finish(j,"ARRIVED");continue;}
      if(j.step!=null){
-       if(!admitted(j.actor,j.step)){finish(j,"OUTSIDE_SCOPE");continue;}
+       if(!planAllowed(j.actor,j.actor.blockPosition(),j.step)){finish(j,"OUTSIDE_SCOPE");continue;}
        var next=j.route.peekFirst();
        boolean reached=ContinuousRoute.advance(cell(j.stepOrigin),cell(j.step),next,cell(j.actor.blockPosition()),j.actor.onGround(),centered(j,j.step));
        if(reached){
