@@ -32,7 +32,25 @@ final class TestFixtureCommands {
     dispatcher.register(Commands.literal("skylyn_testfixture")
       .requires(s->s.hasPermission(2))
       .then(Commands.literal("probe").executes(TestFixtureCommands::probe))
-      .then(Commands.literal("fakeplayer").executes(TestFixtureCommands::fakeplayer)));
+      .then(Commands.literal("fakeplayer").executes(TestFixtureCommands::fakeplayer))
+      .then(Commands.literal("preseedplot").then(Commands.argument("target",
+        net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos()).executes(TestFixtureCommands::preseedPlot)))
+      .then(Commands.literal("clearwater").executes(TestFixtureCommands::clearWater)));
+  }
+
+  private static int preseedPlot(CommandContext<CommandSourceStack> ctx) throws com.mojang.brigadier.exceptions.CommandSyntaxException{
+    var settlement=SkyLynMod.testFixtureSettlement();
+    var pos=net.minecraft.commands.arguments.coordinates.BlockPosArgument.getLoadedBlockPos(ctx,"target");
+    boolean ok=settlement!=null&&settlement.testFixturePreseedPlot(pos);
+    LOG.info("SKYLYN_TESTFIXTURE preseedplot pos={} ok={}",pos.toShortString(),ok);
+    return ok?1:0;
+  }
+
+  private static int clearWater(CommandContext<CommandSourceStack> ctx){
+    var settlement=SkyLynMod.testFixtureSettlement();
+    boolean ok=settlement!=null&&settlement.testFixtureClearWater();
+    LOG.info("SKYLYN_TESTFIXTURE clearwater ok={}",ok);
+    return ok?1:0;
   }
 
   private static int probe(CommandContext<CommandSourceStack> ctx){

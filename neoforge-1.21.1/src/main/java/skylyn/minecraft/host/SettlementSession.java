@@ -140,7 +140,22 @@ final class SettlementSession {
    for(var e:organization.entries())for(var t:e.tasks())
      if(e.current().containsValue(t.id())&&(t.state()==FacilityCommitment.State.UNCERTAIN||t.state()==FacilityCommitment.State.ACTIVE))
        recoveryFences.computeIfAbsent(t.site(),k->new HashSet<>()).add(e.key().group());
+  }
+ /** Test-only G2-A8P precondition. Called only via skylyn_testfixture while -Dskylyn.testfixture=true. */
+ boolean testFixturePreseedPlot(BlockPos crop){
+   for(var w:workers.values())if(live(w)){
+     if(!w.level.getBlockState(crop).isAir()||!w.level.getBlockState(crop.below()).is(Blocks.FARMLAND))return false;
+     if(!w.group.farm.prepare(crop.immutable(),w.level.getGameTime(),true))return false;
+     w.group.planDirty=true;return true;
+   }
+   return false;
  }
+  boolean testFixtureClearWater(){
+    for(var w:workers.values())if(live(w)){
+      w.group.water.clear();w.group.planDirty=true;return true;
+    }
+    return false;
+  }
  /** Live OA is sampled on the server thread. Never uses a saved snapshot
   * to restore an inventory, native capability or execution lease. */
  private OrganizationKnowledge.Assets observeAssets(Worker w){

@@ -23,6 +23,7 @@ public final class SkyLynMod {
  public static final DeferredRegister<EntityType<?>> TYPES=DeferredRegister.create(Registries.ENTITY_TYPE,"skylyn_minecraft");
  public static final java.util.function.Supplier<EntityType<Actor>> ACTOR=TYPES.register("actor",()->EntityType.Builder.of(Actor::new,MobCategory.MISC).sized(0.6f,1.8f).build("skylyn_minecraft:actor"));
  private static SkyLynMod instance;
+ static SettlementSession testFixtureSettlement(){return instance==null?null:instance.settlement;}
  private MoveSession session;
  private PlayerMoveAuthority moveAuthority;
  private MaintenanceSession maintenance;
