@@ -156,6 +156,12 @@ def analyze(lines):
         if event=="L2_DISTRICT":
             kind=re.search(r"\bkind=(\w+)",detail)
             if kind:districts["established_"+kind.group(1)]+=1
+        if event=="L2_FACILITY_SITE_RELEASED":
+            match=re.search(r"\brole=(\S+) site=(.*?) reason=",detail)
+            if match:
+                role,site=match.groups();key=(groups.get(actor,actor),role)
+                if facility_plans.get(key)==site:
+                    del facility_plans[key];districts["released_slots"]+=1
         if event=="L2_FACILITY_SITE" and "source=portfolio_plan" in detail:
             match=re.search(r"\brole=(\S+) site=(.*?) source=portfolio_plan",detail)
             if match:

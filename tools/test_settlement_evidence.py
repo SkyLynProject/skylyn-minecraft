@@ -61,3 +61,39 @@ class MineCellReceiptTest(unittest.TestCase):
         r=analyze([self.mine("1/9",1),self.mine("2/9",2),self.mine("3/9",2)])
         self.assertEqual(r["diagnostic_error_count"],1)
         self.assertEqual(r["mine_project_receipts"]["observed_cell_removals"],2)
+
+class FacilityPlanReleaseTest(unittest.TestCase):
+    @staticmethod
+    def site(role, site, actor="abc"):
+        return work("L2_FACILITY_SITE",f"role={role} site={site} source=portfolio_plan district=WORKSHOP",actor=actor)
+
+    @staticmethod
+    def released(role, site, actor="abc"):
+        return work("L2_FACILITY_SITE_RELEASED",f"role={role} site={site} reason=actual_access_conflict physical_write=false",actor=actor)
+
+    def test_release_then_replan_is_not_changed_stable_site(self):
+        rows=[work("REGISTER","group=g"),self.site("furnace","-2, 64, 287"),
+              self.released("furnace","-2, 64, 287"),self.site("furnace","2, 64, 287")]
+        r=analyze(rows)
+        self.assertEqual(r["diagnostic_error_count"],0,r["diagnostic_errors"])
+        self.assertEqual(r["district_receipts"]["planned_slots"],2)
+        self.assertEqual(r["district_receipts"]["released_slots"],1)
+
+    def test_unreleased_change_still_fails(self):
+        r=analyze([work("REGISTER","group=g"),self.site("furnace","-2, 64, 287"),self.site("furnace","2, 64, 287")])
+        self.assertEqual(r["diagnostic_errors"],["changed stable facility site"])
+
+    def test_released_site_cannot_overlap_another_active_role(self):
+        rows=[work("REGISTER","group=g"),self.site("table","2, 64, 287"),self.site("furnace","-2, 64, 287"),
+              self.released("furnace","-2, 64, 287"),self.site("furnace","2, 64, 287")]
+        r=analyze(rows)
+        self.assertEqual(r["diagnostic_errors"],["overlapping facility sites"])
+
+    def test_release_requires_same_group_and_planned_site(self):
+        rows=[work("REGISTER","group=g"),self.site("furnace","-2, 64, 287"),
+              self.released("furnace","-2, 64, 287",actor="other"),self.site("furnace","2, 64, 287")]
+        self.assertEqual(analyze(rows)["diagnostic_errors"],["changed stable facility site"])
+        rows=[work("REGISTER","group=g"),self.site("furnace","-2, 64, 287"),
+              self.released("furnace","9, 64, 287"),self.site("furnace","2, 64, 287")]
+        self.assertEqual(analyze(rows)["diagnostic_errors"],["changed stable facility site"])
+
