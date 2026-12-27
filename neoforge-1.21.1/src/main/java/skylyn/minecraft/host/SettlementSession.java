@@ -5346,35 +5346,83 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    return true;
  }
  private String dropClaim(Worker w,UUID id){return w.level.dimension().location()+":drop:"+id;}
+ // Stone-B reads the actual evaluated branch. No additional permission checks or task mutations.
+ private void traceRecoveryDrop(Worker w,UUID drop,int observed,String observedItem,String reason){
+   if(!StoneFlowTrace.enabled())return;
+   try{
+     StoneFlowTrace.emit(w.actor,"RECOVERY_DROP","task",w.task.id(),"mining_process",w.miningProcess.snapshot().id(),
+       "drop",drop,"quantity",observed,"item",observedItem,"expected_item",w.selected.item(),"reason",reason,
+       "admitted_quantity",reason.equals("RECOVERY_ADDED")?w.recovery.pending().getOrDefault(drop,0):0);
+   }catch(RuntimeException ex){StoneFlowTrace.error("RECOVERY_DROP",ex);}
+ }
  private void observeNewResourceDrops(Worker w){
    if(forestryLive(w)&&!mine.hasDropObservation(w.actor,w.miningProcess))w.group.forestryProjects.uncertain(w.forestryBinding);
-   for(var entry:mine.observedDropQuantities(w.actor,w.miningProcess).entrySet()){
+   var observed=mine.observedDropQuantities(w.actor,w.miningProcess);
+   if(StoneFlowTrace.enabled())try{
+     StoneFlowTrace.emit(w.actor,"RECOVERY_SCAN","task",w.task.id(),"mining_process",w.miningProcess.snapshot().id(),
+       "expected_item",w.selected.item(),"has_observation",mine.hasDropObservation(w.actor,w.miningProcess),"counts",observed,
+       "task_role",mineTask(w.selected)?"MINE_PROJECT":terrainTask(w.selected)?"TERRAIN_STOCK":"ORDINARY_RESOURCE",
+       "target",w.selected.offer().target());
+   }catch(RuntimeException ex){StoneFlowTrace.error("RECOVERY_SCAN",ex);}
+   for(var entry:observed.entrySet()){
      var id=entry.getKey();var entity=w.level.getEntity(id);
      if(!(entity instanceof ItemEntity e)||!e.isAlive()){
-       if(forestryLive(w))w.group.forestryProjects.uncertain(w.forestryBinding);continue;
+       if(forestryLive(w))w.group.forestryProjects.uncertain(w.forestryBinding);
+       traceRecoveryDrop(w,id,entry.getValue(),null,"ENTITY_ABSENT");continue;
      }
-     if(!item(e.getItem()).equals(w.selected.item()))continue;
+     var observedItem=item(e.getItem());
+     if(!observedItem.equals(w.selected.item())){traceRecoveryDrop(w,id,entry.getValue(),observedItem,"ITEM_MISMATCH");continue;}
      if(forestryLive(w))w.group.forestryProjects.drop(w.forestryBinding,id,entry.getValue(),false);
-     if(!e.getItem().getComponentsPatch().isEmpty()||!baseLand(w,e.blockPosition())||!PickupSession.unrestricted(e))continue;
-     if(!ledger.reserveDrop(w.task,dropClaim(w,id)))continue;
-     if(w.recovery.add(id,entry.getValue()))w.resourceDrops.add(id);
+     if(!e.getItem().getComponentsPatch().isEmpty()){traceRecoveryDrop(w,id,entry.getValue(),observedItem,"COMPONENT_RESTRICTED");continue;}
+     if(!baseLand(w,e.blockPosition())){traceRecoveryDrop(w,id,entry.getValue(),observedItem,"LAND_DENIED");continue;}
+     if(!PickupSession.unrestricted(e)){traceRecoveryDrop(w,id,entry.getValue(),observedItem,"OWNER_RESTRICTED");continue;}
+     if(!ledger.reserveDrop(w.task,dropClaim(w,id))){traceRecoveryDrop(w,id,entry.getValue(),observedItem,"RESERVATION_DENIED");continue;}
+     if(w.recovery.add(id,entry.getValue())){
+       w.resourceDrops.add(id);traceRecoveryDrop(w,id,entry.getValue(),observedItem,"RECOVERY_ADDED");
+     }else traceRecoveryDrop(w,id,entry.getValue(),observedItem,"RECOVERY_NOT_ADDED");
    }
+ }
+ private void traceRecoveryCandidate(Worker w,UUID id,int pending,int cap,String reason,boolean resume){
+   if(!StoneFlowTrace.enabled())return;
+   try{
+     if(StoneFlowTrace.stoneItem(w.selected.item()))
+       StoneFlowTrace.emit(w.actor,"SLICE_CANDIDATE","task",w.task.id(),"item",w.selected.item(),
+         "drop",id,"pending",pending,"cap",cap,"reason",reason,"resume",resume);
+   }catch(RuntimeException ex){StoneFlowTrace.error("SLICE_CANDIDATE",ex);}
+ }
+ private void traceRecoverySlice(Worker w,Map<UUID,Integer> caps,boolean resume,CapabilityProcess process){
+   if(!StoneFlowTrace.enabled())return;
+   try{
+     if(StoneFlowTrace.stoneItem(w.selected.item()))
+       StoneFlowTrace.emit(w.actor,"RECOVERY_SLICE","task",w.task.id(),"pickup_process",process==null?null:process.snapshot().id(),
+         "item",w.selected.item(),"requested",w.resourceQuantity,"allowance",w.recovery.allowance(),"caps",caps,"resume",resume,
+         "after_return",w.recoveryAfterReturn,"retry_count",w.recoveryRetries,"phase",w.phase);
+   }catch(RuntimeException ex){StoneFlowTrace.error("RECOVERY_SLICE",ex);}
  }
  private boolean beginRecoverySlice(Worker w,boolean resume){
    var caps=new HashMap<UUID,Integer>();int total=0;
    for(var entry:(resume?w.recovery.freshPending():w.recovery.pending()).entrySet()){
      var id=entry.getKey();var entity=w.level.getEntity(id);
-     if(entity instanceof ItemEntity e&&e.isAlive()&&item(e.getItem()).equals(w.selected.item())&&land(w,e.blockPosition())&&PickupSession.unrestricted(e)&&ledger.ownsDrop(w.task,dropClaim(w,id))){
-       int qty=Math.min(entry.getValue(),e.getItem().getCount());if(qty>0){caps.put(id,qty);total+=qty;}
+     int qty=0;String reason;
+     if(!(entity instanceof ItemEntity e)||!e.isAlive())reason="ENTITY_ABSENT";
+     else if(!item(e.getItem()).equals(w.selected.item()))reason="ITEM_MISMATCH";
+     else if(!land(w,e.blockPosition()))reason="LAND_DENIED";
+     else if(!PickupSession.unrestricted(e))reason="OWNER_RESTRICTED";
+     else if(!ledger.ownsDrop(w.task,dropClaim(w,id)))reason="RESERVATION_LOST";
+     else{
+       qty=Math.min(entry.getValue(),e.getItem().getCount());if(qty>0){caps.put(id,qty);total+=qty;}
+       reason=qty>0?"CAP_AVAILABLE":"NO_POSITIVE_QUANTITY";
      }
+     traceRecoveryCandidate(w,id,entry.getValue(),Math.max(0,qty),reason,resume);
    }
    w.resourceQuantity=Math.min(w.recovery.allowance(),total);
-   if(w.resourceQuantity<=0)return false;
+   if(w.resourceQuantity<=0){traceRecoverySlice(w,caps,resume,null);return false;}
    var task=w.task;w.resumeHarvestAfterPickup=resume;
    reportProcess(w,w.pickupProcess);
    pickup.assignBudgeted(w.actor,w.selected.item(),w.resourceQuantity,caps,e->live(w)&&w.task==task&&(w.treeWork==null||processLive(w))&&ledger.ownsDrop(task,dropClaim(w,e.getUUID()))&&land(w,e.blockPosition()));
    pickup.stationLimit(w.actor,station->processLive(w)&&land(w,station)&&walkStand(w,station));
    reportProcess(w,w.pickupProcess);w.pickupProcess=pickup.process(w.actor);
+   traceRecoverySlice(w,caps,resume,w.pickupProcess);
    if(w.pickupProcess==null){
      w.resumeHarvestAfterPickup=false;
      report(w,"RESOURCE_RECOVERY_ADMISSION_DENIED","requested="+w.resourceQuantity+" observed_entities="+caps.size());

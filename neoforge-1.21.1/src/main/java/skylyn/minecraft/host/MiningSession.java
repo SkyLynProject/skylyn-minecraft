@@ -150,14 +150,17 @@ final class MiningSession implements AutoCloseable {
        // Capture drops before mutation; emit only after confirmed removal.
        try {
        var beforeDrops=nearbyDrops(j.level,j.pos);
+       var lootTrace=StoneFlowTrace.enabled()&&j.slot>=0&&StoneFlowTrace.stoneItem(MiningResources.mineral(j.original))?new StoneLootTrace():null;
        var result=MiningExecution.run(j.actor,j.level,j.pos,j.original,
          ()->claims.valid(j.claim,tick)&&valid(j.actor,j.level,j.pos,j.original,j.support,j.clearance,j.excavation,j.permitted)&&(j.slot<0||j.actor.inventory().sameTool(j.slot,j.tool)),
          ()->{
            var drops=j.slot<0?java.util.List.<net.minecraft.world.item.ItemStack>of():net.minecraft.world.level.block.Block.getDrops(j.original,j.level,j.pos,null,j.actor,j.tool);
+           if(lootTrace!=null)traceLootPlan(lootTrace,drops);
            boolean accepted=j.level.destroyBlock(j.pos,j.slot<0&&!j.geometryOnly,j.actor);
            if(accepted&&j.level.getBlockState(j.pos).isAir()&&j.slot>=0){
              j.actor.inventory().wearTool(j.slot,j.tool);
              for(var stack:drops)net.minecraft.world.level.block.Block.popResource(j.level,j.pos,stack);
+             if(lootTrace!=null)lootTrace.popCalls=drops.size();
            }
            return accepted;
          });
@@ -185,10 +188,49 @@ final class MiningSession implements AutoCloseable {
            +" block="+BuiltInRegistries.BLOCK.getKey(j.original.getBlock())+" tool="+toolKey+" durability_before="+remainingBefore
            +" durability_after="+remainingAfter+" elapsed="+p.elapsed()+" outcome="+outcome+" detail="+result
            +" drop_observed="+hasDropObservation(j.actor,j.process));
+         if(outcome==CapabilityProcess.State.OBSERVED&&StoneFlowTrace.stoneItem(MiningResources.mineral(j.original)))
+           traceStoneRemoval(j,beforeDrops,lootTrace);
        }catch(RuntimeException ignored){/* diagnostics only */}
        }catch(RuntimeException ex){terminal(j,CapabilityProcess.State.UNCONFIRMED,"EXECUTION_ERROR_EFFECT_UNKNOWN");}
      }else statuses.put(id,"MINING ticks="+p.elapsed());
    }
+ }
+ private static final class StoneLootTrace{
+   Map<String,Integer> plan;Integer popCalls;
+ }
+ private void traceLootPlan(StoneLootTrace trace,List<net.minecraft.world.item.ItemStack> stacks){
+   try{
+     var plan=new LinkedHashMap<String,Integer>();
+     for(var stack:stacks)if(!stack.isEmpty())plan.merge(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),stack.getCount(),Integer::sum);
+     trace.plan=plan;
+   }catch(RuntimeException ex){StoneFlowTrace.error("LOOT_PLAN",ex);}
+ }
+ /** Diagnostic only. This is a new-UUID snapshot, never proof of exact loot. */
+ private void traceStoneRemoval(Job j,Optional<Set<UUID>> before,StoneLootTrace loot){
+   if(!StoneFlowTrace.enabled())return;
+   try{
+     boolean available=hasDropObservation(j.actor,j.process);
+     var ids=observedDrops(j.actor,j.process);
+     var quantities=observedDropQuantities(j.actor,j.process);
+     var drops=new ArrayList<Map<String,Object>>();
+     boolean complete=available&&before.isPresent()&&ids.equals(quantities.keySet());
+     for(var id:ids.stream().sorted().toList()){
+       var row=new LinkedHashMap<String,Object>();row.put("uuid",id.toString());
+       Integer quantity=quantities.get(id);row.put("quantity",quantity);
+       String item=null;
+       if(j.level.getEntity(id) instanceof net.minecraft.world.entity.item.ItemEntity e&&e.isAlive()
+          &&quantity!=null&&quantity>0&&e.getItem().getCount()==quantity)
+         item=BuiltInRegistries.ITEM.getKey(e.getItem().getItem()).toString();
+       else complete=false;
+       row.put("item",item);drops.add(row);
+     }
+     StoneFlowTrace.emit(j.actor,"MINE","process",j.process.snapshot().id(),"site",List.of(j.pos.getX(),j.pos.getY(),j.pos.getZ()),
+       "block",BuiltInRegistries.BLOCK.getKey(j.original.getBlock()).toString(),"expected_item",MiningResources.mineral(j.original),
+       "removal_confirmed",true,"geometry_only",j.geometryOnly,"support",j.support,"clearance",j.clearance,"excavation",j.excavation,
+       "capture_status",complete?"COMPLETE_FRESH_DIFF":available?"PARTIAL_FRESH_DIFF":"UNKNOWN_CAPTURE",
+       "before_count",before.isPresent()?before.get().size():null,"fresh_count",available?ids.size():null,"drops",available?drops:null,
+       "explicit_loot_plan",loot==null?null:loot.plan,"pop_resource_calls_returned",loot==null?null:loot.popCalls);
+   }catch(RuntimeException ex){StoneFlowTrace.error("MINE",ex);}
  }
  @Override public void close(){for(var j:List.copyOf(jobs.values()))stop(j.actor);statuses.clear();dropReceipts.clear();dropQuantities.clear();dropReceiptProcesses.clear();}
 }
