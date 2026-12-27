@@ -229,6 +229,19 @@ final class SettlementSession {
  }
  private boolean siteFenced(PlacementInteraction.Site site){return placementInteraction.fenced(site)||recoveryFences.containsKey(site)||restrictedMutationFences.contains(site);}
 
+ /** Startup census is observation-only, for a fresh 16 FULL radius-24 research batch. */
+ void traceFoodStartup(Group group,BlockPos origin,int requested,int actual){
+   if(!Boolean.getBoolean("skylyn.research.snapshot")||!Boolean.getBoolean("skylyn.research.food_startup")
+       ||requested!=16||actual!=16
+       ||group.profile!=DelegationProfile.FULL||group.workRadius!=HORIZONTAL||group.sponsor!=null)return;
+   try{
+     var homes=new LinkedHashMap<UUID,BlockPos>();var actors=new LinkedHashMap<UUID,SkyLynMod.Actor>();
+     for(var w:workers.values())if(w.group==group){homes.put(w.actor.getUUID(),w.home);actors.put(w.actor.getUUID(),w.actor);}
+     FoodStartupTrace.emit(group.level,group.id,origin,homes,actors);
+   }catch(RuntimeException ex){
+     SkyLynMod.LOG.warn("SKYLYN_FOOD_STARTUP_ERROR group="+group.id+" error="+ex.getClass().getSimpleName());
+   }
+ }
  int size(){return workers.size();}
  int availableSlots(){return Math.max(0,MAX_ACTORS-workers.size());}
  boolean owns(SkyLynMod.Actor a){return workers.containsKey(a.getUUID());}
@@ -5390,16 +5403,17 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
          "drop",id,"pending",pending,"cap",cap,"reason",reason,"resume",resume);
    }catch(RuntimeException ex){StoneFlowTrace.error("SLICE_CANDIDATE",ex);}
  }
- private void traceRecoverySlice(Worker w,Map<UUID,Integer> caps,boolean resume,CapabilityProcess process){
+ private void traceRecoverySlice(Worker w,Map<UUID,Integer> caps,boolean resume,CapabilityProcess process,boolean fromReturn){
    if(!StoneFlowTrace.enabled())return;
    try{
      if(StoneFlowTrace.stoneItem(w.selected.item()))
        StoneFlowTrace.emit(w.actor,"RECOVERY_SLICE","task",w.task.id(),"pickup_process",process==null?null:process.snapshot().id(),
          "item",w.selected.item(),"requested",w.resourceQuantity,"allowance",w.recovery.allowance(),"caps",caps,"resume",resume,
-         "after_return",w.recoveryAfterReturn,"retry_count",w.recoveryRetries,"phase",w.phase);
+         "after_return",fromReturn,"retry_count",w.recoveryRetries,"phase",w.phase);
    }catch(RuntimeException ex){StoneFlowTrace.error("RECOVERY_SLICE",ex);}
  }
- private boolean beginRecoverySlice(Worker w,boolean resume){
+ private boolean beginRecoverySlice(Worker w,boolean resume){return beginRecoverySlice(w,resume,false);}
+ private boolean beginRecoverySlice(Worker w,boolean resume,boolean fromReturn){
    var caps=new HashMap<UUID,Integer>();int total=0;
    for(var entry:(resume?w.recovery.freshPending():w.recovery.pending()).entrySet()){
      var id=entry.getKey();var entity=w.level.getEntity(id);
@@ -5416,13 +5430,13 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
      traceRecoveryCandidate(w,id,entry.getValue(),Math.max(0,qty),reason,resume);
    }
    w.resourceQuantity=Math.min(w.recovery.allowance(),total);
-   if(w.resourceQuantity<=0){traceRecoverySlice(w,caps,resume,null);return false;}
+   if(w.resourceQuantity<=0){traceRecoverySlice(w,caps,resume,null,fromReturn);return false;}
    var task=w.task;w.resumeHarvestAfterPickup=resume;
    reportProcess(w,w.pickupProcess);
    pickup.assignBudgeted(w.actor,w.selected.item(),w.resourceQuantity,caps,e->live(w)&&w.task==task&&(w.treeWork==null||processLive(w))&&ledger.ownsDrop(task,dropClaim(w,e.getUUID()))&&land(w,e.blockPosition()));
    pickup.stationLimit(w.actor,station->processLive(w)&&land(w,station)&&walkStand(w,station));
    reportProcess(w,w.pickupProcess);w.pickupProcess=pickup.process(w.actor);
-   traceRecoverySlice(w,caps,resume,w.pickupProcess);
+   traceRecoverySlice(w,caps,resume,w.pickupProcess,fromReturn);
    if(w.pickupProcess==null){
      w.resumeHarvestAfterPickup=false;
      report(w,"RESOURCE_RECOVERY_ADMISSION_DENIED","requested="+w.resourceQuantity+" observed_entities="+caps.size());
@@ -6119,7 +6133,7 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
  private void finish(Worker w,boolean ok,String outcome){
    if(w.recoveryAfterReturn){
      w.recoveryAfterReturn=false;
-     if(w.task!=null&&w.selected!=null&&w.actor.onGround()&&processLive(w)&&land(w,w.actor.blockPosition())&&walkStand(w,w.actor.blockPosition())&&beginRecoverySlice(w,false)){
+     if(w.task!=null&&w.selected!=null&&w.actor.onGround()&&processLive(w)&&land(w,w.actor.blockPosition())&&walkStand(w,w.actor.blockPosition())&&beginRecoverySlice(w,false,true)){
        report(w,"RESOURCE_RECOVERY_RETRY","remaining_identities="+w.recovery.pending().size());return;
      }
    }

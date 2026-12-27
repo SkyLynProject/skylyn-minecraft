@@ -754,6 +754,7 @@ public final class SkyLynMod {
      }
    }
    final int actual=spawned;
+   settlement.traceFoodStartup(group,origin,requested,actual);
    source.sendSuccess(()->Component.literal("SkyLyn S01-L spawned "+actual+"/"+requested+" working actors; profile="+profile+"; work radius="+radius+"; use designated fresh land"),false);
    return actual;
  }
