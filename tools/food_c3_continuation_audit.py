@@ -56,10 +56,19 @@ def parse_entries(text):
     return entries, malformed
 
 
-def audit(raw_bytes, field_review):
+def audit(raw_bytes, field_review, *, measurement_only=False):
     text = raw_bytes.decode("utf-8", "replace")
     log_sha = hashlib.sha256(raw_bytes).hexdigest()
     entries, malformed = parse_entries(text)
+    if measurement_only:
+        c = field_review.get("candidate", {})
+        m = c.get("measurement", {})
+        lo, hi = m.get("baseline_line"), m.get("final_perf_line")
+        if (type(lo) is not int or type(hi) is not int or not 1 <= lo < hi <= len(text.splitlines())
+                or c.get("sha256") != log_sha):
+            raise ValueError("missing/invalid measured line window or log identity")
+        entries = [e for e in entries if (e["event"] == "REGISTER" and e["line"] <= lo) or lo < e["line"] <= hi]
+        malformed = [r for r in malformed if lo < r["line"] <= hi]
     errors = [f"malformed continuation line {m['line']}: {m['reason']}" for m in malformed]
     actor_groups = {}
     offers, reobs, departs, results = [], [], [], []
@@ -290,6 +299,8 @@ def audit(raw_bytes, field_review):
     return {
         "schema": SCHEMA,
         "mode": MODE,
+        "measurement_only": measurement_only,
+        "measured_line_window": [lo,hi] if measurement_only else None,
         "status": "MEASURED" if g0 else "COVERAGE_ERROR",
         "source_sha256": log_sha,
         "window": {"first_tick": min(ticks) if ticks else None, "last_tick": max(ticks) if ticks else None},
@@ -326,11 +337,13 @@ def main(argv=None):
     parser.add_argument("--log", required=True)
     parser.add_argument("--field-review", required=True)
     parser.add_argument("--output", required=True)
+    parser.add_argument("--measurement-only", action="store_true")
     args = parser.parse_args(argv)
     raw = Path(args.log).read_bytes()
     field_review = json.loads(Path(args.field_review).read_text(encoding="utf-8"))
-    result = audit(raw, field_review)
-    Path(args.output).write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    result = audit(raw, field_review, measurement_only=args.measurement_only)
+    with Path(args.output).open("x", encoding="utf-8") as output:
+        output.write(json.dumps(result, indent=2, sort_keys=True) + "\n")
     summary = {k: result[k] for k in ("status", "continuation_offered", "continuation_departed",
                                       "continuation_native_arrived", "continuation_reobserved",
                                       "continuation_new_ready_sites", "continuation_till_confirmed",

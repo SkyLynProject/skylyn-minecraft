@@ -116,7 +116,7 @@ def validate_source(s, registered, group, marker):
     return ("COMPLETE_LOADED_SCOPE_STARTUP" if complete else "PARTIAL_LOADED_SCOPE_STARTUP")
 
 
-def audit(run,c):
+def audit(run,c, *, expected_ticks=6000):
     # Imports intentionally here: pure geometry/coverage tests do not need host tooling.
     from server_research import EVENT
     from s01_field_review import fields
@@ -124,9 +124,11 @@ def audit(run,c):
     m=c["measurement"];start,end=m["server_start"],m["server_end"];lo,hi=m["baseline_line"],m["final_perf_line"]
     require(run["sha256"]==c["sha256"] and c["evidence_error_count"]==0 and m["world_clock_mismatch_count"]==0,"unqualified field review")
     require(run["marker"]==c["marker"] and run["marker"]["snapshot"]=="true" and run["marker"]["radius"]=="24","marker mismatch")
-    require(end-start==6000 and m["world_end_expected"]-m["world_start"]==6000 and run["server_start"]==start and
-            run["world_start"]==m["world_start"] and run["baseline_line"]==lo and run["perf_boundaries"].get(end)==hi,"wrong 6000t window")
-    require(run["timing_mode"]=="sprint" and c["state_samples"]==61 and c["perf_samples"]==61,"wrong diagnostic samples")
+    require(type(expected_ticks) is int and expected_ticks in (6000,24000),"unsupported census window")
+    require(end-start==expected_ticks and m["world_end_expected"]-m["world_start"]==expected_ticks and run["server_start"]==start and
+            run["world_start"]==m["world_start"] and run["baseline_line"]==lo and run["perf_boundaries"].get(end)==hi,"wrong declared window")
+    samples=expected_ticks//100+1
+    require(run["timing_mode"]=="sprint" and c["state_samples"]==samples and c["perf_samples"]==samples,"wrong diagnostic samples")
     require(c["death_free"],"population not death-free")
     homes={}; events=Counter(); prefix_events=Counter(); examples=defaultdict(list); snapshots=set(); source=None; food_decisions=[]
     lastreg=0; marker_line=0; censusline=0
@@ -184,7 +186,7 @@ def audit(run,c):
                 "Contained wet soil geometry does not prove usable plots or mature crops.",
                 "Animals are husbandry observations, not edible inventory or proof of hunting capability.",
                 "Food decisions are not all generated offers; absent decisions cannot prove no offer.",
-                "Short 6000t run cannot validate long-run food sufficiency or maturity."]}
+                "This census window cannot validate long-run food sufficiency; maturity requires separate native evidence."]}
 
 
 def main():
@@ -192,10 +194,11 @@ def main():
     p.add_argument("--log",type=Path,required=True)
     p.add_argument("--field-review",type=Path,required=True)
     p.add_argument("--output",type=Path,required=True)
+    p.add_argument("--ticks",type=int,choices=(6000,24000),default=6000)
     a=p.parse_args()
     try:
         from s01_field_review import load
-        result=audit(load(a.log),json.loads(a.field_review.read_text(encoding="utf-8"))["candidate"])
+        result=audit(load(a.log),json.loads(a.field_review.read_text(encoding="utf-8"))["candidate"],expected_ticks=a.ticks)
     except (OSError,ValueError,KeyError,TypeError,OverflowError,ImportError) as exc:
         result={"status":"COVERAGE_ERROR","coverage_error_count":1,"coverage_errors":[str(exc)]}
     try:
