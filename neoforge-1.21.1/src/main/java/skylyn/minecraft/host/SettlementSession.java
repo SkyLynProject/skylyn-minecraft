@@ -81,6 +81,7 @@ final class SettlementSession {
    FacilityIntent facilityIntent;MissionIntent intent;int tableHeld;
    final Map<String,Long> cooldown=new HashMap<>();final Map<BlockPos,Integer> traffic=new LinkedHashMap<>();
    final Map<BlockPos,Seen> resources=new LinkedHashMap<>();final Map<String,Warehouse> warehouses=new HashMap<>();
+   final LinkedHashMap<BlockPos,Long> observedFarmSoils=new LinkedHashMap<>();
    int visualFrame;long visionRays,visionRejected,visionSamples,heardSounds,lastHearingLook=-1,lastAttentionTurn=-100,lastPerceptionReport=-100,lastVisualAt=-100;
    List<DirectionalPerception.ObjectHint> visualObjects=List.of();
    DirectionalPerception.Hearing heard;
@@ -1303,6 +1304,8 @@ final class SettlementSession {
      boolean visible=entry.getValue()||sight(w,p,state.isAir()||state.is(Blocks.WATER));
      if(!visible)continue;
      observedCells++;
+     if(state.is(Blocks.GRASS_BLOCK)||state.is(Blocks.DIRT))ObservedWorldMap.rememberRecent(w.observedFarmSoils,p.immutable(),now,64,Long::longValue);
+     else w.observedFarmSoils.remove(p);
      {
        var oldResource=w.group.resources.get(p);
        if(oldResource!=null&&!oldResource.state().equals(state)){w.group.resources.remove(p,oldResource);w.resources.remove(p);}
@@ -7350,8 +7353,13 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    var plots=w.group.farm.snapshot();if(plots.isEmpty())return;
    for(int i=0;i<Math.min(8,plots.size());i++)refreshPlot(w,plots.get(Math.floorMod(w.farmObserveCursor++,plots.size())));
  }
+ private static void reportHintProbe(Worker w,BlockPos crop,Map<BlockPos,BlockPos> hintSoils,Map<BlockPos,Long> hintObserved,Set<BlockPos> hintProbes,long now,String rejection){
+   if(!hintProbes.contains(crop))return;
+   report(w,"FARM_C2_HINT_PROBE","group="+w.group.id+" soil="+hintSoils.get(crop).toShortString()+" crop_site="+crop.toShortString()+" observed_tick="+hintObserved.get(crop)+" probe_tick="+now+" added_by_hint=true actual_rejection="+rejection);
+ }
  private void farmOffers(Worker w,List<Candidate> out,Map<String,Integer> stock){
    var l=w.level;var a=w.actor;long now=l.getGameTime();
+   w.observedFarmSoils.entrySet().removeIf(e->now-e.getValue()>400);
    boolean seed=count(stock,"minecraft:wheat_seeds")>0;
    for(var plot:w.group.farm.snapshot()){
      var p=plot.cell();var stage=refreshPlot(w,plot);
@@ -7369,10 +7377,11 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    var rejects=new TreeMap<String,Integer>();var grassSites=new ArrayList<BlockPos>();
    var probeExamples=new TreeMap<String,BlockPos>();
    int soilCursorBefore=w.soilCursor,shoreCursorBefore=w.shoreCursor;
-   // Probe both the old local neighborhood and actual observed water edges.
-   // No chunk loading or unrestricted scanning; 32+24 candidates maximum.
-   for(int i=0;i<Math.min(32,SOIL_OFFSETS.size());i++)
-     probes.add(origin.offset(SOIL_OFFSETS.get(Math.floorMod(w.soilCursor++,SOIL_OFFSETS.size()))));
+   var localOrder=new ArrayList<BlockPos>();
+   for(int i=0;i<Math.min(32,SOIL_OFFSETS.size());i++){
+     var lp=origin.offset(SOIL_OFFSETS.get(Math.floorMod(w.soilCursor++,SOIL_OFFSETS.size())));
+     if(probes.add(lp))localOrder.add(lp);
+   }
    var localProbes=new HashSet<BlockPos>(probes);
    var waters=w.group.water.keySet().stream().filter(q->known(w,q)&&q.distSqr(origin)<=196&&l.getBlockState(q).is(Blocks.WATER))
      .sorted(Comparator.comparingDouble(q->q.distSqr(origin))).limit(4).toList();
@@ -7382,17 +7391,55 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
      var candidate=q.offset(off.x(),off.y(),off.z());
      if(candidate.distSqr(origin)<=100)probes.add(candidate);
    }
+   var hintProbes=new HashSet<BlockPos>();var hintSoils=new HashMap<BlockPos,BlockPos>();var hintObserved=new HashMap<BlockPos,Long>();
+   if(w.group.farm.snapshot().size()<2){
+     var preferred=new ArrayList<BlockPos>();var fallback=new ArrayList<BlockPos>();
+     for(var entry:w.observedFarmSoils.entrySet()){
+       var soil=entry.getKey();var observed=entry.getValue();
+       if(observed==null||now-observed<0||now-observed>400)continue;
+       var crop=soil.above();
+       if(!known(w,soil)||!known(w,crop)||crop.distSqr(origin)>100||probes.contains(crop))continue;
+       boolean water=waterNear(w,crop);
+       boolean air=known(w,crop.above())&&l.getBlockState(crop.above()).isAir();
+       (water&&air?preferred:fallback).add(crop);
+     }
+     Comparator<BlockPos> order=Comparator.comparingDouble((BlockPos p)->p.distSqr(origin)).thenComparingInt(BlockPos::getY).thenComparingInt(BlockPos::getX).thenComparingInt(BlockPos::getZ);
+     preferred.sort(order);fallback.sort(order);
+     var hints=new ArrayList<BlockPos>();
+     int cap=Math.min(8,Math.min(preferred.size()+fallback.size(),localOrder.size()));
+     if(!preferred.isEmpty()){
+       int start=Math.floorMod(w.soilCursor,preferred.size());
+       for(int i=0;i<preferred.size()&&hints.size()<cap;i++)hints.add(preferred.get((start+i)%preferred.size()));
+     }
+     if(hints.size()<cap&&!fallback.isEmpty()){
+       int start=Math.floorMod(w.soilCursor,fallback.size());
+       for(int i=0;i<fallback.size()&&hints.size()<cap;i++)hints.add(fallback.get((start+i)%fallback.size()));
+     }
+     if(!hints.isEmpty()){
+       int start=Math.floorMod(w.soilCursor,localOrder.size());
+       for(int i=0;i<hints.size();i++){
+         var p=localOrder.get((start+i)%localOrder.size());
+         probes.remove(p);localProbes.remove(p);
+       }
+       for(var crop:hints){
+         var soil=crop.below();
+         probes.add(crop);hintProbes.add(crop);hintSoils.put(crop,soil);hintObserved.put(crop,w.observedFarmSoils.get(soil));
+       }
+     }
+   }
    int localProbeCount=localProbes.size(),probeCount=probes.size();
    for(var p:probes){
      String rejection=soilRejection(w,p,false,true);
      if(rejection.equals("CLEAR_GRASS")){
        if(ledger.free(claim(w,p))&&!w.cooldown.containsKey("SEED_GATHER:farm-clear:"+p.toShortString()))grassSites.add(p);
+       reportHintProbe(w,p,hintSoils,hintObserved,hintProbes,now,rejection);
        continue;
      }
-     if(!rejection.equals("READY")){rejects.merge(rejection,1,Integer::sum);probeExamples.putIfAbsent(rejection,p.immutable());continue;}
-     if(!ledger.free(claim(w,p))||w.cooldown.containsKey("TILL:"+p.toShortString())){rejects.merge("RESERVED_OR_COOLDOWN",1,Integer::sum);probeExamples.putIfAbsent("RESERVED_OR_COOLDOWN",p.immutable());continue;}
+     if(!rejection.equals("READY")){rejects.merge(rejection,1,Integer::sum);probeExamples.putIfAbsent(rejection,p.immutable());reportHintProbe(w,p,hintSoils,hintObserved,hintProbes,now,rejection);continue;}
+     if(!ledger.free(claim(w,p))||w.cooldown.containsKey("TILL:"+p.toShortString())){rejects.merge("RESERVED_OR_COOLDOWN",1,Integer::sum);probeExamples.putIfAbsent("RESERVED_OR_COOLDOWN",p.immutable());reportHintProbe(w,p,hintSoils,hintObserved,hintProbes,now,"RESERVED_OR_COOLDOWN");continue;}
      int near=0;for(var d:Direction.Plane.HORIZONTAL)if(w.group.farm.owns(p.relative(d)))near++;
      var key=p.toShortString();cells.put(key,p);soils.add(new FoodSecurityAdvisor.Soil(key,true,true,true,true,false,false,false,near,Math.sqrt(p.distSqr(origin))));
+     reportHintProbe(w,p,hintSoils,hintObserved,hintProbes,now,"READY");
    }
    if(soils.isEmpty()){
      for(var p:grassSites.stream().sorted(Comparator.comparingDouble(q->q.distSqr(origin))).limit(2).toList())
@@ -7406,7 +7453,7 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
        for(var e:probeExamples.entrySet()){
          if(examples.size()>=6)break;
          BlockPos q=e.getValue();
-         examples.add(e.getKey()+"@"+q.getX()+","+q.getY()+","+q.getZ()+(localProbes.contains(q)?"/local":"/shore")+"/selected=true");
+         examples.add(e.getKey()+"@"+q.getX()+","+q.getY()+","+q.getZ()+(hintProbes.contains(q)?"/hint":localProbes.contains(q)?"/local":"/shore")+"/selected=true");
        }
        report(w,"FARM_PROBE_SAMPLE","origin="+origin.toShortString()+" soil_cursor="+soilCursorBefore+" shore_cursor="+shoreCursorBefore+" waters="+waters.size()+" local_probes="+localProbeCount+" shore_probes="+(probeCount-localProbeCount)+" probes="+probeCount+" rejects="+rejects+" examples="+(examples.isEmpty()?"none":String.join(";",examples)));
      }
@@ -7423,7 +7470,8 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
      report(w,"FARM_SOIL_AVAILABLE","count="+soils.size()+" coords="+String.join(";",coordinates));
    }
    for(var soil:ranked.stream().limit(4).toList()){
-     var p=cells.get(soil.id());offer(out,w,WorkDirector.Kind.TILL,soil.id(),p,"minecraft:wooden_hoe",1,90,soil.distance()/6,null,null,true);
+     var p=cells.get(soil.id());int offerBefore=out.size();offer(out,w,WorkDirector.Kind.TILL,soil.id(),p,"minecraft:wooden_hoe",1,90,soil.distance()/6,null,null,true);
+     if(out.size()>offerBefore&&hintProbes.contains(p))report(w,"FARM_C2_HINT_OFFERED","group="+w.group.id+" crop_site="+p.toShortString()+" observed_tick="+hintObserved.get(p)+" offer_tick="+now+" offer_kind=TILL");
    }
  }
  private String collectSeed(Worker w,BlockPos p){
