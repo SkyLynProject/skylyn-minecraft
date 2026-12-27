@@ -103,7 +103,7 @@ final class SettlementSession {
    final ResourceContinuation resourceProcess=new ResourceContinuation();
    final Set<BlockPos> supportTried=new HashSet<>();boolean supportPreparationAttempted;int supportPrepBefore;String supportPrepItem;long supportPrepAt;BlockPos supportPrepTarget;
    final Set<VoxelTerrain.Cell> batchTried=new HashSet<>();BlockPos activeResourcePos;int batchRemoved;
-   ResourceProcessAdvisor harvestProcess;TreeWorkEvidence treeWork;ForestryWorkJournal.Binding forestryBinding;int forestryInspectionMoves,recoveryRetries;final Set<UUID> forestryPickupReceipts=new HashSet<>();final Set<UUID> forestryRemovalReceipts=new HashSet<>();final Map<BlockPos,BlockState> stemStates=new HashMap<>();final Set<UUID> dependencyDrops=new HashSet<>();BlockPos clearancePos,clearanceTarget;BlockState clearanceExpected,clearanceTargetExpected;String clearanceResume;
+   ResourceProcessAdvisor harvestProcess;TreeWorkEvidence treeWork;ForestryWorkJournal.Binding forestryBinding;int forestryInspectionMoves,recoveryRetries;boolean recoveryAfterReturn;final Set<UUID> forestryPickupReceipts=new HashSet<>();final Set<UUID> forestryRemovalReceipts=new HashSet<>();final Map<BlockPos,BlockState> stemStates=new HashMap<>();final Set<UUID> dependencyDrops=new HashSet<>();BlockPos clearancePos,clearanceTarget;BlockState clearanceExpected,clearanceTargetExpected;String clearanceResume;
    BlockState resourceExpected;int batchMoves;Set<BlockPos> stemRemaining=new LinkedHashSet<>();int stemLength;
    SurveyEvidence surveyEvidence;long surveyWaitAt;int surveyArrivalSamples;double baseReturnDistance;
    final Set<UUID> resourceDrops=new HashSet<>(),supportDebris=new HashSet<>();final Map<UUID,Integer> supportDropCaps=new HashMap<>();final ResourceRecovery recovery=new ResourceRecovery();int lastRecoveryRemoval;boolean resumeHarvestAfterPickup;
@@ -6004,6 +6004,12 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    var ranged=combat.rangedReport(w.actor);if(ranged!=null)report(w,"RANGED_REPORT",ranged);
  }
  private void finish(Worker w,boolean ok,String outcome){
+   if(w.recoveryAfterReturn){
+     w.recoveryAfterReturn=false;
+     if(w.task!=null&&w.selected!=null&&w.actor.onGround()&&processLive(w)&&land(w,w.actor.blockPosition())&&walkStand(w,w.actor.blockPosition())&&beginRecoverySlice(w,false)){
+       report(w,"RESOURCE_RECOVERY_RETRY","remaining_identities="+w.recovery.pending().size());return;
+     }
+   }
    boolean forestryAuthority=forestryLive(w);
    settleForestryBeforeClose(w);
    var finishedKind=w.selected==null?null:w.selected.offer().kind();
@@ -6539,6 +6545,10 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
          // Work since an earlier partial slice may have changed the accessible
          // position. Make one final attempt at those exact remaining identities.
          if(earlierDeferred&&beginRecoverySlice(w,false))return;
+       }
+       if(actual==0&&receipt.contains("NO_REACHABLE_DROP")&&w.recoveryRetries<1&&!w.recoveryAfterReturn&&w.recovery.allowance()>0&&!w.recovery.pending().isEmpty()&&processLive(w)&&w.selected!=null){
+         w.recoveryAfterReturn=true;w.recoveryRetries++;
+         finishRecovered(w,receipt);return;
        }
        ledger.releaseDrops(w.task);w.recovery.discardPending();
        finishRecovered(w,receipt);

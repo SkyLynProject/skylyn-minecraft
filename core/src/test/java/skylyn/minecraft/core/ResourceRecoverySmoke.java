@@ -23,7 +23,12 @@ public final class ResourceRecoverySmoke {
    assert r.pending().equals(Map.of(oldDrop,2));
    r.closeSliceExact(Map.of(oldDrop,2));assert r.recovered()==5;
    r.reset();
-   var l=new WorkDirector.Ledger();
+   // A zero-confirmed slice leaves the same pending identity intact for the post-return retry.
+    var zero=new ResourceRecovery();var keep=UUID.randomUUID();
+    assert zero.add(keep,1)&&zero.allowance()>0;zero.closeSliceExact(Map.of());
+    assert zero.pending().equals(Map.of(keep,1))&&zero.recovered()==0;
+    zero.closeSliceExact(Map.of(keep,1));assert zero.pending().isEmpty()&&zero.recovered()==1;
+    var l=new WorkDirector.Ledger();
    var offer=new WorkDirector.Offer(WorkDirector.Kind.ACQUIRE,"tree",10,1,true,true);
    var other=new WorkDirector.Offer(WorkDirector.Kind.PICKUP,"drop",10,1,true,true);
    var t=l.start(a,offer,"block",0).orElseThrow();
