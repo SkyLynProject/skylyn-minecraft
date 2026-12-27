@@ -18,6 +18,9 @@ public final class ObservedWorldMap {
  private final LinkedHashMap<Cell,Long> oldStands=new LinkedHashMap<>();
  private long peerReobservations;
  private final int cap;private final LinkedHashMap<Cell,Fact> facts=new LinkedHashMap<>();
+ // Monotonic membership-mutation epoch; used only by a single frontier invocation.
+ // The map is already a single-thread-owned L0 object, not a concurrent map.
+ private long factEpoch;
  private final Map<Cell,Integer> sectorCounts=new HashMap<>();
  // Session-wide, bounded distinct sector identities. At capacity new
  // novelty becomes unknown, not a reason to award repeated discovery.
@@ -47,6 +50,9 @@ public final class ObservedWorldMap {
    var old=facts.get(p);if(old!=null&&old.tick()>tick)return new Observation(false,false);
    var sector=sector(p);boolean newSector=old==null&&!sectorCounts.containsKey(sector);
    if(old!=null&&!old.observer().equals(actor)&&old.block().equals(block))peerReobservations++;
+   // A newly resident cell can evict another cell. Replacing the fact for a
+   // resident key changes content/recency, not membership; no epoch needed.
+   if(old==null)factEpoch++;
    historical.remove(p);facts.remove(p);facts.put(p,new Fact(block,actor,tick));
    if(old==null)sectorCounts.merge(sector,1,Integer::sum);
    while(facts.size()>cap){
@@ -111,10 +117,49 @@ public final class ObservedWorldMap {
  public int unknown(Cell p){return unknown(p,c->true);}
  public int unknown(Cell p,java.util.function.Predicate<Cell> within){
    int n=0;
-   for(int dx:new int[]{-3,0,3})for(int dz:new int[]{-3,0,3})for(int dy:new int[]{0,2}){
+   for(int dx=-3;dx<=3;dx+=3)for(int dz=-3;dz<=3;dz+=3)for(int dy=0;dy<=2;dy+=2){
      var q=p.offset(dx,dy,dz);if(within.test(q)&&!facts.containsKey(q))n++;
    }
    return n;
+ }
+ /** One invocation only. Neighbor coordinates lie in a 31 x 11 x 31 box
+  * about origin; integer-wrap edges use the authoritative map instead.
+  * No callback is memoized. Read the epoch AFTER each callback, so reentry,
+  * writes and eviction during a callback invalidate all earlier membership hints. */
+ private final class FrontierMemo {
+   private static final int WIDTH=31,HEIGHT=11,SIZE=WIDTH*HEIGHT*WIDTH;
+   private final Cell origin;
+   private final boolean enabled;
+   private long epoch;
+   private byte[] membership;
+   FrontierMemo(Cell origin){
+     this.origin=origin;
+     // Only enable when the entire possible query box cannot wrap int
+     // coordinates. Small maps and integer-boundary origins use the original lookup.
+     enabled=facts.size()>=128&&origin!=null
+       &&origin.x()>=Integer.MIN_VALUE+15&&origin.x()<=Integer.MAX_VALUE-15
+       &&origin.y()>=Integer.MIN_VALUE+4&&origin.y()<=Integer.MAX_VALUE-6
+       &&origin.z()>=Integer.MIN_VALUE+15&&origin.z()<=Integer.MAX_VALUE-15;
+   }
+   boolean observed(Cell q,int i){
+     if(membership==null){membership=new byte[SIZE];epoch=factEpoch;}
+     else if(epoch!=factEpoch){Arrays.fill(membership,(byte)0);epoch=factEpoch;}
+     byte v=membership[i];
+     if(v==0){v=(byte)(facts.containsKey(q)?1:2);membership[i]=v;}
+     return v==1;
+   }
+   int unknown(Cell p,java.util.function.Predicate<Cell> within){
+     if(!enabled)return ObservedWorldMap.this.unknown(p,within);
+     // Distance <=12 and vertical <=4 were checked before each neighborhood.
+     // With safe origin bounds, relative coordinates and offsets cannot wrap.
+     int base=((p.y()-origin.y()+4)*WIDTH+(p.x()-origin.x()+15))*WIDTH+(p.z()-origin.z()+15);
+     int n=0;
+     for(int dx=-3;dx<=3;dx+=3)for(int dz=-3;dz<=3;dz+=3)for(int dy=0;dy<=2;dy+=2){
+       var q=p.offset(dx,dy,dz);
+       if(within.test(q)&&!observed(q,base+dy*WIDTH*WIDTH+dx*WIDTH+dz))n++;
+     }
+     return n;
+   }
  }
  public List<Frontier> frontiers(Cell origin,long now,int limit){return frontiers(origin,now,limit,c->true);}
  public List<Frontier> frontiers(Cell origin,long now,int limit,java.util.function.Predicate<Cell> within){
@@ -122,13 +167,21 @@ public final class ObservedWorldMap {
  }
  public List<Frontier> frontiers(Cell origin,long now,int limit,java.util.function.Predicate<Cell> within,java.util.function.Predicate<Cell> eligible){
    if(limit<=0)return List.of();
-   var ranked=stands.entrySet().stream().filter(e->now>=e.getValue()&&now-e.getValue()<=1200&&retry(e.getKey(),now))
-    .map(e->e.getKey()).filter(within).filter(eligible).filter(p->Math.abs((long)p.y()-origin.y())<=4)
-    .filter(p->distance2(p,origin)>=9&&distance2(p,origin)<=144)
-    .map(p->new Frontier(p,unknown(p,within),0)).filter(f->f.unknown()>=4)
-    .map(f->new Frontier(f.cell(),f.unknown(),f.unknown()*1.8-Math.sqrt(distance2(f.cell(),origin))*.45))
-    .sorted(Comparator.comparingDouble(Frontier::score).reversed().thenComparingInt(f->f.cell().x()).thenComparingInt(f->f.cell().z()).thenComparingInt(f->f.cell().y()))
-    .toList();
+   // Keep the original LinkedHashMap encounter order and iterator fail-fast
+   // behavior. Predicates are arbitrary callbacks: never cache or reorder them.
+   Objects.requireNonNull(within);Objects.requireNonNull(eligible);
+   var memo=new FrontierMemo(origin);
+   var ranked=new ArrayList<Frontier>();
+   for(var e:stands.entrySet()){
+     if(!(now>=e.getValue()&&now-e.getValue()<=1200&&retry(e.getKey(),now)))continue;
+     var p=e.getKey();
+     if(!within.test(p)||!eligible.test(p)||Math.abs((long)p.y()-origin.y())>4)continue;
+     double d=distance2(p,origin);
+     if(d<9||d>144)continue;
+     int n=memo.unknown(p,within);
+     if(n>=4)ranked.add(new Frontier(p,n,n*1.8-Math.sqrt(d)*.45));
+   }
+   ranked.sort(Comparator.comparingDouble(Frontier::score).reversed().thenComparingInt(f->f.cell().x()).thenComparingInt(f->f.cell().z()).thenComparingInt(f->f.cell().y()));
    // Offer distinct frontier sectors first, rather than filling the budget with adjacent stands.
    int cap=Math.min(32,limit);var out=new ArrayList<Frontier>();var sectors=new HashSet<Cell>();var chosen=new HashSet<Cell>();
    for(var f:ranked){if(sectors.add(sector(f.cell()))){out.add(f);chosen.add(f.cell());if(out.size()>=cap)return List.copyOf(out);}}
