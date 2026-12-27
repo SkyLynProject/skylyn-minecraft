@@ -17,6 +17,21 @@ public final class FacilitySitePlan<T>{
    if(rejected.size()>=64)return false;
    sites.remove(role,expected);rejected.put(new Rejected<>(role,expected),now+400);return true;
  }
+ /** Prospective check for a replacement: ignore only this role's old site.
+  * Other role reservations remain exclusive. */
+ public boolean allowsReplacement(String role,T expected,T alternative){
+   return role!=null&&expected!=null&&alternative!=null&&!expected.equals(alternative)
+     &&Objects.equals(sites.get(role),expected)
+     &&sites.entrySet().stream().noneMatch(e->!e.getKey().equals(role)&&Objects.equals(e.getValue(),alternative));
+ }
+ /** Atomic owner-thread plan update after a qualified review. No physical
+  * authority: registered, leased or uncertain effects cannot be relocated. */
+ public boolean relocateUnbuilt(String role,T expected,T alternative,long now,boolean absenceObserved,
+     boolean registered,boolean leased,boolean unresolved,boolean alternativeAdmitted){
+   if(now<0||role==null||role.equals("table")||!absenceObserved||registered||leased||unresolved||!alternativeAdmitted
+      ||!allowsReplacement(role,expected,alternative)||!mayRetry(role,alternative,now)||rejected.size()>=64)return false;
+   sites.put(role,alternative);rejected.put(new Rejected<>(role,expected),now+2400);return true;
+ }
  public Optional<T> site(String role){return Optional.ofNullable(sites.get(role));}
  public boolean allows(String role,T site){return site!=null&&(!sites.containsKey(role)||Objects.equals(sites.get(role),site))&&sites.entrySet().stream().noneMatch(e->!e.getKey().equals(role)&&Objects.equals(e.getValue(),site));}
  public boolean assign(String role,T site){if(role==null||role.isBlank()||!allows(role,site)||!sites.containsKey(role)&&sites.size()>=16)return false;sites.putIfAbsent(role,site);return true;}

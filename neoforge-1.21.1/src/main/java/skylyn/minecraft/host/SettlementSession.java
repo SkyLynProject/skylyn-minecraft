@@ -47,7 +47,7 @@ final class SettlementSession {
   }
   private record Relay(Warehouse from,Warehouse to,HaulTicket ticket,RelayReservations.Lease lease,UUID mission,int baseline){}
  static final class Group {
-   final UUID id;final ServerLevel level;final DelegationProfile profile;final UUID sponsor;final SharedFacilityBoard<BlockPos> board=new SharedFacilityBoard<>();final ExpeditionHints expeditionHints=new ExpeditionHints();MineSitePlan mineSite;final Set<String> mineEntrances=new LinkedHashSet<>();final Set<VoxelTerrain.Cell> excavatedMineCells=new HashSet<>(),mineSupports=new HashSet<>();long mineProgressAt,mineServiceRetryAt;int workRadius=HORIZONTAL;final FacilitySitePlan<BlockPos> facilityPlan=new FacilitySitePlan<>();final ProductionDistricts districts=new ProductionDistricts();
+   final UUID id;final ServerLevel level;final DelegationProfile profile;final UUID sponsor;final SharedFacilityBoard<BlockPos> board=new SharedFacilityBoard<>();final ExpeditionHints expeditionHints=new ExpeditionHints();MineSitePlan mineSite;final Set<String> mineEntrances=new LinkedHashSet<>();final Set<VoxelTerrain.Cell> excavatedMineCells=new HashSet<>(),mineSupports=new HashSet<>();long mineProgressAt,mineServiceRetryAt;int workRadius=HORIZONTAL;final FacilitySitePlan<BlockPos> facilityPlan=new FacilitySitePlan<>();final FacilitySiteRecovery<BlockPos> facilitySiteRecovery=new FacilitySiteRecovery<>();final ProductionDistricts districts=new ProductionDistricts();
    final Map<String,Warehouse> warehouses=new HashMap<>();
    Heating heat;UUID aidHeatRequest;UUID furnaceToken;boolean recoveryEnabled,archiveRestored;final Set<UUID> recoveryDeferred=new HashSet<>();String toolRevision="";List<String> pickOutputs=List.of();
    FacilityCommitment facilityTasks; final FacilityPreparations preparations=new FacilityPreparations(); Map<String,BottleneckAdvisor.Bottleneck> bottlenecks=Map.of();long bottleneckAt=-100,bottleneckRevision=-1,preparedAt=-100,preparedRevision=-1;boolean preparationsDirty=true; final SettlementCommitments commitments=new SettlementCommitments();final MaterialDemandBoard materialDemands=new MaterialDemandBoard();EngineeringProject accessProject,shelterProject,lightProject;WorkshopShelter.Plan shelterPlan;boolean standaloneShelter;long lightPlanAt=-100,lightProgressAt;int roadRounds;final Set<VoxelTerrain.Cell> roadHistory=new HashSet<>();final TerrainDistress distress=new TerrainDistress();long accessPlanAt=-100;long shelterPlanAt=-100,shelterProgressAt;boolean accessTerminalReported;long accessAuditAt=-100;
@@ -3856,6 +3856,11 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
          boolean requestPending=w.group.commitments.pending(now).stream().anyMatch(r->r.parent().equals(mission.id()));
          if(w.blocked==2||w.blocked>2&&!material&&!support&&!recipe&&!requestPending&&now-w.lastSupportAt>=100){
            if(w.blocked==2&&w.leadContinuity.distinct(mission.id())>0)report(w,"DIRECTED_LEAD_WAIT","mission_ref="+mission.id()+" distinct="+w.leadContinuity.distinct(mission.id())+" reason=no_admissible_continuation credit=0");
+           if(reviewPreparedStorageSite(w,mission)){
+             // Site-dependent offers and replacement ranking were computed against
+             // the old plan. Discard this decision batch, keep the mission.
+             w.blockedSince=-1;w.blocked=0;w.nextDecision=now+1;return;
+           }
            requestSupport(w,mission);
          }
        }
@@ -5023,9 +5028,12 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
  }
  private static boolean committedTable(Worker w,BlockPos p){return w.group.facilityPlan.site("table").filter(p::equals).isPresent();}
  private static double facilityScore(Worker w,BlockPos p,String role){
+   return facilityScore(w,p,role,null);
+ }
+ private static double facilityScore(Worker w,BlockPos p,String role,BlockPos replacing){
    boolean fixedTable=w.group.facilityPlan.site(role).filter(p::equals).isPresent();
    if(w.group.baseTemplate!=null&&w.group.baseTemplate.slots().entrySet().stream().anyMatch(e->!e.getKey().equals(role)&&e.getValue().equals(resourceCell(p))))return Double.NEGATIVE_INFINITY;
-   if(w.group.baseSite==null||baseAccess(w,p,fixedTable)||!(fixedTable?plannedFacilityCandidate(w,p):placeable(w,p,false))||!w.group.facilityPlan.allows(role,p)||plannedMineCell(w,p))return Double.NEGATIVE_INFINITY;
+   if(w.group.baseSite==null||baseAccess(w,p,fixedTable)||!(fixedTable?plannedFacilityCandidate(w,p):placeable(w,p,false))||!(replacing==null?w.group.facilityPlan.allows(role,p):w.group.facilityPlan.allowsReplacement(role,replacing,p))||plannedMineCell(w,p))return Double.NEGATIVE_INFINITY;
    int faces=0;
    for(var d:Direction.Plane.HORIZONTAL)if(walkStand(w,p.relative(d))&&land(w,p.relative(d))&&!farmNear(w,p.relative(d),0))faces++;
    var sites=new HashMap<String,VoxelTerrain.Cell>();
@@ -5037,6 +5045,77 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
      +SettlementSpaceAdvisor.clustering(layout,role,resourceCell(p))+w.group.districts.facilityBias(role,resourceCell(p))
      +(w.group.baseTemplate!=null&&resourceCell(p).equals(w.group.baseTemplate.slots().get(role))?48:0);
  }
+ /** L2: a bounded review across mission leases, not a new action or
+  * recovery of an unresolved native effect. Only ordinary storage roles. */
+ private boolean reviewPreparedStorageSite(Worker w,SettlementCommitments.Mission m){
+   var g=w.group;var goal=m.goal();String role=goal.subject();long now=w.level.getGameTime();
+   if(g.cx0||g.cx4||g.cx5||goal.purpose()!=Purpose.FACILITY||!WarehouseNetwork.CATEGORIES.contains(role)
+      ||!g.facilitySiteRecovery.eligible(role)||w.task!=null||!live(w)||!currentObjective(w,goal)
+      ||!g.profile.permits(goal)||!canBuild(w,role)||!preparedCarrier(w,goal)
+      ||g.commitments.current(w.actor.getUUID()).filter(x->x.id().equals(m.id())).isEmpty())return false;
+   var old=g.facilityPlan.site(role).orElse(null);
+   if(old==null||g.layout==null||now-g.layoutAt>40||old.distSqr(w.actor.blockPosition())>9
+      ||g.board.site(role).isPresent()||g.board.reserved(role,now)||g.facilityTasks.current(role).isPresent()
+      ||workers.values().stream().anyMatch(peer->peer.group==g&&peer.task!=null&&role.equals(peer.buildRole))
+      ||siteFenced(interactionSite(w,old))||!ledger.free(claim(w,old))
+      ||!known(w,old)||!land(w,old)||!w.level.getBlockState(old).isAir()||!sight(w,old,true))return false;
+   // Do not count a cooldown, task admission conflict or absent local scope
+   // as a geometry denial. Require a current failure of an existing
+   // storage-offer predicate at this specifically observed unbuilt site.
+   String denial;
+   if(!known(w,old.above(2)))return false;
+   for(var d:Direction.Plane.HORIZONTAL)if(!known(w,old.relative(d)))return false;
+   if(!chestClear(w,old))denial="CHEST_NEIGHBOR_CONDITION";
+   else if(!w.level.getBlockState(old.above(2)).isAir())denial="CHEST_HEADROOM";
+   else if(!Double.isFinite(facilityScore(w,old,role)))denial="FACILITY_SCORE_REJECTED";
+   else return false;
+   var actor=w.actor.getUUID();var generation=w.interactionGeneration;
+   if(g.facilitySiteRecovery.observe(role,old,actor,generation,m.id(),now))
+     report(w,"RG2B_SITE_DENIAL","group="+g.id+" role="+role+" site="+siteCsv(old)+" generation="+generation+" mission_ref="+m.id()+" reason="+denial+" absence_observed=true credit=0");
+   var review=g.facilitySiteRecovery.beginReview(role,old,actor,generation,m.id(),now).orElse(null);
+   if(review==null)return false;
+   // No extra map discovery, path search, chunk loading or physical edits.
+   // Only nearby, already observed layout candidates; actual reach required.
+   var planned=new TreeMap<String,VoxelTerrain.Cell>();
+   g.facilityPlan.snapshot().forEach((k,v)->{if(!k.equals(role))planned.put(k,resourceCell(v));});
+   var real=facilityCells(g);var plots=farmCells(g);var center=resourceCell(g.baseSite);
+   var candidates=g.layout.connected().stream().map(SettlementSession::pos)
+     .filter(p->!p.equals(old)&&p.distSqr(w.actor.blockPosition())<=9&&inBase(w,p))
+     .sorted(Comparator.comparingDouble((BlockPos p)->p.distSqr(w.actor.blockPosition())).thenComparingLong(BlockPos::asLong))
+     .limit(12).toList();
+   int expensive=0;
+   for(var p:candidates){
+     if(!g.facilityPlan.mayRetry(role,p,now)||!g.facilityPlan.allowsReplacement(role,old,p)
+        ||siteFenced(interactionSite(w,p))||!ledger.free(claim(w,p))||!placeable(w,p)
+        ||!chestClear(w,p)||!known(w,p.above(2))||!w.level.getBlockState(p.above(2)).isAir()
+        ||g.facilityPlan.snapshot().entrySet().stream().anyMatch(e->!e.getKey().equals(role)&&WarehouseNetwork.storageRole(e.getKey())
+          &&e.getValue().getY()==p.getY()&&Math.abs(e.getValue().getX()-p.getX())+Math.abs(e.getValue().getZ()-p.getZ())<=1)
+        ||!Double.isFinite(facilityScore(w,p,role,old)))continue;
+     if(expensive++>=3)break;
+     var cell=resourceCell(p);
+     if(!ProductionDistricts.admitsSlot(center,g.layoutStands,real,planned,plots,role,cell)
+        ||!SettlementSpaceAdvisor.admits(g.layout,g.layoutStands,real,plots,role,cell))continue;
+     var before=new TreeMap<String,VoxelTerrain.Cell>(real);planned.forEach(before::putIfAbsent);
+     var after=new TreeMap<>(before);after.put(role,cell);
+     var beforeLayout=SettlementSpaceAdvisor.layout(center,g.layoutStands,before,plots);
+     var afterLayout=SettlementSpaceAdvisor.layout(center,g.layoutStands,after,plots);
+     if(!afterLayout.service().containsKey(role)||!afterLayout.service().keySet().containsAll(beforeLayout.service().keySet())
+        ||afterLayout.access().stream().map(SettlementSession::pos).anyMatch(q->!walkStand(w,q)||!land(w,q)))continue;
+     // Compare-and-replace only the plan, not the board, inventory or
+     // mission credit. Same server-thread decision, no accepted/inflight effect.
+     if(!g.facilityPlan.relocateUnbuilt(role,old,p.immutable(),now,true,
+        g.board.site(role).isPresent(),g.board.reserved(role,now),
+        siteFenced(interactionSite(w,old))||!ledger.free(claim(w,old)),true))return false;
+     g.facilitySiteRecovery.relocated(role);g.planDirty=true;g.preparationsDirty=true;
+     report(w,"RG2B_SITE_RELOCATED","group="+g.id+" role="+role+" old="+siteCsv(old)+" new="+siteCsv(p)
+       +" generation="+generation+" mission_ref="+m.id()+" witnesses="+review.missions().size()+" first="+review.first()+" last="+review.last()
+       +" missions="+String.join(",",review.missions().stream().map(UUID::toString).toList())+" attempt="+review.attempt()+" physical_write=false credit=0");
+     return true;
+   }
+   report(w,"RG2B_SITE_REVIEW_DEFERRED","group="+g.id+" role="+role+" site="+siteCsv(old)+" reason=no_admitted_alternative attempt="+review.attempt()+" physical_write=false credit=0");
+   return false;
+ }
+ private static String siteCsv(BlockPos p){return p.getX()+","+p.getY()+","+p.getZ();}
  /** A registered/uncertain/leased facility must not be silently moved.
   * For an unbuilt non-table site, only current positive evidence of a
   * structural conflict justifies choosing another site. Never clear blocks
