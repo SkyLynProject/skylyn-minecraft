@@ -84,7 +84,7 @@ final class SettlementSession {
    int visualFrame;long visionRays,visionRejected,visionSamples,heardSounds,lastHearingLook=-1,lastAttentionTurn=-100,lastPerceptionReport=-100,lastVisualAt=-100;
    List<DirectionalPerception.ObjectHint> visualObjects=List.of();
    DirectionalPerception.Hearing heard;
-   BlockPos last,station,furnace,routeFrom,routeTo,movementDestination;int siteCursor,scoutCursor,memoryCursor,soilCursor,shoreCursor,mapProbeCursor;long sample,lastStarve,lastHeartbeat,lastHeal,lastThreatCheck=-100,nextDecision,lastBlocked=-100;Mob cachedThreat;String buildRole;String mineOfferGate;WorkDirector.Ledger.Task task;Candidate selected;
+   BlockPos last,station,furnace,routeFrom,routeTo,movementDestination;int siteCursor,scoutCursor,memoryCursor,soilCursor,shoreCursor,mapProbeCursor;long sample,lastStarve,lastHeartbeat,lastHeal,lastThreatCheck=-100,nextDecision,lastBlocked=-100;Mob cachedThreat;String buildRole;String mineOfferGate;String surveyOfferGate;WorkDirector.Ledger.Task task;Candidate selected;
    Map<String,Object> researchBefore;boolean revoked;int surveyMapGain,surveyMisses,surveySectorsBefore,surveyActorSectors,surveyNewSectors;
    long lastDecision=-1,idleSince=-1,blockedSince=-1,lastIdleReport=-100;
    IdleWorkAdvisor.Reason idleReason=IdleWorkAdvisor.Reason.DECISION_QUEUE;
@@ -3438,7 +3438,7 @@ final class SettlementSession {
    }else if(!waitingAdvice)w.recipeGraceAt=-1;
    // Scout scores are bounded by 24; no need to raycast 108 fallback cells when better work exists.
    var active=w.group.commitments.current(a.getUUID()).orElse(null);
-   var admissibleGoals=active==null?w.group.goals.stream().filter(g->eligibleGoal(w,g)&&w.group.commitments.available(g)).toList():List.<Goal>of();
+w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream().filter(g->eligibleGoal(w,g)&&w.group.commitments.available(g)).toList():List.<Goal>of();
    var surveyGoal=w.group.goals.stream().filter(g->g.purpose()==Purpose.SURVEY).findFirst().orElse(null);
    boolean surveyMission=active!=null&&active.goal().purpose()==Purpose.SURVEY;
    boolean surveyAlternative=active!=null&&!w.group.cx0&&w.blocked>=2&&!pendingHeat(w,active)
@@ -3450,7 +3450,8 @@ final class SettlementSession {
    boolean dependencySlot=dependentScouts<Math.max(1,(w.group.memberCount+7)/8);
    boolean surveySlot=surveyCapacity(w)&&(independentSurvey||dependencySlot);
    if(independentSurvey||WorkDirector.choose(out.stream().filter(c->{var o=describe(w,c);return candidateLive(w,c)&&(active==null?admissibleGoals.stream().anyMatch(g->assignmentCandidate(w,g,c,o)&&initial(w,g,c,o)):allowed(w,active.goal(),c,o));}).map(Candidate::offer).toList(),w.cooldown.keySet()).map(WorkDirector.Decision::score).orElse(0.0)<=24){
-     var origin=a.blockPosition();var base=w.group.baseSite;
+     if(!surveySlot)w.surveyOfferGate=surveyCapacity(w)?"survey_slot_inactive":"survey_capacity_full";
+      var origin=a.blockPosition();var base=w.group.baseSite;
      boolean returnBase=base!=null&&origin.distSqr(base)>36&&count(stock,"minecraft:crafting_table")+count(stock,"minecraft:chest")+count(stock,"minecraft:furnace")>0;
      BlockPos baseLeg=null;double baseDistance=returnBase?origin.distSqr(base):0;
      // Only base-return uses a direct visible approach waypoint; ordinary survey uses L0 map frontiers.
@@ -3469,19 +3470,30 @@ final class SettlementSession {
            c->!w.group.observedMap.recentlySurveyed(c,now,2400)&&w.group.frontier.retry(pos(c),now));
        boolean outward=w.group.explorationPressure;
        if(outward&&w.group.anchor!=null)frontiers=frontiers.stream().sorted(Comparator.comparingDouble((ObservedWorldMap.Frontier q)->q.score()+Math.sqrt(pos(q.cell()).distSqr(w.group.anchor))*.7).reversed()).toList();
+       if(frontiers.isEmpty())w.surveyOfferGate="no_frontier";
        for(var frontier:frontiers){
-         var c=frontier.cell();var p=new BlockPos(c.x(),c.y(),c.z());
-         if(!surveyCandidate(w,p,now)||!known(w,p)||HumanProtection.protectedNear(w.level,p)||w.group.context.guarded(contextPos(p))||!w.group.frontier.retry(p,now)
-            ||!MoveSession.supported(origin,p)||!walkStand(w,p)||!move.destinationAvailable(a,p)
-            ||!targets(w).available(a.getUUID(),LocalTargetClaims.Kind.SURVEY,Set.of(c),now))continue;
-         // A shared stand observation is a goal hint; L0 navigation/L4 must prove the actual route.
-         int before=out.size();
-         offer(out,w,WorkDirector.Kind.SCOUT,p.toShortString(),p,null,0,Math.max(10,Math.min(24,frontier.score())),Math.sqrt(origin.distSqr(p))/12,null,null,true);
-         if(out.size()>before&&++offered>=8)break;
+          var c=frontier.cell();var p=new BlockPos(c.x(),c.y(),c.z());
+          String blocked=null;
+          if(!surveyCandidate(w,p,now))blocked="frontier_candidate_rejected";
+          else if(!known(w,p))blocked="frontier_unknown";
+          else if(HumanProtection.protectedNear(w.level,p))blocked="frontier_protected";
+          else if(w.group.context.guarded(contextPos(p)))blocked="frontier_guarded";
+          else if(!w.group.frontier.retry(p,now))blocked="frontier_retry";
+          else if(!MoveSession.supported(origin,p))blocked="frontier_unsupported";
+          else if(!walkStand(w,p))blocked="frontier_no_stand";
+          else if(!move.destinationAvailable(a,p))blocked="frontier_no_destination";
+          else if(!targets(w).available(a.getUUID(),LocalTargetClaims.Kind.SURVEY,Set.of(c),now))blocked="frontier_target_unavailable";
+          if(blocked!=null){if(w.surveyOfferGate==null)w.surveyOfferGate=blocked;continue;}
+          // A shared stand observation is a goal hint; L0 navigation/L4 must prove the actual route.
+          int before=out.size();
+          offer(out,w,WorkDirector.Kind.SCOUT,p.toShortString(),p,null,0,Math.max(10,Math.min(24,frontier.score())),Math.sqrt(origin.distSqr(p))/12,null,null,true);
+          if(out.size()>before){w.surveyOfferGate="offered";if(++offered>=8)break;}
        }
+        if(offered==0&&w.surveyOfferGate==null)w.surveyOfferGate="frontier_offer_suppressed";
        // On a resource-poor start do not require a pre-populated frontier cache.
        // Fresh visible stand evidence still goes through the same native navigation.
        if(offered==0&&(outward||independentSurvey)){
+          int fallbackBefore=out.size();
          var fallback=new ArrayList<BlockPos>();
          for(int i=0;i<24;i++){
            var q=origin.offset(SCOUT_OFFSETS.get(Math.floorMod(w.scoutCursor++,SCOUT_OFFSETS.size())));
@@ -3493,6 +3505,7 @@ final class SettlementSession {
          }
          fallback.stream().sorted(Comparator.comparingDouble((BlockPos q)->w.group.observedMap.unknown(resourceCell(q),c->inside(w,pos(c)))+(outward&&w.group.anchor!=null?Math.sqrt(q.distSqr(w.group.anchor))*.35:0)-Math.sqrt(q.distSqr(origin))*.25).reversed()).limit(3)
            .forEach(q->offer(out,w,WorkDirector.Kind.SCOUT,q.toShortString(),q,null,0,24,Math.sqrt(origin.distSqr(q))/12,null,null,true));
+          if(out.size()>fallbackBefore)w.surveyOfferGate="offered";
        }
      }
    }
@@ -3597,6 +3610,7 @@ final class SettlementSession {
         var kindCounts=new TreeMap<String,Integer>();for(var c:out)kindCounts.merge(c.offer().kind().name(),1,Integer::sum);
         report(w,"IDLE_GOAL_FUNNEL","reason="+w.idleReason.name()+" out_n="+out.size()+" out_kinds="+kindCounts+" restricted_n="+restrictedOffers+" scoped_n="+scopedOffers+" scope_pairs="+scopePairs+" scope_pairs_available="+scopePairsAvailable+" eligible_n="+eligible+" available_n="+available+" active_exploration="+activeOrdinarySurveys(w)+" survey_limit="+w.group.surveyLimit+" survey_capacity="+surveyCapacity(w)+" goal_funnel="+(goalFunnels.isEmpty()?"none":String.join(";",goalFunnels)));
         if(availableGoals.contains("SUPPLY:minerals"))report(w,"MINE_OFFER_GATE","goal=SUPPLY:minerals gate="+(w.mineOfferGate==null?"not_evaluated":w.mineOfferGate));
+        if(availableGoals.contains("SURVEY:frontier"))report(w,"SURVEY_OFFER_GATE","goal=SURVEY:frontier gate="+(w.surveyOfferGate==null?"not_evaluated":w.surveyOfferGate));
       }
       for(var g:w.group.goals)if(preparedCarrier(w,g))
         report(w,"FACILITY_PREPARATION_WAIT","role="+g.subject()+" carrier="+w.actor.getUUID()+" held=1 reason=no_current_admitted_closure credit=0");
@@ -3813,6 +3827,8 @@ final class SettlementSession {
         w.lastBlocked=now;report(w,"BLOCKED","reason="+w.idleReason+" goal="+mission.goal().key()+" candidates="+out.size()+" scoped="+inScope.size()+" ready="+scoped.size()+" alternate="+alternate+" alternative_reviewed="+reviewAllowed);
         if(Boolean.getBoolean("skylyn.research.snapshot")&&mission.goal().key().equals("SUPPLY:minerals")&&(w.idleReason==IdleWorkAdvisor.Reason.SCOPE_MISMATCH||w.idleReason==IdleWorkAdvisor.Reason.NO_LOCAL_OFFER))
           report(w,"MINE_OFFER_GATE","goal=SUPPLY:minerals gate="+(w.mineOfferGate==null?"not_evaluated":w.mineOfferGate));
+        if(Boolean.getBoolean("skylyn.research.snapshot")&&mission.goal().purpose()==Purpose.SURVEY&&(w.idleReason==IdleWorkAdvisor.Reason.SCOPE_MISMATCH||w.idleReason==IdleWorkAdvisor.Reason.NO_LOCAL_OFFER))
+          report(w,"SURVEY_OFFER_GATE","goal=SURVEY:frontier gate="+(w.surveyOfferGate==null?"not_evaluated":w.surveyOfferGate));
       }
      return;
    }
