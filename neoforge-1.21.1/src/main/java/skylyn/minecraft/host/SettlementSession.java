@@ -458,8 +458,45 @@ final class SettlementSession {
      row.put("enemy_alive",enemy.isAlive());row.put("enemy_health",enemy.getHealth());
      if(enemy instanceof Animal animal){row.put("animal_in_love",animal.isInLove());row.put("animal_juvenile",animal.isBaby());}
    }
+    var wt=new LinkedHashMap<String,Long>();for(var e:w.workTicks.entrySet())wt.put(e.getKey().name(),e.getValue());row.put("work_time",wt);
    return row;
  }
+  private static long researchNumberDelta(Map<String,Object> before,Map<String,Object> after,String key){
+    Object b=before.get(key),a=after.get(key);
+    return b instanceof Number nb&&a instanceof Number na?na.longValue()-nb.longValue():0L;
+  }
+  private static Map<String,Object> researchDelta(Map<String,Object> before,Map<String,Object> after){
+    var d=new LinkedHashMap<String,Object>();
+    d.put("server_ticks",researchNumberDelta(before,after,"server_tick"));
+    d.put("world_ticks",researchNumberDelta(before,after,"world_tick"));
+    d.put("hunger",researchNumberDelta(before,after,"hunger"));
+    Object bh=before.get("health"),ah=after.get("health");
+    if(bh instanceof Number b&&ah instanceof Number a)d.put("health",a.doubleValue()-b.doubleValue());
+    var sd=new TreeMap<String,Long>();
+    if(before.get("stock") instanceof Map<?,?> bm&&after.get("stock") instanceof Map<?,?> am){
+      var keys=new TreeSet<String>();for(var k:bm.keySet())keys.add(String.valueOf(k));for(var k:am.keySet())keys.add(String.valueOf(k));
+      for(var k:keys){long b=bm.get(k) instanceof Number n?n.longValue():0;long a=am.get(k) instanceof Number n?n.longValue():0;if(a!=b)sd.put(k,a-b);}
+    }
+    d.put("stock",sd);
+    Object bp=before.get("pos"),ap=after.get("pos");
+    if(bp instanceof List<?> bl&&ap instanceof List<?> al&&bl.size()==3&&al.size()==3){
+      double dx=((Number)al.get(0)).doubleValue()-((Number)bl.get(0)).doubleValue();
+      double dy=((Number)al.get(1)).doubleValue()-((Number)bl.get(1)).doubleValue();
+      double dz=((Number)al.get(2)).doubleValue()-((Number)bl.get(2)).doubleValue();
+      d.put("pos_distance",Math.sqrt(dx*dx+dy*dy+dz*dz));
+    }
+    if(before.containsKey("block")||after.containsKey("block"))d.put("block_changed",!Objects.equals(before.get("block"),after.get("block")));
+    if(before.containsKey("mature")||after.containsKey("mature"))d.put("mature_changed",!Objects.equals(before.get("mature"),after.get("mature")));
+    Object be=before.get("enemy_health"),ae=after.get("enemy_health");
+    if(be instanceof Number b&&ae instanceof Number a)d.put("enemy_health",a.doubleValue()-b.doubleValue());
+    var wd=new TreeMap<String,Long>();
+    if(before.get("work_time") instanceof Map<?,?> bm&&after.get("work_time") instanceof Map<?,?> am){
+      var keys=new TreeSet<String>();for(var k:bm.keySet())keys.add(String.valueOf(k));for(var k:am.keySet())keys.add(String.valueOf(k));
+      for(var k:keys){long b=bm.get(k) instanceof Number n?n.longValue():0;long a=am.get(k) instanceof Number n?n.longValue():0;if(a!=b)wd.put(k,a-b);}
+    }
+    d.put("work_time",wd);
+    return d;
+  }
  private static void researchBegin(Worker w){
    w.researchBefore=null;
    if(!Boolean.getBoolean("skylyn.research.snapshot"))return;
@@ -476,7 +513,7 @@ final class SettlementSession {
      if(w.taskMission!=null)row.put("mission",w.taskMission.toString());
      if(w.selected.item()!=null)row.put("item",w.selected.item());
      else if(w.selected.offer().kind()==WorkDirector.Kind.EAT&&w.food!=null)row.put("item",item(w.food.expected()));
-     row.put("before",w.researchBefore);row.put("after",researchBoundary(w));
+     var after=researchBoundary(w);row.put("before",w.researchBefore);row.put("after",after);row.put("delta",researchDelta(w.researchBefore,after));
      SkyLynMod.LOG.info("SKYLYN_EFFECT "+new com.google.gson.Gson().toJson(row));
    }catch(RuntimeException ex){SkyLynMod.LOG.warn("SKYLYN_EFFECT_ERROR end actor="+w.actor.getUUID(),ex);}
    finally{w.researchBefore=null;}
@@ -2310,11 +2347,14 @@ final class SettlementSession {
    return known(w,q)&&walkStand(w,q)&&walkSight(w,q)&&!HumanProtection.protectedNear(w.level,q)&&!w.group.context.guarded(contextPos(q))
       &&MoveSession.supported(w.actor.blockPosition(),q)&&move.destinationAvailable(w.actor,q);
  }
- private boolean surveyCapacity(Worker w){
+ private int activeOrdinarySurveys(Worker w){
    int active=0;
    for(var x:workers.values())if(x!=w&&x.group==w.group&&live(x)&&
        x.task!=null&&x.selected!=null&&ordinarySurvey(x.selected))active++;
-   return CollectiveServiceAdvisor.maySurvey(active,w.group.surveyLimit);
+   return active;
+ }
+ private boolean surveyCapacity(Worker w){
+   return CollectiveServiceAdvisor.maySurvey(activeOrdinarySurveys(w),w.group.surveyLimit);
  }
  private boolean surveyCandidate(Worker w,BlockPos p,long now){
    return surveyCapacity(w)&&w.group.surveyRetry.allowed(resourceCell(p),now)&&!w.group.observedMap.recentlySurveyed(resourceCell(p),now,2400);
@@ -3511,25 +3551,56 @@ final class SettlementSession {
    report(w,"ADMISSION_RETRY","kind="+offer.kind()+" target="+offer.target()+" reason="+reason+" cooldown=30");
  }
  private void diagnoseIdle(Worker w,List<Candidate> out,Map<Candidate,Option> descriptions){
-   int eligible=0,available=0,admissible=0,ready=0;
-   for(var g:w.group.goals)if(eligibleGoal(w,g)){
-     eligible++;if(!w.group.commitments.available(g))continue;available++;
-     for(var c:out)if(!safety(descriptions.get(c))&&allowed(w,g,c,descriptions.get(c))&&initial(w,g,c,descriptions.get(c))){
-       admissible++;if(assignmentCandidate(w,g,c,descriptions.get(c)))ready++;
-     }
-   }
-   boolean pending=w.adviceFuture!=null&&!w.adviceFuture.isDone()&&w.level.getGameTime()-w.adviceStarted<40;
-   w.idleReason=IdleWorkAdvisor.classify(w.group.goals.size(),eligible,available,out.size(),admissible,ready,pending);
-   long now=w.level.getGameTime();
-   if(now-w.lastBlocked>=60){
-     w.lastBlocked=now;report(w,"IDLE_REASON","reason="+w.idleReason+" goals="+w.group.goals.size()+" eligible="+eligible+" available="+available+" candidates="+out.size()+" admissible="+admissible+" ready="+ready);
-     if(Boolean.getBoolean("skylyn.research.snapshot")&&w.idleReason==IdleWorkAdvisor.Reason.SCOPE_MISMATCH)
-       report(w,"IDLE_SCOPE_DETAIL","offers="+out.stream().limit(8).map(c->c.offer().identity()+" scopes="+w.scopes.getOrDefault(c.offer().identity(),Map.of())+" restricted="+w.restricted.contains(c.offer().identity())).toList()
-         +" goals_available="+w.group.goals.stream().filter(g->eligibleGoal(w,g)&&w.group.commitments.available(g)).map(Goal::key).toList());
-     for(var g:w.group.goals)if(preparedCarrier(w,g))
-       report(w,"FACILITY_PREPARATION_WAIT","role="+g.subject()+" carrier="+w.actor.getUUID()+" held=1 reason=no_current_admitted_closure credit=0");
-   }
- }
+    int eligible=0,available=0,admissible=0,ready=0;
+    var goalFunnels=new ArrayList<String>();var availableGoals=new HashSet<String>();
+    for(var g:w.group.goals)if(eligibleGoal(w,g)){
+      eligible++;if(!w.group.commitments.available(g))continue;available++;availableGoals.add(g.key());
+      int safetyN=0,allowedN=0,initialN=0,assignmentN=0,scopedN=0,restrictedN=0;
+      for(var c:out){
+        var option=descriptions.get(c);
+        if(scoped(w,g,c))scopedN++;
+        if(w.restricted.contains(c.offer().identity()))restrictedN++;
+        if(safety(option)){safetyN++;continue;}
+        if(!allowed(w,g,c,option))continue;
+        allowedN++;
+        if(!initial(w,g,c,option))continue;
+        initialN++;
+        if(assignmentCandidate(w,g,c,option))assignmentN++;
+      }
+      admissible+=initialN;ready+=assignmentN;
+      int rejectSafety=safetyN,rejectAllowed=out.size()-safetyN-allowedN,rejectInitial=allowedN-initialN,rejectAssignment=initialN-assignmentN;
+      String mainReject="NONE";int rejectN=0;
+      if(rejectSafety>rejectN){mainReject="SAFETY";rejectN=rejectSafety;}
+      if(rejectAllowed>rejectN){mainReject="ALLOWED";rejectN=rejectAllowed;}
+      if(rejectInitial>rejectN){mainReject="INITIAL";rejectN=rejectInitial;}
+      if(rejectAssignment>rejectN){mainReject="ASSIGNMENT";rejectN=rejectAssignment;}
+      if(out.isEmpty()){mainReject="NO_OFFER";rejectN=0;}
+      goalFunnels.add(g.key()+"{allowed_n="+allowedN+",initial_n="+initialN+",assignment_n="+assignmentN+",safety_n="+safetyN+",scoped_n="+scopedN+",restricted_n="+restrictedN+",max_reject="+mainReject+":"+rejectN+"}");
+    }
+    boolean pending=w.adviceFuture!=null&&!w.adviceFuture.isDone()&&w.level.getGameTime()-w.adviceStarted<40;
+    w.idleReason=IdleWorkAdvisor.classify(w.group.goals.size(),eligible,available,out.size(),admissible,ready,pending);
+    long now=w.level.getGameTime();
+    if(now-w.lastBlocked>=60){
+      w.lastBlocked=now;report(w,"IDLE_REASON","reason="+w.idleReason+" goals="+w.group.goals.size()+" eligible="+eligible+" available="+available+" candidates="+out.size()+" admissible="+admissible+" ready="+ready);
+      if(Boolean.getBoolean("skylyn.research.snapshot")&&w.idleReason==IdleWorkAdvisor.Reason.SCOPE_MISMATCH)
+        report(w,"IDLE_SCOPE_DETAIL","offers="+out.stream().limit(8).map(c->c.offer().identity()+" scopes="+w.scopes.getOrDefault(c.offer().identity(),Map.of())+" restricted="+w.restricted.contains(c.offer().identity())).toList()
+          +" goals_available="+w.group.goals.stream().filter(g->eligibleGoal(w,g)&&w.group.commitments.available(g)).map(Goal::key).toList());
+      if(Boolean.getBoolean("skylyn.research.snapshot")&&(w.idleReason==IdleWorkAdvisor.Reason.SCOPE_MISMATCH||w.idleReason==IdleWorkAdvisor.Reason.NO_LOCAL_OFFER)){
+        int restrictedOffers=0,scopedOffers=0,scopePairs=0,scopePairsAvailable=0;
+        for(var c:out){
+          String identity=c.offer().identity();
+          if(w.restricted.contains(identity))restrictedOffers++;
+          var scopeMap=w.scopes.getOrDefault(identity,Map.of());
+          if(!scopeMap.isEmpty())scopedOffers++;
+          for(var key:scopeMap.keySet()){scopePairs++;if(availableGoals.contains(key))scopePairsAvailable++;}
+        }
+        var kindCounts=new TreeMap<String,Integer>();for(var c:out)kindCounts.merge(c.offer().kind().name(),1,Integer::sum);
+        report(w,"IDLE_GOAL_FUNNEL","reason="+w.idleReason.name()+" out_n="+out.size()+" out_kinds="+kindCounts+" restricted_n="+restrictedOffers+" scoped_n="+scopedOffers+" scope_pairs="+scopePairs+" scope_pairs_available="+scopePairsAvailable+" eligible_n="+eligible+" available_n="+available+" active_exploration="+activeOrdinarySurveys(w)+" survey_limit="+w.group.surveyLimit+" survey_capacity="+surveyCapacity(w)+" goal_funnel="+(goalFunnels.isEmpty()?"none":String.join(";",goalFunnels)));
+      }
+      for(var g:w.group.goals)if(preparedCarrier(w,g))
+        report(w,"FACILITY_PREPARATION_WAIT","role="+g.subject()+" carrier="+w.actor.getUUID()+" held=1 reason=no_current_admitted_closure credit=0");
+    }
+  }
  private WorkExperience.Key experienceKey(Worker w,Candidate c){
    if(!directedTrip(c)||c.pos()==null)return null;
    var mission=w.group.commitments.current(w.actor.getUUID()).orElse(null);
