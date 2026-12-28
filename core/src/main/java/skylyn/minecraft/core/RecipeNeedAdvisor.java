@@ -184,32 +184,64 @@ public final class RecipeNeedAdvisor {
   if(!trace.feasible()||previous.status()==Status.FOUND&&trace.stock().getOrDefault(previous.root().item(),0)<previous.root().count())return Optional.empty();
   return Optional.of(new Advice(previous.revision(),previous.root(),previous.status(),previous.steps(),previous.missing(),previous.explored(),trace.heldRequired()));
  }
- /** Replace depleted/missing acquisition source identities by current
-  * equivalent observed sources. Counts remain bounded by each source;
-  * this is a candidate repair, never a reservation or an execution. */
- public static Optional<Advice> repairSources(Index index,Advice previous,Map<String,Integer> stock,List<Source> sources,boolean table,boolean furnace){
-  if(!index.revision().equals(previous.revision())||previous.steps().isEmpty()||previous.steps().size()>64||sources.size()>64)return Optional.empty();
+ /** The input order is the caller's observed source preference. A complete
+  * original source wins; then a complete equivalent; only then a fragment.
+  * Both full repair and prefix repair use the same bounded evidence. */
+ private static Source repairSource(Map<String,Source> left,Step step,int needed){
+  var original=left.get(step.reference());
+  if(original!=null&&!original.item().equals(step.item()))original=null;
+  if(original!=null&&original.count()>=needed)return original;
+  Source first=null;
+  for(var src:left.values())if(src.item().equals(step.item())){
+   if(src.count()>=needed)return src;
+   if(first==null)first=src;
+  }
+  return original!=null?original:first;
+ }
+ private static Map<String,Source> repairPool(List<Source> sources){
   var left=new LinkedHashMap<String,Source>();
-  for(var src:sources)if(left.putIfAbsent(src.id(),src)!=null)return Optional.empty();
+  for(var src:sources)if(left.putIfAbsent(src.id(),src)!=null)return null;
+  return left;
+ }
+ /** Replace depleted/missing acquisition source identities by current
+  * equivalent observed sources. A formerly single acquisition may need
+  * several smaller sources. Counts remain bounded across the whole suffix;
+  * no recipe step, mission credit or authority is created by this repair. */
+ public static Optional<Advice> repairSources(Index index,Advice previous,Map<String,Integer> stock,List<Source> sources,boolean table,boolean furnace){
+  if(!index.revision().equals(previous.revision())||(previous.status()!=Status.FOUND&&previous.status()!=Status.PARTIAL)
+     ||previous.steps().isEmpty()||previous.steps().size()>64||sources.size()>64)return Optional.empty();
+  var left=repairPool(sources);if(left==null)return Optional.empty();
   var steps=new ArrayList<Step>();
   for(var step:previous.steps()){
+   if(steps.size()>=64)return Optional.empty();
    if(step.mode()!=Mode.ACQUIRE){steps.add(step);continue;}
-   var src=left.get(step.reference());
-   if(src==null||!src.item().equals(step.item())||src.count()<step.quantity())
-     src=left.values().stream().filter(x->x.item().equals(step.item())&&x.count()>=step.quantity()).findFirst().orElse(null);
-   if(src==null)return Optional.empty();
-   left.remove(src.id());
-   if(src.count()>step.quantity())left.put(src.id(),new Source(src.id(),src.item(),src.count()-step.quantity()));
-   steps.add(new Step(Mode.ACQUIRE,step.item(),step.quantity(),src.id(),false));
+   int needed=step.quantity();
+   while(needed>0){
+    if(steps.size()>=64)return Optional.empty();
+    var src=repairSource(left,step,needed);
+    if(src==null)return Optional.empty();
+    int qty=Math.min(needed,src.count());
+    left.remove(src.id());
+    if(src.count()>qty)left.put(src.id(),new Source(src.id(),src.item(),src.count()-qty));
+    steps.add(new Step(Mode.ACQUIRE,step.item(),qty,src.id(),false));needed-=qty;
+   }
   }
   return revalidate(index,new Advice(previous.revision(),previous.root(),previous.status(),steps,previous.missing(),previous.explored(),previous.heldRequired()),stock,sources,table,furnace);
  }
- /** Only the already selected first step; PARTIAL says nothing about the
-  * remainder being achievable. No unknown rule or station is assumed. */
+ /** Only one executable first step, possibly a smaller acquisition from
+  * actual observed stock. PARTIAL promises nothing about the remainder.
+  * The L3 owner must still retain the unfulfilled quantity in its suffix. */
  public static Optional<Advice> readyPrefix(Index index,Advice previous,Map<String,Integer> stock,List<Source> sources,boolean table,boolean furnace){
-  if(previous.status()!=Status.FOUND&&previous.status()!=Status.PARTIAL||previous.first().isEmpty())return Optional.empty();
-  var prefix=new Advice(previous.revision(),previous.root(),Status.PARTIAL,List.of(previous.first().orElseThrow()),previous.missing(),previous.explored(),Map.of());
-  return repairSources(index,prefix,stock,sources,table,furnace);
+  if(!index.revision().equals(previous.revision())||(previous.status()!=Status.FOUND&&previous.status()!=Status.PARTIAL)
+     ||previous.steps().isEmpty()||previous.steps().size()>64||sources.size()>64)return Optional.empty();
+  var first=previous.first().orElseThrow();
+  if(first.mode()==Mode.ACQUIRE){
+   var left=repairPool(sources);if(left==null)return Optional.empty();
+   var src=repairSource(left,first,first.quantity());if(src==null)return Optional.empty();
+   first=new Step(Mode.ACQUIRE,first.item(),Math.min(first.quantity(),src.count()),src.id(),false);
+  }
+  var prefix=new Advice(previous.revision(),previous.root(),Status.PARTIAL,List.of(first),previous.missing(),previous.explored(),Map.of());
+  return revalidate(index,prefix,stock,sources,table,furnace);
  }
  /** Expand the selected homogeneous alternatives back to the native captured layout order. */
  public static Optional<List<String>> bindCraft(RuleCatalog.Recipe recipe,Step step){

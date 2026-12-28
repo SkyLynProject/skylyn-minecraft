@@ -18,7 +18,7 @@ public final class LocalProductionPlan {
  public RecipeNeedAdvisor.Advice suffix(){return suffix;}
  public int keep(String item,int actual){return Math.min(actual,retention.getOrDefault(item,0));}
  public boolean refresh(RecipeNeedAdvisor.Index index,Map<String,Integer> stock,List<RecipeNeedAdvisor.Source> sources,boolean table,boolean furnace,long now){
-  if(heatBatch!=null)return false;
+  if(heatBatch!=null||now>expires)return false;
   var checked=RecipeNeedAdvisor.repairSources(index,suffix,stock,sources,table,furnace);
   if(checked.isEmpty())return false;
   suffix=checked.get();retention=suffix.heldRequired();expires=now+200;return true;
@@ -30,7 +30,14 @@ public final class LocalProductionPlan {
   if(refresh(index,stock,sources,table,furnace,now))return Optional.of(suffix);
   var prefix=RecipeNeedAdvisor.readyPrefix(index,suffix,stock,sources,table,furnace);
   if(prefix.isPresent()){
-   var steps=new ArrayList<>(suffix.steps());steps.set(0,prefix.get().first().orElseThrow());
+   var steps=new ArrayList<>(suffix.steps());var prior=steps.get(0);var first=prefix.get().first().orElseThrow();
+   // A smaller evidenced source is only a first leg. Preserve the quantity
+   // still owed to the selected suffix, without granting acquisition credit.
+   if(prior.mode()==RecipeNeedAdvisor.Mode.ACQUIRE&&first.quantity()<prior.quantity()){
+    if(steps.size()>=64)return Optional.empty();
+    steps.add(1,new RecipeNeedAdvisor.Step(prior.mode(),prior.item(),prior.quantity()-first.quantity(),prior.reference(),false));
+   }
+   steps.set(0,first);
    suffix=new RecipeNeedAdvisor.Advice(suffix.revision(),suffix.root(),suffix.status(),steps,suffix.missing(),suffix.explored(),suffix.heldRequired());
   }
   return prefix;
@@ -49,12 +56,7 @@ public final class LocalProductionPlan {
   if(gain<=0||gain>=step.quantity())return false;
   var steps=new ArrayList<>(suffix.steps());
   steps.set(0,new RecipeNeedAdvisor.Step(step.mode(),step.item(),step.quantity()-(int)gain,step.reference(),false));
-  var keep=new HashMap<String,Integer>();
-  for(var next:steps){
-   var effect=RecipeNeedAdvisor.action(index,next);if(effect.isEmpty())return false;
-   effect.get().consumes().forEach((k,n)->keep.merge(k,n,Integer::sum));
-  }
-  keep.replaceAll((k,n)->Math.min(n,after.getOrDefault(k,0)));retention=Map.copyOf(keep);
+  if(!updateRetention(index,steps,after))return false;
   suffix=new RecipeNeedAdvisor.Advice(suffix.revision(),suffix.root(),suffix.status(),steps,suffix.missing(),suffix.explored(),retention);
   expires=now+200;return true;
  }
@@ -82,7 +84,7 @@ public final class LocalProductionPlan {
   if(heatBatch==null||!heatBatch.equals(work.id())||!matches(work.mission())||work.state()!=HeatWork.State.COLLECTED
      ||!index.revision().equals(suffix.revision())||!suffix.first().filter(heatStep::equals).isPresent()
      ||after.getOrDefault(heatStep.item(),0)<heatStep.quantity())return false;
-  if(!advanceTail(index,after,now))return false;
+  if(!advanceTail(index,suffix.steps().subList(1,suffix.steps().size()),after,now))return false;
   heatBatch=null;heatStep=null;return true;
  }
  public boolean waitingHeat(UUID batch){return batch!=null&&batch.equals(heatBatch);}
@@ -94,8 +96,7 @@ public final class LocalProductionPlan {
   }
   keep.replaceAll((k,v)->Math.min(v,after.getOrDefault(k,0)));retention=Map.copyOf(keep);return true;
  }
- private boolean advanceTail(RecipeNeedAdvisor.Index index,Map<String,Integer> after,long now){
-  var tail=suffix.steps().subList(1,suffix.steps().size());
+ private boolean advanceTail(RecipeNeedAdvisor.Index index,List<RecipeNeedAdvisor.Step> tail,Map<String,Integer> after,long now){
   if(!updateRetention(index,tail,after))return false;
   suffix=new RecipeNeedAdvisor.Advice(suffix.revision(),suffix.root(),suffix.status(),tail,suffix.missing(),suffix.explored(),retention);
   expires=now+200;return true;
@@ -106,6 +107,25 @@ public final class LocalProductionPlan {
   if(heatBatch!=null||step.mode()==RecipeNeedAdvisor.Mode.SMELT||!index.revision().equals(suffix.revision())||!suffix.first().filter(step::equals).isPresent())return false;
   var effect=RecipeNeedAdvisor.action(index,step);
   if(effect.isEmpty()||!CapabilitySequence.observed(effect.get(),before,after))return false;
-  return advanceTail(index,after,now);
+  var tail=suffix.steps().subList(1,suffix.steps().size());
+  if(step.mode()==RecipeNeedAdvisor.Mode.ACQUIRE){
+   // The confirmed action may yield more than its selected fragment (e.g.
+   // a pickup). Apply only actual surplus to immediately following
+   // acquisitions of that same item; never skip a recipe or other item.
+   long surplus=(long)after.getOrDefault(step.item(),0)-before.getOrDefault(step.item(),0)-step.quantity();
+   int skip=0;
+   while(surplus>0&&skip<tail.size()){
+    var next=tail.get(skip);
+    if(next.mode()!=RecipeNeedAdvisor.Mode.ACQUIRE||!next.item().equals(step.item()))break;
+    if(surplus<next.quantity()){
+     var revised=new ArrayList<>(tail.subList(skip,tail.size()));
+     revised.set(0,new RecipeNeedAdvisor.Step(next.mode(),next.item(),next.quantity()-(int)surplus,next.reference(),false));
+     return advanceTail(index,revised,after,now);
+    }
+    surplus-=next.quantity();skip++;
+   }
+   tail=tail.subList(skip,tail.size());
+  }
+  return advanceTail(index,tail,after,now);
  }
 }
