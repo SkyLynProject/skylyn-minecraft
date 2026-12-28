@@ -17,6 +17,15 @@ final class MiningResources {
   if(s.is(Blocks.LAPIS_ORE)||s.is(Blocks.DEEPSLATE_LAPIS_ORE))return "minecraft:lapis_lazuli";
   return null;
  }
+ /** Extra natural rock variants for exact planned mine cells only. Not ordinary
+  * resource sources, general terrain clearing, or escape material. */
+ static String plannedRockOutput(BlockState s){
+   if(s.hasBlockEntity()||!s.getFluidState().isEmpty())return null;
+   if(s.is(Blocks.DIORITE))return "minecraft:diorite";
+   if(s.is(Blocks.GRANITE))return "minecraft:granite";
+   if(s.is(Blocks.ANDESITE))return "minecraft:andesite";
+   return null;
+ }
  static boolean escapeRock(BlockState s){
    return !s.hasBlockEntity()&&s.getFluidState().isEmpty()&&(s.is(Blocks.STONE)||s.is(Blocks.DEEPSLATE)||s.is(Blocks.NETHERRACK)||s.is(Blocks.END_STONE));
  }

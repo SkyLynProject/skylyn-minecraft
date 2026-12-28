@@ -4340,7 +4340,7 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
      int gain=c.item()==null?0:Math.max(0,count(CraftBackend.plainStock(w.actor.inventory().stage()),c.item())-w.beforeItem);
      if(c.offer().kind()==WorkDirector.Kind.ACQUIRE)gain=Math.min(gain,w.recovery.recovered());
      if(collectHeat(c))gain=outcome.equals("HEAT_COLLECTED")?c.quantity():0;
-     if(mineTask(c)&&("minecraft:dirt".equals(c.item())||w.resourceExpected!=null&&w.resourceExpected.is(BlockTags.LEAVES)))gain=0;
+     if(mineTask(c)&&("minecraft:dirt".equals(c.item())||w.resourceExpected!=null&&(w.resourceExpected.is(BlockTags.LEAVES)||MiningResources.plannedRockOutput(w.resourceExpected)!=null)))gain=0;
      if(gain>0&&scoped(w,g,c)&&c.item()!=null)dependencyGain=gain;
      boolean matching=Objects.equals(g.subject(),o.role());
      credit=switch(g.purpose()){
@@ -4535,6 +4535,7 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
  private static String mineOutput(BlockState state,boolean descending){
    String item=MiningResources.mineral(state);
    if(item!=null)return item;
+   if(descending){var rock=MiningResources.plannedRockOutput(state);if(rock!=null)return rock;}
    if(descending&&(state.is(Blocks.DIRT)||state.is(Blocks.GRASS_BLOCK)))return "minecraft:dirt";
    if(descending&&state.is(BlockTags.LEAVES)&&MiningResources.clearance(state))return id(state);
    return null;
@@ -4573,7 +4574,7 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
  }
  /** Mine-specific ore semantics, not a general-purpose terrain clearing permission. */
  private static EngineeringKnowledge.Surface mineSurface(BlockState state){
-   return MiningResources.mineral(state)!=null?EngineeringKnowledge.Surface.ROCK:engineeringSurface(state);
+   return MiningResources.mineral(state)!=null||MiningResources.plannedRockOutput(state)!=null?EngineeringKnowledge.Surface.ROCK:engineeringSurface(state);
  }
  /** Local mutation safety check, not a search for hidden ores. Never
   * cut into an adjacent fluid or unsupported falling block. */
@@ -4649,8 +4650,8 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    boolean stairs=exact&&project.descending();
    var state=w.level.getBlockState(p);
    var surface=mineSurface(state);
-   if(!stairs&&surface!=EngineeringKnowledge.Surface.ROCK)return "CELL_NOT_ROCK";
-   if(stairs&&!MiningResources.excavation(state)&&MiningResources.mineral(state)==null)return "CELL_NOT_EXCAVATABLE";
+   if(!stairs&&(surface!=EngineeringKnowledge.Surface.ROCK||MiningResources.plannedRockOutput(state)!=null))return "CELL_NOT_ROCK";
+   if(stairs&&!MiningResources.excavation(state)&&MiningResources.mineral(state)==null&&MiningResources.plannedRockOutput(state)==null)return "CELL_NOT_EXCAVATABLE";
    boolean reachable=reach(w,p,false);
    var advice=EngineeringKnowledge.clear(new EngineeringKnowledge.CellEvidence(surface,true,reachable,canMine(w,state)));
    if(!canMine(w,state))return "CELL_CANNOT_MINE";
@@ -4825,6 +4826,13 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    }
  }
  private boolean mineTask(Candidate c){return c!=null&&c.offer().kind()==WorkDirector.Kind.ACQUIRE&&c.offer().target().startsWith("mine-project:");}
+ /** A stale offer must not authorize a cut in a replacement project, even
+  * if the new project happens to propose the same cell. */
+ private boolean mineCandidateMatches(MineSitePlan project,Candidate c){
+   return project!=null&&mineTask(c)&&c.pos()!=null
+       &&c.offer().target().equals("mine-project:"+project.id()+":"+c.pos().toShortString())
+       &&project.next().filter(resourceCell(c.pos())::equals).isPresent();
+ }
  private boolean mineServiceAvailable(Worker w){
    var project=w.group.mineSite;if(project==null)return false;
    var dest=pos(project.service());
@@ -7107,7 +7115,7 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
        }
        if(mineTask(c)){
          var project=w.group.mineSite;
-         if(project==null||!processLive(w)||!project.next().filter(resourceCell(c.pos())::equals).isPresent()
+         if(!mineCandidateMatches(project,c)||!processLive(w)
            ||!mineCellSafe(w,c.pos(),pos(project.service()))){finish(w,false,"MINE_PROJECT_STALE");return;}
          var state=w.level.getBlockState(c.pos());String expected=mineOutput(state,project.descending());
          if(!Objects.equals(c.item(),expected)){finish(w,false,"MINE_PROJECT_RESOURCE_CHANGED");return;}
@@ -7141,10 +7149,11 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
        if(w.treeWork!=null&&w.forestryBinding==null)beginForestryJournal(w,c.pos(),c.item());
        if(!freeHand(w)||!MiningAuthority.grant(a,w.level,c.pos(),c.pos())){finishResource(w,"MINING_DENIED");return;}
        var task=w.task;var project=w.group.mineSite;
-       java.util.function.BooleanSupplier minePermit=()->w.task==task&&processLive(w)&&w.group.mineSite==project&&project!=null
-           &&project.next().filter(resourceCell(c.pos())::equals).isPresent()&&mineCellSafe(w,c.pos(),pos(project.service()));
+       java.util.function.BooleanSupplier minePermit=()->w.task==task&&processLive(w)&&w.group.mineSite==project&&mineCandidateMatches(project,c)
+           &&mineCellSafe(w,c.pos(),pos(project.service()));
        boolean assigned=terrainTask(c)?mine.assignExcavation(a,c.pos(),miningPolicy(w),()->w.task==task&&processLive(w)&&terrainSourceSafe(w,c.pos())):
          mineTask(c)?(MiningResources.mineral(seen.state())!=null?mine.assignScoped(a,c.pos(),miningPolicy(w),minePermit):
+           MiningResources.plannedRockOutput(seen.state())!=null?mine.assignPlannedMineRock(a,c.pos(),miningPolicy(w),minePermit):
            mine.assignExcavation(a,c.pos(),miningPolicy(w),minePermit)):
           w.treeWork!=null?mine.assignScoped(a,c.pos(),miningPolicy(w),()->w.task==task&&processLive(w)&&resourceSurfaceSafe(w,c.pos())&&targets(w).owns(a.getUUID(),task.id(),resourceCell(c.pos()))):
           ordinaryMineral?mine.assignScoped(a,c.pos(),miningPolicy(w),()->w.task==task&&processLive(w)&&mineralCutSafe(w,c.pos())):
