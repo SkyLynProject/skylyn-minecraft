@@ -39,7 +39,7 @@ final class SettlementSession {
  private record AidAdviceKey(UUID request,String revision,Map<String,Integer> stock,Map<String,Integer> floors,List<RecipeNeedAdvisor.Source> sources,boolean table,boolean furnace,List<RecipeNeedAdvisor.Root> roots,AdviceRuntime.Scope scope){}
  private record AidDependency(UUID request,String revision,RecipeNeedAdvisor.Step step){}
  private record AdviceKey(String revision,Map<String,Integer> stock,boolean table,boolean furnace,List<RecipeNeedAdvisor.Root> roots,AdviceRuntime.Scope scope){}
- private record Heating(BlockPos pos,FurnaceBlockEntity facility,HeatWork work){}
+ private record Heating(BlockPos pos,FurnaceBlockEntity facility,HeatWork work,HeatSiteRetry.Site<BlockPos> site){}
  private record Warehouse(UUID store,BlockPos pos,ChestBlockEntity identity,String role,String category,Map<String,Integer> observed){}
  private static final long STOCK_AGE=600;
   private record PlayerAid(PlayerAidRequest request,PlayerAidRequest.Claim claim,UUID mission,Warehouse source,int baseline,boolean picked){
@@ -51,6 +51,7 @@ final class SettlementSession {
    final Map<String,Warehouse> warehouses=new HashMap<>();
    Heating heat;UUID aidHeatRequest;UUID furnaceToken;boolean recoveryEnabled,archiveRestored;final Set<UUID> recoveryDeferred=new HashSet<>();String toolRevision="";List<String> pickOutputs=List.of();
    final Set<BlockPos> uncertainHeatSites=new HashSet<>();
+   final HeatSiteRetry<BlockPos> heatRetry=new HeatSiteRetry<>();
    FacilityCommitment facilityTasks; final FacilityPreparations preparations=new FacilityPreparations(); Map<String,BottleneckAdvisor.Bottleneck> bottlenecks=Map.of();long bottleneckAt=-100,bottleneckRevision=-1,preparedAt=-100,preparedRevision=-1;boolean preparationsDirty=true; final SettlementCommitments commitments=new SettlementCommitments();final MaterialDemandBoard materialDemands=new MaterialDemandBoard();EngineeringProject accessProject,shelterProject,lightProject;WorkshopShelter.Plan shelterPlan;boolean standaloneShelter;long lightPlanAt=-100,lightProgressAt;int roadRounds;final Set<VoxelTerrain.Cell> roadHistory=new HashSet<>();final TerrainDistress distress=new TerrainDistress();long accessPlanAt=-100;long shelterPlanAt=-100,shelterProgressAt;boolean accessTerminalReported;long accessAuditAt=-100;
    final ForestryWorkJournal forestryProjects=new ForestryWorkJournal();
    final ObservedWorldMap observedMap=new ObservedWorldMap(16384);final ForestMemory forest=new ForestMemory();long livestockSeen=-1;final Map<UUID,AnimalSighting> livestock=new LinkedHashMap<>();
@@ -839,7 +840,7 @@ final class SettlementSession {
        report(w,"L3_INTENT_FEEDBACK","intent="+w.intent.id()+" mission_ref="+w.taskMission+" lease="+w.task.id()+" feedback=INTERRUPTED state="+w.intent.state());
    }
    if(w.actor.recoveryCheckpoint==null||w.actor.recoveryCheckpoint.cargo()!=RecoveryRecord.CargoState.UNKNOWN)captureRecovery(w,false);
-   if(w.group.heat!=null&&w.group.heat.work().actor().equals(a.getUUID())){var h=w.group.heat;h.work().abandon();w.group.heat=null;report(w,"HEAT_ABANDONED","batch="+h.work().id()+" native contents retained");}
+   if(w.group.heat!=null&&w.group.heat.work().actor().equals(a.getUUID())){var h=w.group.heat;h.work().abandon();w.group.heat=null;deferHeatSite(w,h.site(),"LEASE_LOST");report(w,"HEAT_ABANDONED","batch="+h.work().id()+" native contents retained");}
    cancelAid(w,"production lease lost");cancelRelay(w,"production lease lost");closeMission(w,SettlementCommitments.State.REVOKED,reason);if(w.adviceFuture!=null)w.adviceFuture.cancel(true);if(w.aidFuture!=null)w.aidFuture.cancel(true);w.group.stock.releaseActor(a.getUUID());halt(w);w.group.board.releaseActor(a.getUUID());a.clearPresentation(a.visualAction());ledger.current(a.getUUID()).ifPresent(ledger::finish);w.task=null;a.autonomous=false;
    boolean dormant=workers.values().stream().noneMatch(x->x.group==w.group);
    if(dormant)w.group.stock.releaseAllForDormancy();
@@ -930,7 +931,7 @@ final class SettlementSession {
       if(w.relay!=null&&!relayLive(w)){finish(w,false,"RELAY_AUTHORITY_LOST");continue;}
       if(w.task!=null&&w.stockClaim!=null&&!w.group.stock.current(w.stockClaim,w.level.getGameTime())){finish(w,false,"STOCK_CLAIM_EXPIRED");continue;}
      if(w.task!=null&&w.buildRole!=null&&!w.group.board.reserve(w.buildRole,w.actor.getUUID(),w.level.getGameTime(),w.level.getGameTime()+300)){finish(w,false,"FACILITY_ALREADY_AVAILABLE");continue;}
-     if(w.group.heat!=null&&w.group.heat.work().actor().equals(w.actor.getUUID())){var h=w.group.heat;h.work().expire(w.level.getGameTime());if(h.work().state()==HeatWork.State.ABANDONED||!land(w,h.pos())||!w.group.board.site("furnace").filter(h.pos()::equals).isPresent()){h.work().abandon();w.group.heat=null;if(w.localPlan!=null&&w.localPlan.waitingHeat(h.work().id()))w.localPlan=null;
+     if(w.group.heat!=null&&w.group.heat.work().actor().equals(w.actor.getUUID())){var h=w.group.heat;h.work().expire(w.level.getGameTime());if(h.work().state()==HeatWork.State.ABANDONED||!land(w,h.pos())||!w.group.board.site("furnace").filter(h.pos()::equals).isPresent()){h.work().abandon();w.group.heat=null;deferHeatSite(w,h.site(),"EXPIRED_OR_AUTHORITY_LOST");if(w.localPlan!=null&&w.localPlan.waitingHeat(h.work().id()))w.localPlan=null;
        report(w,"HEAT_ABANDONED","batch="+h.work().id()+" expired or authorization lost; native contents retained");}}
      var p=w.actor.blockPosition().immutable();
      if(!p.equals(w.last)&&w.actor.onGround()){
@@ -1097,6 +1098,36 @@ final class SettlementSession {
     remember(w,WorldMemory.Kind.CONTEXT,p,signal.name());
    if(w.group.context.observe(new ContextJournal.Fact(contextPos(p),signal,w.actor.getUUID(),now))&&signal!=ContextJournal.Signal.EXPOSED_STONE&&signal!=ContextJournal.Signal.DARK_AIR)
      report(w,"CONTEXT_OBSERVED","signal="+signal+" site="+p.toShortString()+" observation_only=true");
+ }
+ /** Registered identity is scoped to this group; negative observations are not authority. */
+ private HeatSiteRetry.Site<BlockPos> heatSite(Worker w,BlockPos p){
+   return p!=null&&w.group.furnaceToken!=null&&w.group.board.site("furnace").filter(p::equals).isPresent()
+     ?new HeatSiteRetry.Site<>(p.immutable(),w.group.furnaceToken):null;
+ }
+ private boolean furnaceAvailable(Worker w){
+   var p=w.furnace;
+   return p!=null&&!w.group.uncertainHeatSites.contains(p)&&w.group.heat==null&&!smelt.reserved(w.actor,p)
+     &&w.group.heatRetry.mayRetry(heatSite(w,p),w.level.getGameTime());
+ }
+ private void deferHeatSite(Worker w,HeatSiteRetry.Site<BlockPos> site,String reason){
+   if(site==null||!site.equals(heatSite(w,site.position())))return;
+   long now=w.level.getGameTime();
+   if(!w.group.heatRetry.mayRetry(site,now))return;
+   long retry=w.group.heatRetry.defer(site,now);w.group.planDirty=true;
+   report(w,"HEAT_SITE_DEFERRED","site="+site.position().toShortString()+" generation="+site.generation()+" reason="+reason+" retry_at="+retry+" native_contents_retained=true");
+ }
+ /** Only fresh, authorized, reachable inspection may restore a deferred site early in a decision.
+  * An out-of-reach site may be attempted again after the window, with native checks at submission. */
+ private void reviewHeatSite(Worker w){
+   var p=w.furnace;var site=heatSite(w,p);
+   if(!w.group.heatRetry.tracked(site)||!furnaceAvailable(w)||!live(w)||!ledger.free(claim(w,p))
+      ||!furnaceAuthorized(w,p))return;
+   var exact=FurnaceBackend.access(w.actor,p);
+   if(exact==null)return;
+   if(NativeHeat.slotsEmpty(exact)){
+     if(w.group.heatRetry.verifiedAvailable(site)){w.group.planDirty=true;
+       report(w,"HEAT_SITE_AVAILABLE","site="+p.toShortString()+" generation="+site.generation()+" slots_empty=true production_credit=0");}
+   }else deferHeatSite(w,site,"OBSERVED_OCCUPIED");
  }
  private boolean furnaceAuthorized(Worker w,BlockPos p){
    if(w.group.uncertainHeatSites.contains(p)||!land(w,p)||!w.group.board.site("furnace").filter(p::equals).isPresent()||!w.level.getBlockState(p).is(Blocks.FURNACE))return false;
@@ -1584,6 +1615,7 @@ final class SettlementSession {
    }
    w.station=g.board.site("table").filter(p->land(w,p)).orElse(null);
    w.furnace=g.board.site("furnace").filter(p->land(w,p)).orElse(null);
+   reviewHeatSite(w);
    w.warehouses.clear();for(var e:g.warehouses.entrySet())if(warehouseLive(w,e.getValue()))w.warehouses.put(e.getKey(),e.getValue());
  }
  private static boolean shareablePick(ItemStack st){
@@ -2547,6 +2579,7 @@ final class SettlementSession {
      var m=w.group.commitments.current(w.actor.getUUID()).orElse(null);
      return m!=null&&m.goal().key().equals(g.key())&&heatCandidateLive(w,c,m)&&intentAllows(w,g,c);
    }
+   if(heatLoad(c)&&(!Objects.equals(c.pos(),w.furnace)||!furnaceAvailable(w)))return false;
    if(directedTrip(c)&&!leadAllowed(w,leadIdentity(c),c.pos(),expedition(c)))return false;
    if(!safety(o)&&(!intentAllows(w,g,c)||!facilityPreparationAllowed(w,g,c)))return false;
     if(!safety(o)&&!furnaceMaterialFocus(w,g,c,o))return false;
@@ -2699,7 +2732,7 @@ final class SettlementSession {
      var accessible=new HashMap<>(stock);
      for(var source:sources)accessible.merge(source.item(),source.count(),(a,b)->Math.min(64,a+b));
      var evidence=new HashMap<String,RecipeNeedAdvisor.Index.InputEvidence>();
-     boolean heat=w.furnace!=null&&w.group.heat==null&&!smelt.reserved(w.actor,w.furnace);
+     boolean heat=furnaceAvailable(w);
      for(String food:w.group.foodOutputs)index.foodInputs(food,accessible,w.station!=null,heat).ifPresent(e->evidence.put(food,e));
      foods.addAll(evidence.keySet());
      foods.sort((a,b)->{
@@ -2830,7 +2863,7 @@ final class SettlementSession {
    var orderedSources=local.values().stream().sorted(Comparator.<Candidate>comparingDouble(c->c.offer().effort()).thenComparing(c->c.offer().identity())).toList();
    var sources=WorkDirector.diversePrefix(orderedSources,Candidate::item,64).stream()
      .map(c->new RecipeNeedAdvisor.Source(c.offer().identity(),c.item(),Math.max(1,Math.min(64,c.quantity())))).toList();
-   var roots=roots(w,index,stock,sources);boolean furnace=w.furnace!=null&&!w.group.uncertainHeatSites.contains(w.furnace)&&w.group.heat==null&&!smelt.reserved(w.actor,w.furnace);var key=new AdviceKey(index.revision(),Map.copyOf(stock),w.station!=null,furnace,roots,adviceScope(w,index.revision(),"ordinary"));
+   var roots=roots(w,index,stock,sources);boolean furnace=furnaceAvailable(w);var key=new AdviceKey(index.revision(),Map.copyOf(stock),w.station!=null,furnace,roots,adviceScope(w,index.revision(),"ordinary"));
    long now=w.level.getGameTime();
    if(!key.equals(w.adviceKey)){
      boolean sameScope=w.adviceKey!=null&&w.adviceKey.scope().equals(key.scope());
@@ -2941,6 +2974,7 @@ final class SettlementSession {
    return req!=null&&req.id().equals(d.request())&&PlayerAidAdvisor.productionAllowed(w.group.profile,req)
      &&w.group.commitments.current(w.actor.getUUID()).filter(m->validAidGoal(w,m.goal())).isPresent();
  }
+ private static boolean heatLoad(Candidate c){return c.offer().target().startsWith("heat:")||c.offer().target().startsWith("aid-heat:");}
  private static boolean isAidNative(Candidate c){return c.offer().target().startsWith("aid-craft:")||c.offer().target().startsWith("aid-heat:");}
  private boolean aidScoped(Worker w,Goal goal,Candidate c){
    var d=w.aidDependencies.get(c.offer().identity());var req=w.group.aidRequest;
@@ -3019,7 +3053,7 @@ final class SettlementSession {
    if(roots.isEmpty()){clearAidAdvice(w);return;}
    var keys=new HashSet<>(present);for(var root:roots)keys.add(root.item());
    var floors=aidFloors(w,keys,inv);
-   boolean furnace=w.furnace!=null&&w.group.heat==null&&!smelt.reserved(w.actor,w.furnace);
+   boolean furnace=furnaceAvailable(w);
    var key=new AidAdviceKey(req.id(),index.revision(),Map.copyOf(stock),floors,List.copyOf(evidence),w.station!=null,furnace,List.copyOf(roots),adviceScope(w,index.revision(),"aid:"+req.id()));
    if(!key.equals(w.aidAdviceKey)){clearAidAdvice(w);w.aidAdviceKey=key;}
    if(w.aidFuture!=null&&w.aidFuture.isDone()){
@@ -3108,7 +3142,7 @@ final class SettlementSession {
    w.group.materialDemands.close(m.id());w.group.stock.detach(m.id());if(tableGoal(m.goal()))archiveGroup(w);
    if(w.group.heat!=null&&Objects.equals(w.group.heat.work().mission(),m.id())
        &&w.group.heat.work().actor().equals(w.actor.getUUID())&&w.group.heat.work().state()!=HeatWork.State.COLLECTED){
-     var h=w.group.heat;h.work().abandon();w.group.heat=null;
+     var h=w.group.heat;h.work().abandon();w.group.heat=null;deferHeatSite(w,h.site(),"MISSION_CLOSED");
      report(w,"HEAT_ABANDONED","batch="+h.work().id()+" mission_closed=true native contents retained");
    }
    if(w.breedingPlan!=null){
@@ -7143,7 +7177,8 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
          if(result.equals("COMMITTED"))a.present(ActionPresentation.CRAFT,a.inventory().presentationStack(c.item()),c.pos(),14,true);
          finish(w,result.equals("COMMITTED"),result.equals("COMMITTED")?"AID_CRAFT_OBSERVED":result);return;
        }
-       if(c.offer().target().startsWith("heat:")||c.offer().target().startsWith("aid-heat:")||collectHeat(c)){
+       if(heatLoad(c)||collectHeat(c)){
+         if(heatLoad(c)&&(!Objects.equals(c.pos(),w.furnace)||!furnaceAvailable(w))){finish(w,false,"HEAT_SITE_DEFERRED");return;}
          if(!reach(w,c.pos(),false)){if(approach(w,c.pos()))w.phase="APPROACH";else finish(w,false,"FURNACE_APPROACH_FAILED");return;}
          if(w.group.uncertainHeatSites.contains(c.pos())||!furnaceAuthorized(w,c.pos())){finish(w,false,"FURNACE_AUTHORITY_LOST");return;}
          if(collectHeat(c)){
@@ -7151,7 +7186,7 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
            if(parent==null||!parent.id().equals(w.taskMission)||!heatCandidateLive(w,c,parent)){finish(w,false,"HEAT_STALE");return;}
            String result=NativeHeat.inspectCollect(a,c.pos(),h.facility(),h.work(),now);
            if(result.equals("HEAT_COLLECTED")){a.present(ActionPresentation.SMELT,a.inventory().presentationStack(c.item()),c.pos(),14,true);w.group.planDirty=true;report(w,"HEAT_COLLECTED","batch="+h.work().id()+" item="+c.item()+" qty="+c.quantity());finish(w,true,result);w.group.heat=null;}
-           else if(result.contains("UNKNOWN")||result.equals("HEAT_FACILITY_CHANGED")){if(result.contains("UNKNOWN"))w.group.uncertainHeatSites.add(c.pos().immutable());h.work().abandon();w.group.heat=null;if(w.localPlan!=null&&w.localPlan.waitingHeat(h.work().id()))w.localPlan=null;
+           else if(result.contains("UNKNOWN")||result.equals("HEAT_FACILITY_CHANGED")){if(result.contains("UNKNOWN"))w.group.uncertainHeatSites.add(c.pos().immutable());h.work().abandon();w.group.heat=null;deferHeatSite(w,h.site(),result);if(w.localPlan!=null&&w.localPlan.waitingHeat(h.work().id()))w.localPlan=null;
            report(w,"HEAT_ABANDONED","batch="+h.work().id()+" reason="+result);finish(w,false,result);}
            else if(result.equals("HEAT_NOT_READY"))finish(w,false,"HEAT_WAITING_NATIVE");
            else finish(w,false,result);
@@ -7169,10 +7204,17 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
            var consumed=new HashMap<String,Integer>();consumed.merge(spec.input(),spec.quantity(),Integer::sum);consumed.merge(spec.fuel(),1,Integer::sum);
            if(!aidDependencyLive(w,dep)||!aidCanConsume(w,consumed)){finish(w,false,"AID_INPUT_RESERVED");return;}
          }
+         var site=heatSite(w,c.pos());
+         if(!w.group.heatRetry.mayRetry(site,now)){finish(w,false,"HEAT_SITE_DEFERRED");return;}
          var work=new HeatWork(a.getUUID(),parent==null?null:parent.id(),spec,now);
          String result=NativeHeat.load(a,c.pos(),f,work);
-         if(!result.equals("HEAT_LOADED")){if(result.contains("UNKNOWN"))w.group.uncertainHeatSites.add(c.pos().immutable());finish(w,false,result);return;}
-         w.group.heat=new Heating(c.pos().immutable(),f,work);
+         if(!result.equals("HEAT_LOADED")){
+           if(result.equals("FURNACE_OCCUPIED"))deferHeatSite(w,site,result);
+           if(result.contains("UNKNOWN"))w.group.uncertainHeatSites.add(c.pos().immutable());
+           finish(w,false,result);return;
+         }
+         w.group.heatRetry.verifiedAvailable(site);
+         w.group.heat=new Heating(c.pos().immutable(),f,work,site);
          if(technology(w)&&TechChainTrace.enabled()){w.techHeatBatch=work.id();w.techHeatSlots=TechChainTrace.furnace(f);}
          w.group.aidHeatRequest=dep==null?null:dep.request();
          a.present(ActionPresentation.SMELT,new ItemStack(BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.tryParse(spec.input()))),c.pos(),14,true);

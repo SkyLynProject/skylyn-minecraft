@@ -59,16 +59,18 @@ final class NativeHeat {
   }return count==0;
  }
  private static boolean matches(ItemStack s,String key,int max){return s.isEmpty()||s.getComponentsPatch().isEmpty()&&item(s).equals(key)&&s.getCount()<=max;}
+ /** Caller must first obtain native access. No mutation, inventory credit or recipe inference. */
+ static boolean slotsEmpty(FurnaceBlockEntity exact){return exact!=null&&exact.getItem(0).isEmpty()&&exact.getItem(1).isEmpty()&&exact.getItem(2).isEmpty();}
  /** Native furnace slots are the asynchronous state, not a simulated completion timer. */
  static String load(SkyLynMod.Actor a,BlockPos p,FurnaceBlockEntity exact,HeatWork work){
   var spec=work.spec();
   if(!work.actor().equals(a.getUUID())||!(a.level() instanceof ServerLevel l)||FurnaceBackend.access(a,p)!=exact||exact==null||!verify(l,spec.recipe(),spec.input(),spec.fuel(),spec.output(),spec.quantity()).filter(spec::equals).isPresent())return "RULE_OR_FURNACE_CHANGED";
-  if(!exact.getItem(0).isEmpty()||!exact.getItem(1).isEmpty()||!exact.getItem(2).isEmpty())return "FURNACE_OCCUPIED";
+  if(!slotsEmpty(exact))return "FURNACE_OCCUPIED";
   var initial=a.inventory().stage();var staged=a.inventory().stage();
   if(!take(staged,spec.input(),spec.quantity())||!take(staged,spec.fuel(),1))return "MISSING_HEAT_INPUT";
   var in=stack(spec.input());in.setCount(spec.quantity());var fuel=stack(spec.fuel());
   if(!exact.canPlaceItem(0,in)||!exact.canPlaceItem(1,fuel)||FurnaceBackend.access(a,p)!=exact
-     ||!StorageExecution.same(initial,a.inventory().stage())||!exact.getItem(0).isEmpty()||!exact.getItem(1).isEmpty()||!exact.getItem(2).isEmpty())return "HEAT_ADMISSION_CHANGED";
+     ||!StorageExecution.same(initial,a.inventory().stage())||!slotsEmpty(exact))return "HEAT_ADMISSION_CHANGED";
   var trace=TechChainTrace.capture(a);var beforeSlots=TechChainTrace.enabled()?TechChainTrace.furnace(exact):null;
   // No retry after uncertain partial change. Native furnace alone owns fuel burn and output creation.
   try{
