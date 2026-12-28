@@ -11,7 +11,12 @@ import static skylyn.minecraft.core.SettlementPolicy.*;
 public final class SettlementWorkPool {
  public static final long CONTINUATION_TICKS=200, BLOCKED_REVIEW_TICKS=200;
  public record Order(UUID id,Goal goal,long opened){}
- public record Duty(UUID id,UUID order,String key,boolean delivery,UUID mission,long until){}
+ public static final long RECOVERY_COOLDOWN=100, RECOVERY_TICKS=400;
+ public static final int MAX_EMPTY_RECOVERIES=2;
+ public record Duty(UUID id,UUID order,String key,boolean delivery,UUID mission,long until,long retryAt,int emptyRecoveries){
+  public boolean recovering(){return mission==null&&retryAt>0;}
+ }
+ public enum PausePolicy { RELEASE, RECOVER_LOCAL }
  private boolean enabled;
  private Map<String,Order> orders=Map.of();
  private Set<Goal> published=Set.of();
@@ -56,15 +61,36 @@ public final class SettlementWorkPool {
   var g=mission.goal();var order=orders.get(g.key());
   if(order==null)throw new IllegalStateException("work order missing");
   var old=duties.get(mission.actor());
-  boolean continuing=old!=null&&old.mission()==null&&current(old)&&now<old.until()&&old.key().equals(g.key())&&durable(g);
-  duties.put(mission.actor(),new Duty(continuing?old.id():UUID.randomUUID(),order.id(),g.key(),g.delivery(),mission.id(),Long.MAX_VALUE));
+  boolean continuing=old!=null&&old.mission()==null&&current(old)&&now<old.until()&&now>=old.retryAt()&&old.key().equals(g.key())&&durable(g);
+  duties.put(mission.actor(),new Duty(continuing?old.id():UUID.randomUUID(),order.id(),g.key(),g.delivery(),mission.id(),Long.MAX_VALUE,0,continuing?old.emptyRecoveries():0));
  }
- void close(SettlementCommitments.Mission mission,SettlementCommitments.State state,long now){
+ void close(SettlementCommitments.Mission mission,SettlementCommitments.State state,long now,PausePolicy policy){
   var d=duties.get(mission.actor());if(d==null||!mission.id().equals(d.mission()))return;
-  if(state==SettlementCommitments.State.ACCEPTED&&now>=0&&current(d)&&durable(mission.goal())){
-   long until=now>Long.MAX_VALUE-CONTINUATION_TICKS?Long.MAX_VALUE:now+CONTINUATION_TICKS;
-   duties.put(mission.actor(),new Duty(d.id(),d.order(),d.key(),d.delivery(),null,until));
-  }else duties.remove(mission.actor());
+  if(now>=0&&current(d)&&durable(mission.goal())){
+   if(state==SettlementCommitments.State.ACCEPTED){
+    duties.put(mission.actor(),new Duty(d.id(),d.order(),d.key(),d.delivery(),null,deadline(now,CONTINUATION_TICKS),0,0));return;
+   }
+   if(state==SettlementCommitments.State.PAUSED&&policy==PausePolicy.RECOVER_LOCAL){
+    int attempts=mission.progress()>0?0:d.emptyRecoveries()+1;
+    if(attempts<=MAX_EMPTY_RECOVERIES){
+     duties.put(mission.actor(),new Duty(d.id(),d.order(),d.key(),d.delivery(),null,deadline(now,RECOVERY_TICKS),deadline(now,RECOVERY_COOLDOWN),attempts));return;
+    }
+   }
+  }
+  duties.remove(mission.actor());
+ }
+ private static long deadline(long now,long delta){return now>Long.MAX_VALUE-delta?Long.MAX_VALUE:now+delta;}
+ /** Brief recovery grace at a free batch boundary. No capacity reservation,
+  * no action authorization. Only ordinary reassignment is deferred; the caller
+  * must preserve direct-use, safety and assistance priorities. */
+ public boolean deferOrdinaryAssignment(UUID actor,List<CollectiveWorkAdvisor.Ranked> ranked,
+       Set<String> preparedClosures,boolean survivalPressure,long now){
+  var d=duties.get(actor);
+  if(!enabled||d==null||!d.recovering()||!current(d)||now>=d.until()||now>=d.retryAt()||survivalPressure||ranked.isEmpty())return false;
+  return !priorityOverride(ranked.get(0).bid(),preparedClosures);
+ }
+ private static boolean priorityOverride(CollectiveWorkAdvisor.Bid first,Set<String> preparedClosures){
+  return first.goal().key().equals("INFRASTRUCTURE:escape")||preparedClosures.contains(first.goal().key())||first.assistance();
  }
  public void forget(UUID actor){duties.remove(actor);}
  public boolean mayReviewAlternative(SettlementCommitments.Mission mission,long blockedAge,boolean survivalPressure){
@@ -78,9 +104,9 @@ public final class SettlementWorkPool {
  public Optional<CollectiveWorkAdvisor.Ranked> continuation(UUID actor,List<CollectiveWorkAdvisor.Ranked> ranked,
        Set<String> preparedClosures,boolean survivalPressure,long now){
   if(!enabled||ranked.isEmpty()||survivalPressure)return Optional.empty();
-  var d=duties.get(actor);if(d==null||d.mission()!=null||now>=d.until()||!current(d))return Optional.empty();
+  var d=duties.get(actor);if(d==null||d.mission()!=null||now>=d.until()||now<d.retryAt()||!current(d))return Optional.empty();
   var first=ranked.get(0).bid();
-  if(first.goal().key().equals("INFRASTRUCTURE:escape")||preparedClosures.contains(first.goal().key())||first.assistance())return Optional.empty();
+  if(priorityOverride(first,preparedClosures))return Optional.empty();
   return ranked.stream().filter(r->r.bid().goal().key().equals(d.key())&&r.bid().readiness()>=2
     &&published.contains(r.bid().goal())&&durable(r.bid().goal())).findFirst();
  }

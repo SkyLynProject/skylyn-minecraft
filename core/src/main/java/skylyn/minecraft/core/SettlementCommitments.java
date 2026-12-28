@@ -99,9 +99,13 @@ public final class SettlementCommitments {
  }
  public Optional<Mission> close(UUID actor,UUID mission,State state,String reason){return close(actor,mission,state,reason,-1);}
  public Optional<Mission> close(UUID actor,UUID mission,State state,String reason,long now){
+  return close(actor,mission,state,reason,now,SettlementWorkPool.PausePolicy.RELEASE);
+ }
+ public Optional<Mission> close(UUID actor,UUID mission,State state,String reason,long now,SettlementWorkPool.PausePolicy policy){
+  Objects.requireNonNull(policy);
   var m=active.get(actor);
   if(m==null||!m.id().equals(mission)||state==State.ACTIVE||state==State.ACCEPTED&&m.progress()<m.goal().quantity())return Optional.empty();
-  workPool.close(m,state,now);active.remove(actor);applied.remove(m.id());requests.remove(m.id());supportReceipts.remove(m.id());
+  workPool.close(m,state,now,policy);active.remove(actor);applied.remove(m.id());requests.remove(m.id());supportReceipts.remove(m.id());
   supportLinks.remove(m.id());
   // A paused helper is not a fulfilled request. Keep the original parent
   // and expiry available for ordinary L2 ranking; never resume or assign

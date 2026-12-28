@@ -12,7 +12,7 @@ class WorkPoolContract(unittest.TestCase):
     def test_continuation_and_revocation(self):
         self.assertIn('if(replacing==null&&displaced==null)',self.s)
         self.assertIn('.continuation(w.actor.getUUID(),directRanked,closures,w.actor.hunger<=7,w.level.getGameTime())',self.s)
-        self.assertIn('close(w.actor.getUUID(),m.id(),state,reason,w.level.getGameTime())',self.s)
+        self.assertIn('close(w.actor.getUUID(),m.id(),state,reason,w.level.getGameTime(),policy)',self.s)
         self.assertIn('workPool().forget(a.getUUID())',self.s)
     def test_review_boundary_keeps_safety(self):
         self.assertIn('w.blocked>=2&&!pendingHeat(w,active)&&workPoolReview(w,active,',self.s)

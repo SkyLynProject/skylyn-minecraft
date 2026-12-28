@@ -3162,10 +3162,15 @@ final class SettlementSession {
      &&currentObjective(w,m.goal())&&furnaceAuthorized(w,h.pos());
  }
  private void closeMission(Worker w,SettlementCommitments.State state,String reason){
+   closeMission(w,state,reason,SettlementWorkPool.PausePolicy.RELEASE);
+ }
+ private void closeMission(Worker w,SettlementCommitments.State state,String reason,SettlementWorkPool.PausePolicy policy){
    var m=w.group.commitments.current(w.actor.getUUID()).orElse(null);if(m==null)return;
    var duty=w.group.commitments.workPool().duty(w.actor.getUUID()).orElse(null);
-   var result=w.group.commitments.close(w.actor.getUUID(),m.id(),state,reason,w.level.getGameTime());if(result.isEmpty())return;
+   var result=w.group.commitments.close(w.actor.getUUID(),m.id(),state,reason,w.level.getGameTime(),policy);if(result.isEmpty())return;
    if(duty!=null)report(w,"L2_WORK_BATCH_CLOSED","order="+duty.order()+" duty="+duty.id()+" mission_ref="+m.id()+" state="+state+" continuation="+w.group.commitments.workPool().duty(w.actor.getUUID()).isPresent());
+   w.group.commitments.workPool().duty(w.actor.getUUID()).filter(SettlementWorkPool.Duty::recovering).ifPresent(d->
+     report(w,"L3_DUTY_RECOVERY_PENDING","duty="+d.id()+" order="+d.order()+" closed_mission="+m.id()+" retry_at="+d.retryAt()+" until="+d.until()+" empty_recoveries="+d.emptyRecoveries()+" credit=0"));
    if(w.intent!=null&&w.intent.mission().equals(m.id())){
      w.intent.close(state==SettlementCommitments.State.ACCEPTED,reason);
      report(w,"L3_INTENT_CLOSED","intent="+w.intent.id()+" mission_ref="+m.id()+" state="+w.intent.state());
@@ -3417,8 +3422,10 @@ final class SettlementSession {
    String displaced=ranked.get(0).equals(first)?null:ranked.get(0).bid().goal().key();
    // A genuine direct-use decision retains precedence; continuation only
    // selects another already-admitted, concrete batch at a free boundary.
-   if(replacing==null&&displaced==null)
+   if(replacing==null&&displaced==null){
+     if(w.group.commitments.workPool().deferOrdinaryAssignment(w.actor.getUUID(),directRanked,closures,w.actor.hunger<=7,w.level.getGameTime()))return null;
      first=w.group.commitments.workPool().continuation(w.actor.getUUID(),directRanked,closures,w.actor.hunger<=7,w.level.getGameTime()).orElse(first);
+   }
    String key=first.bid().goal().key();
    return new MissionChoice(first,admitted.get(key),closures.contains(key),displaced,directInputs.getOrDefault(key,Set.of()));
  }
@@ -3984,7 +3991,7 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
       if(emergency.isEmpty()){w.nextDecision=now+1;return;}
    }
    if(m!=null&&!pendingHeat(w,m)&&(now-m.issued()>2400||m.steps()>=24||m.failures()>=5)){
-      closeMission(w,SettlementCommitments.State.PAUSED,"bounded local planning exhausted; L2 may reassign");m=null;
+      closeMission(w,SettlementCommitments.State.PAUSED,"bounded local planning exhausted; L2 may reassign",SettlementWorkPool.PausePolicy.RECOVER_LOCAL);m=null;
       if(emergency.isEmpty()){w.nextDecision=now+1;return;}
     }
    if(m!=null&&!pendingHeat(w,m)&&m.goal().purpose()==Purpose.FACILITY&&facilityInput(m.goal())!=null
@@ -4494,12 +4501,12 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    if(ok&&credit>0&&g.key().equals("EQUIP:basic_pick")&&o.kind()==WorkDirector.Kind.HAUL&&o.taking()&&shareablePick(c.item()))report(w,"TOOL_ENABLEMENT_OBSERVED","mission="+m.id()+" item="+c.item()+" quantity="+w.transferred);
    report(w,"MISSION_PROGRESS","id="+m.id()+" goal="+g.key()+" delta="+credit+" progress="+revised.progress()+"/"+g.quantity()+" steps="+revised.steps()+" outcome="+outcome);
    if(revised.progress()>=g.quantity())closeMission(w,SettlementCommitments.State.ACCEPTED,"confirmed task acceptance");
-   else if(g.purpose()!=Purpose.SURVEY&&w.missionBudget.surveyExhausted(m.id(),ordinarySurvey(c),ok&&outcome.equals("SURVEY_GAIN"),productiveEffect)){
-     closeMission(w,SettlementCommitments.State.PAUSED,"two survey attempts without required resource evidence or intervening productive effect");return;
+   else if(!pendingHeat(w,m)&&g.purpose()!=Purpose.SURVEY&&w.missionBudget.surveyExhausted(m.id(),ordinarySurvey(c),ok&&outcome.equals("SURVEY_GAIN"),productiveEffect)){
+     closeMission(w,SettlementCommitments.State.PAUSED,"two survey attempts without required resource evidence or intervening productive effect",SettlementWorkPool.PausePolicy.RECOVER_LOCAL);return;
    }
    else if(!pendingHeat(w,m)&&w.missionBudget.observe(m.id(),credit,w.verifiedPlanAdvance||w.verifiedApproach||w.verifiedMineAdvance||outcome.equals("IRRIGATION_FILLED")||outcome.equals("IRRIGATION_PLACED"),outcome.equals("HEAT_LOADED_PENDING_OUTPUT"))>=MissionProgressBudget.limit(g.purpose())){
      report(w,"L2_RECONCILE","goal="+g.key()+" action=release_no_credit_member steps="+revised.steps());
-     closeMission(w,SettlementCommitments.State.PAUSED,"bounded steps without mission credit or verified plan progress");
+     closeMission(w,SettlementCommitments.State.PAUSED,"bounded steps without mission credit or verified plan progress",SettlementWorkPool.PausePolicy.RECOVER_LOCAL);
    }
    else if(revised.steps()>=3&&credit==0&&w.level.getGameTime()-w.lastSupportAt>=100&&w.advice.stream().anyMatch(x->x.root().goal().equals(g.key())&&x.status()!=RecipeNeedAdvisor.Status.FOUND&&x.status()!=RecipeNeedAdvisor.Status.ALREADY))requestSupport(w,revised);
  }
