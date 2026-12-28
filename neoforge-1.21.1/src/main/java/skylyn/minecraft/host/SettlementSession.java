@@ -1946,6 +1946,14 @@ final class SettlementSession {
    }
    if(n==0)return;
    var needs=FoodSecurityAdvisor.evaluate(members,shared.getOrDefault("food",0),g.farm.planted(),2400,600);
+   // Only ordinary FULL settlements get phased development admission. The
+   // registered table is organizational evidence, not a native action permit.
+   var development=g.profile==DelegationProfile.FULL&&!g.cx0?DevelopmentBudget.assess(n,
+      g.board.site("table").isPresent(),basicReady,ironReady,
+      (int)members.stream().filter(m->m.hunger()<=12&&m.heldNutrition()==0).count()):null;
+   if(g.commitments.developmentBudget(development)&&development!=null)
+     report(w,"L1_DEVELOPMENT_BUDGET","group="+g.id+" stage="+development.stage()+" food_pressure="+development.foodPressure()+" limits="+new TreeMap<>(development.limits())+" basic="+basicReady+" ore_tools="+ironReady);
+
    int mineralSites=(int)g.resources.values().stream().filter(r->MiningResources.mineral(r.state())!=null).count();
    int ironSites=(int)g.resources.values().stream().filter(r->r.output().equals("minecraft:raw_iron")).count();
    var coverage=CollectiveWorkAdvisor.coverage(n,mineralSites,Math.max(ironSites,ironEvidence?1:0),threatened,!g.water.isEmpty(),g.observedMap.size());
@@ -2008,6 +2016,7 @@ final class SettlementSession {
    // An existing plot means the natural-water start already happened. Fresh water is still
    // required for every new plot by waterNear(); stale water evidence no longer collapses demand.
    g.desiredPlots=SurvivalDevelopment.plotTarget(bucketReady,naturalWater||existingPlots>0,needs.desiredPlots(),existingPlots);g.memberCount=n;
+   if(development!=null)g.desiredPlots=development.plotTarget(g.desiredPlots,existingPlots);
    if(previousPlots!=g.desiredPlots)report(w,"FARM_DEVELOPMENT","target="+g.desiredPlots+" bucket="+bucketReady+" observed_water="+naturalWater+" existing="+existingPlots);
    if(g.heldSeeds!=heldSeeds||g.sharedSeeds!=sharedSeeds)report(w,"FARM_SEED_SUPPLY","held="+heldSeeds+" shared_available="+sharedSeeds+" target="+CultivationSupplyAdvisor.target(g.desiredPlots,g.farm.planted()));
    g.heldSeeds=heldSeeds;g.sharedSeeds=sharedSeeds;
@@ -2088,6 +2097,7 @@ final class SettlementSession {
       // A real population food deficit makes its renewable production
       // prerequisites useful. Existing capacity and exact soil admission remain.
       int priority=FoodSecurityAdvisor.cultivationPriority(goal.priority(),needs.personalDeficit(),n);
+      if(development!=null)priority=development.cultivationPriority(priority,false);
       goals.add(new Goal(goal.purpose(),goal.subject(),goal.quantity(),priority,goal.delivery(),goal.concurrency(),goal.ceiling()));
     }
    // L1 values a tool unlock once local evidence shows the opportunity or an established iron-processing facility.
@@ -2166,6 +2176,7 @@ final class SettlementSession {
        goals.add(new Goal(Purpose.SURVEY,"frontier",1,68,false,1));
      }
    }
+   if(development!=null)goals.replaceAll(development::focus);
    var nextGoals=g.profile.filter(goals);
     if(!nextGoals.equals(g.goals))report(w,"L1_GOALS","group="+g.id+" goals="+nextGoals.stream().map(Goal::key).sorted().collect(java.util.stream.Collectors.joining(",")));
     publishPortfolio(w,nextGoals,"demand_analysis");

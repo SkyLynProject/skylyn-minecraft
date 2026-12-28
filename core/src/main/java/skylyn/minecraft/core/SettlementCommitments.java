@@ -17,6 +17,11 @@ public final class SettlementCommitments {
  private final Map<UUID,Mission> active=new HashMap<>();
  private final SettlementWorkPool workPool=new SettlementWorkPool();
  public SettlementWorkPool workPool(){return workPool;}
+ private DevelopmentBudget developmentBudget;
+ /** Strategy changes affect new admission only; no existing mission is revoked. */
+ public boolean developmentBudget(DevelopmentBudget next){
+  if(Objects.equals(developmentBudget,next))return false;developmentBudget=next;return true;
+ }
  private final ArrayDeque<Mission> history=new ArrayDeque<>();
  private final ArrayDeque<Event> events=new ArrayDeque<>();
  private final Map<UUID,Set<UUID>> applied=new HashMap<>();
@@ -64,7 +69,7 @@ public final class SettlementCommitments {
  public List<Event> events(){return List.copyOf(events);}
  public int assigned(Goal g){return (int)active.values().stream().filter(m->m.goal().key().equals(g.key())).count();}
  public int remaining(Goal g){return active.values().stream().filter(m->m.goal().key().equals(g.key())).mapToInt(m->Math.max(0,m.goal().quantity()-m.progress())).sum();}
- public boolean available(Goal g){return assigned(g)<g.concurrency()&&remaining(g)<g.ceiling();}
+ public boolean available(Goal g){return assigned(g)<g.concurrency()&&remaining(g)<g.ceiling()&&(developmentBudget==null||developmentBudget.available(g,active.values()));}
  public boolean facilityAssigned(String role,UUID except){return active.values().stream().anyMatch(m->m.goal().purpose()==Purpose.FACILITY&&m.goal().subject().equals(role)&&!m.actor().equals(except));}
  public Optional<Mission> assign(UUID actor,Goal g,long now){
   if(active.containsKey(actor)||!available(g)||!workPool.accepts(g))return Optional.empty();
