@@ -52,11 +52,11 @@ public final class S01EconomySmoke {
   assert board.deposited(m,d,store,"wood","materials",1,1,15,x->true)==1;
   assert !board.canRequest(m);
   assert board.active(21,x->true).isEmpty()&&board.canRequest(m);
-  assert board.received(m,r,UUID.randomUUID(),store,"wood",1,1,21)==0;
+  assert board.received(m,r,UUID.randomUUID(),store,"wood",1,1,21,x->true)==0;
   assert board.request(new MaterialDemandBoard.Need(m,r,store,"wood","materials",2,21,30));
   assert board.match(d,store,"wood","materials",22,x->true).orElseThrow().quantity()==2;
   assert board.deposited(m,d,store,"wood","materials",2,2,23,x->true)==2;
-  assert board.received(m,r,UUID.randomUUID(),store,"wood",2,2,24)==2;
+  assert board.received(m,r,UUID.randomUUID(),store,"wood",2,2,24,x->true)==2;
   assert board.canRequest(m);
   System.out.println("S01-I: actual admitted alternatives, explicit donor preservation, no uncommitted forecast, absolute receipt target, bounded request expiry");
  }

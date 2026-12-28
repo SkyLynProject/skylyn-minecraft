@@ -8,22 +8,22 @@ public final class CollectiveConstructionSmoke {
    var n=new MaterialDemandBoard.Need(m,requester,store,"stone","minerals",4,10,210);
    assert board.request(n);
    var effect=id();
-   assert board.received(m,requester,effect,store,"stone",2,2,11)==0;
+   assert board.received(m,requester,effect,store,"stone",2,2,11,x->true)==0;
    assert board.deposited(m,donor,store,"stone","minerals",2,2,12,x->true)==2;
-   assert board.received(m,donor,effect,store,"stone",2,2,13)==0;
-   assert board.received(m,requester,effect,id(),"stone",2,2,13)==0;
-   assert board.received(m,requester,effect,store,"stone",2,1,13)==0;
-   assert board.received(m,requester,effect,store,"stone",2,2,13)==2;
+   assert board.received(m,donor,effect,store,"stone",2,2,13,x->true)==0;
+   assert board.received(m,requester,effect,id(),"stone",2,2,13,x->true)==0;
+   assert board.received(m,requester,effect,store,"stone",2,1,13,x->true)==0;
+   assert board.received(m,requester,effect,store,"stone",2,2,13,x->true)==2;
    assert board.deposited(m,donor,store,"stone","minerals",2,2,14,x->true)==2;
    assert !board.canRequest(m);
-   assert board.received(m,requester,effect,store,"stone",2,2,15)==0;
-   assert board.received(m,requester,id(),store,"stone",2,2,15)==2;
+   assert board.received(m,requester,effect,store,"stone",2,2,15,x->true)==0;
+   assert board.received(m,requester,id(),store,"stone",2,2,15,x->true)==2;
    assert board.canRequest(m);
    for(int round=2;round<=4;round++){
      var next=new MaterialDemandBoard.Need(m,requester,store,"wood","materials",1,20+round,210);
      assert board.request(next);
      assert board.deposited(m,donor,store,"wood","materials",1,1,30,x->true)==1;
-     assert board.received(m,requester,id(),store,"wood",1,1,31)==1;
+     assert board.received(m,requester,id(),store,"wood",1,1,31,x->true)==1;
    }
    assert !board.canRequest(m);
    board.close(m);assert board.canRequest(m);

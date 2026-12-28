@@ -24,15 +24,14 @@ public final class MaterialDemandBoard {
  }
  public List<Need> snapshot(long now,Predicate<Need> live){return needs.values().stream().filter(n->now>=n.issued()&&now<=n.expires()&&live.test(n)).toList();}
  public List<Need> active(long now,Predicate<Need> live){
-  needs.values().removeIf(n->now<n.issued()||now>n.expires()||!live.test(n));
-  // An expired request cannot keep the parent mission's request slot
-  // forever. Releasing the request is not a stock rollback: existing
-  // deposited goods remain in the actual warehouse and must be re-observed.
-  // Keep the existing bounded rounds and receipt de-duplication.
-  for(var entry:List.copyOf(delivery.entrySet())){
-    var n=entry.getValue().original();
-    if(now<n.issued()||now>n.expires()){
-      delivery.remove(entry.getKey());requested.remove(entry.getKey());needs.remove(entry.getKey());
+  // Check the original request even after the final deposit removed it from
+  // needs. An invalid or expired demand cannot block another request or
+  // accept a later receipt. Actual warehouse goods are never rolled back.
+  // The live predicate checks request identity/authority, not remaining quantity.
+  for(var it=delivery.entrySet().iterator();it.hasNext();){
+    var entry=it.next();var n=entry.getValue().original();
+    if(now<n.issued()||now>n.expires()||!live.test(n)){
+      requested.remove(entry.getKey());needs.remove(entry.getKey());it.remove();
     }
   }
   return List.copyOf(needs.values());
@@ -58,8 +57,8 @@ public final class MaterialDemandBoard {
  /** Actual requester receipt of matching warehouse stock. This is not
   * source attribution: ordinary demands do not reserve particular units.
   * Only observed receipts up to confirmed deposits can reopen the request slot. */
- public int received(UUID mission,UUID requester,UUID effect,UUID store,String item,int debit,int credit,long now){
-  var d=delivery.get(mission);if(d==null)return 0;var n=d.original();
+ public int received(UUID mission,UUID requester,UUID effect,UUID store,String item,int debit,int credit,long now,Predicate<Need> live){
+  active(now,live);var d=delivery.get(mission);if(d==null)return 0;var n=d.original();
   if(!n.requester().equals(requester)||!n.store().equals(store)||!n.item().equals(item)
      ||now<n.issued()||now>n.expires()||debit<=0||debit!=credit)return 0;
   int applied=Math.min(credit,d.deposited()-d.received());if(applied<=0||effect==null)return 0;

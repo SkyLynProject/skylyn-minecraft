@@ -33,7 +33,11 @@ public final class SettlementCommitments {
  public boolean requested(Goal g,long now){return pending(now).stream().anyMatch(r->r.goalKey().equals(g.key()));}
  public List<Assistance> claimSupport(Mission helper,long now){
   if(!helper.equals(active.get(helper.actor())))return List.of();
-  var out=pending(now).stream().filter(r->r.goalKey().equals(helper.goal().key())&&!r.requester().equals(helper.actor())).limit(helper.goal().purpose()==Purpose.FACILITY?16:1).toList();
+  var waiting=pending(now); // prune expired links before counting live capacity
+  long attached=supportLinks.values().stream().filter(l->l.helper().equals(helper.id())).count();
+  long slots=(helper.goal().purpose()==Purpose.FACILITY?16:1)-attached;
+  if(slots<=0)return List.of();
+  var out=waiting.stream().filter(r->r.goalKey().equals(helper.goal().key())&&!r.requester().equals(helper.actor())).limit(slots).toList();
   out.forEach(r->{requests.remove(r.parent());supportLinks.put(r.parent(),new SupportLink(r,helper.id(),helper.steps()));});return out;
  }
  private void pruneSupport(long now){

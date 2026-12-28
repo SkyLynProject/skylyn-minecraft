@@ -4378,6 +4378,8 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    if(ok&&credit>0){
      int linked=w.group.commitments.publishSupport(w.actor.getUUID(),m.id(),w.task.id(),w.level.getGameTime());
      if(linked>0)report(w,"L2_SUPPORT_EFFECT","helper="+m.id()+" effect="+w.task.id()+" goal="+g.key()+" recipients="+linked+" helper_credit="+credit);
+     if(revised.progress()<g.quantity())for(var r:w.group.commitments.claimSupport(revised,w.level.getGameTime()))
+       report(w,"L2_ASSIST_ASSIGNED","parent="+r.parent()+" requester="+r.requester()+" helper="+m.id()+" goal="+g.key()+" existing=true");
    }
    if(w.intent!=null&&w.intent.mission().equals(m.id()))w.intent.observe("mission_credit",g.quantity(),revised.progress(),w.level.getGameTime());
    if(ok&&credit>0&&g.key().equals("SUPPLY:terrain"))report(w,"TERRAIN_STOCK_OBSERVED","item="+c.item()+" acquired="+credit);
@@ -8479,7 +8481,7 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
        var parent=w.group.commitments.current(w.actor.getUUID()).orElse(null);
        if(parent!=null&&parent.id().equals(w.taskMission)&&processLive(w)){
          int received=w.group.materialDemands.received(parent.id(),w.actor.getUUID(),w.task.id(),dest.store(),c.item(),
-           sourceBefore-confirmedStock.getOrDefault(c.item(),0),actualLocal.getOrDefault(c.item(),0)-total,now);
+           sourceBefore-confirmedStock.getOrDefault(c.item(),0),actualLocal.getOrDefault(c.item(),0)-total,now,k->materialDemandLive(w.group,k));
          if(received>0)report(w,"MATERIAL_RECEIPT_OBSERVED","parent="+parent.id()+" item="+c.item()+" qty="+received+" store="+dest.store()+" reservation=false");
        }
      }
