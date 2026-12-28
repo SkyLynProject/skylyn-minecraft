@@ -15,6 +15,8 @@ public final class SettlementCommitments {
  private final Map<UUID,SupportLink> supportLinks=new LinkedHashMap<>();
  private final Map<UUID,SupportReceipt> supportReceipts=new LinkedHashMap<>();
  private final Map<UUID,Mission> active=new HashMap<>();
+ private final SettlementWorkPool workPool=new SettlementWorkPool();
+ public SettlementWorkPool workPool(){return workPool;}
  private final ArrayDeque<Mission> history=new ArrayDeque<>();
  private final ArrayDeque<Event> events=new ArrayDeque<>();
  private final Map<UUID,Set<UUID>> applied=new HashMap<>();
@@ -65,10 +67,10 @@ public final class SettlementCommitments {
  public boolean available(Goal g){return assigned(g)<g.concurrency()&&remaining(g)<g.ceiling();}
  public boolean facilityAssigned(String role,UUID except){return active.values().stream().anyMatch(m->m.goal().purpose()==Purpose.FACILITY&&m.goal().subject().equals(role)&&!m.actor().equals(except));}
  public Optional<Mission> assign(UUID actor,Goal g,long now){
-  if(active.containsKey(actor)||!available(g))return Optional.empty();
+  if(active.containsKey(actor)||!available(g)||!workPool.accepts(g))return Optional.empty();
   int qty=Math.min(g.quantity(),g.ceiling()-remaining(g));
   var delegated=qty==g.quantity()?g:new Goal(g.purpose(),g.subject(),qty,g.priority(),g.delivery(),g.concurrency(),g.ceiling());
-  var m=new Mission(UUID.randomUUID(),actor,delegated,now,0,0,0,State.ACTIVE,"");active.put(actor,m);applied.put(m.id(),new HashSet<>());return Optional.of(m);
+  var m=new Mission(UUID.randomUUID(),actor,delegated,now,0,0,0,State.ACTIVE,"");active.put(actor,m);applied.put(m.id(),new HashSet<>());workPool.bind(m,now);return Optional.of(m);
  }
  public Optional<Mission> observe(UUID actor,UUID mission,UUID effect,boolean confirmed,int quantity,String detail){
   var m=active.get(actor);
@@ -95,10 +97,11 @@ public final class SettlementCommitments {
   }
   return n;
  }
- public Optional<Mission> close(UUID actor,UUID mission,State state,String reason){
+ public Optional<Mission> close(UUID actor,UUID mission,State state,String reason){return close(actor,mission,state,reason,-1);}
+ public Optional<Mission> close(UUID actor,UUID mission,State state,String reason,long now){
   var m=active.get(actor);
   if(m==null||!m.id().equals(mission)||state==State.ACTIVE||state==State.ACCEPTED&&m.progress()<m.goal().quantity())return Optional.empty();
-  active.remove(actor);applied.remove(m.id());requests.remove(m.id());supportReceipts.remove(m.id());
+  workPool.close(m,state,now);active.remove(actor);applied.remove(m.id());requests.remove(m.id());supportReceipts.remove(m.id());
   supportLinks.remove(m.id());
   // A paused helper is not a fulfilled request. Keep the original parent
   // and expiry available for ordinary L2 ranking; never resume or assign

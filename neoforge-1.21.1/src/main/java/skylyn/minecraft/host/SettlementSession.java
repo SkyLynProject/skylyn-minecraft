@@ -849,7 +849,7 @@ final class SettlementSession {
    }
    if(w.actor.recoveryCheckpoint==null||w.actor.recoveryCheckpoint.cargo()!=RecoveryRecord.CargoState.UNKNOWN)captureRecovery(w,false);
    if(w.group.heat!=null&&w.group.heat.work().actor().equals(a.getUUID())){var h=w.group.heat;h.work().abandon();w.group.heat=null;deferHeatSite(w,h.site(),"LEASE_LOST");report(w,"HEAT_ABANDONED","batch="+h.work().id()+" native contents retained");}
-   cancelAid(w,"production lease lost");cancelRelay(w,"production lease lost");closeMission(w,SettlementCommitments.State.REVOKED,reason);if(w.adviceFuture!=null)w.adviceFuture.cancel(true);if(w.aidFuture!=null)w.aidFuture.cancel(true);w.group.stock.releaseActor(a.getUUID());halt(w);w.group.board.releaseActor(a.getUUID());a.clearPresentation(a.visualAction());ledger.current(a.getUUID()).ifPresent(ledger::finish);w.task=null;a.autonomous=false;
+   cancelAid(w,"production lease lost");cancelRelay(w,"production lease lost");closeMission(w,SettlementCommitments.State.REVOKED,reason);w.group.commitments.workPool().forget(a.getUUID());if(w.adviceFuture!=null)w.adviceFuture.cancel(true);if(w.aidFuture!=null)w.aidFuture.cancel(true);w.group.stock.releaseActor(a.getUUID());halt(w);w.group.board.releaseActor(a.getUUID());a.clearPresentation(a.visualAction());ledger.current(a.getUUID()).ifPresent(ledger::finish);w.task=null;a.autonomous=false;
    boolean dormant=workers.values().stream().noneMatch(x->x.group==w.group);
    if(dormant)w.group.stock.releaseAllForDormancy();
    boolean recorded=archiveGroup(w);
@@ -1795,6 +1795,9 @@ final class SettlementSession {
        +" membership_changed="+(!removed.isEmpty()||!added.isEmpty())+" active="+g.commitments.active().size());
    }
    g.goals=next;
+   // First runtime integration: ordinary FULL groups, not specialist or legacy fixtures.
+   if(g.profile==DelegationProfile.FULL&&!g.cx0&&g.commitments.workPool().publish(next,w.level.getGameTime()))
+     report(w,"L2_WORK_POOL_PUBLISHED","group="+g.id+" revision="+g.portfolioRevision+" orders="+g.commitments.workPool().orders().stream().map(o->o.goal().key()+":"+o.id()+":"+o.goal().concurrency()+":"+o.goal().ceiling()).toList());
  }
  private void updateBottlenecks(Worker w,List<Goal> goals){
    var g=w.group;var index=g.foodIndex;
@@ -3160,7 +3163,9 @@ final class SettlementSession {
  }
  private void closeMission(Worker w,SettlementCommitments.State state,String reason){
    var m=w.group.commitments.current(w.actor.getUUID()).orElse(null);if(m==null)return;
-   var result=w.group.commitments.close(w.actor.getUUID(),m.id(),state,reason);if(result.isEmpty())return;
+   var duty=w.group.commitments.workPool().duty(w.actor.getUUID()).orElse(null);
+   var result=w.group.commitments.close(w.actor.getUUID(),m.id(),state,reason,w.level.getGameTime());if(result.isEmpty())return;
+   if(duty!=null)report(w,"L2_WORK_BATCH_CLOSED","order="+duty.order()+" duty="+duty.id()+" mission_ref="+m.id()+" state="+state+" continuation="+w.group.commitments.workPool().duty(w.actor.getUUID()).isPresent());
    if(w.intent!=null&&w.intent.mission().equals(m.id())){
      w.intent.close(state==SettlementCommitments.State.ACCEPTED,reason);
      report(w,"L3_INTENT_CLOSED","intent="+w.intent.id()+" mission_ref="+m.id()+" state="+w.intent.state());
@@ -3305,9 +3310,12 @@ final class SettlementSession {
   * stalled at a task-free boundary, inspect other authorized jobs too.
   * The current mission is retained until L2 has an actual replacement or
   * a separate completion/invalidity condition. */
+ private boolean workPoolReview(Worker w,SettlementCommitments.Mission mission,long now){
+   return w.group.commitments.workPool().mayReviewAlternative(mission,w.blockedSince<0?0:Math.max(0,now-w.blockedSince),w.actor.hunger<=7);
+ }
  private List<Goal> localOfferGoals(Worker w){
    var active=w.group.commitments.current(w.actor.getUUID()).orElse(null);
-   boolean review=active!=null&&!w.group.cx0&&w.task==null&&w.blocked>=2&&!pendingHeat(w,active);
+   boolean review=active!=null&&!w.group.cx0&&w.task==null&&w.blocked>=2&&!pendingHeat(w,active)&&workPoolReview(w,active,w.level.getGameTime());
    if(active!=null&&!review)return List.of(active.goal());
    var available=w.group.goals.stream().filter(g->w.group.profile.permits(g)&&eligibleGoal(w,g)&&w.group.commitments.available(g)).toList();
    if(active==null)return available;
@@ -3353,7 +3361,7 @@ final class SettlementSession {
    var directInputs=new HashMap<String,Set<String>>();
    var held=CraftBackend.plainStock(w.actor.inventory().stage());
    var recipeIndex=production.adviceView(w.level);
-   for(var g:w.group.goals){
+   for(var g:w.group.commitments.workPool().goals(w.group.goals)){
      if(!eligibleGoal(w,g)||!w.group.commitments.available(g)||replacing!=null&&g.key().equals(replacing.key()))continue;
      var ready=options.stream().filter(c->assignmentCandidate(w,g,c,descriptions.get(c))&&initial(w,g,c,descriptions.get(c))
        &&(replacing==null||replacementCandidate(w,g,c,descriptions.get(c),concreteOnly))).toList();
@@ -3405,8 +3413,13 @@ final class SettlementSession {
    var ranked=CollectiveWorkAdvisor.rankForAssignment(bids,w.group.commitments.active().stream().filter(m->replacing==null||!m.actor().equals(w.actor.getUUID())).map(SettlementCommitments.Mission::goal).toList(),Math.max(1,w.group.memberCount),closures);
    var directRanked=CollectiveWorkAdvisor.preferDirectUse(ranked,genericCargo,directInputs);
    if(directRanked.isEmpty())return null;
-   var first=directRanked.get(0);String key=first.bid().goal().key();
+   var first=directRanked.get(0);
    String displaced=ranked.get(0).equals(first)?null:ranked.get(0).bid().goal().key();
+   // A genuine direct-use decision retains precedence; continuation only
+   // selects another already-admitted, concrete batch at a free boundary.
+   if(replacing==null&&displaced==null)
+     first=w.group.commitments.workPool().continuation(w.actor.getUUID(),directRanked,closures,w.actor.hunger<=7,w.level.getGameTime()).orElse(first);
+   String key=first.bid().goal().key();
    return new MissionChoice(first,admitted.get(key),closures.contains(key),displaced,directInputs.getOrDefault(key,Set.of()));
  }
  private List<Candidate> assignMission(Worker w,MissionChoice choice,Map<Candidate,Option> descriptions){
@@ -3422,13 +3435,14 @@ final class SettlementSession {
        if(choice.prepared())report(w,"L2_PREPARED_CLOSURE_ASSIGNED","role="+best.subject()+" mission_ref="+m.id()+" carrier="+w.actor.getUUID()+" credit=0");
        if(tableGoal(best)){
          var stub=w.group.facilityTasks.attach("table",w.actor.getUUID(),m.id()).orElse(null);
-         if(stub==null){w.group.commitments.close(w.actor.getUUID(),m.id(),SettlementCommitments.State.PAUSED,"organization attachment denied");return List.of();}
+         if(stub==null){w.group.commitments.close(w.actor.getUUID(),m.id(),SettlementCommitments.State.PAUSED,"organization attachment denied",w.level.getGameTime());return List.of();}
          w.facilityIntent=new FacilityIntent(stub.id(),m.id(),stub.site(),w.group.cx5?Set.of(WorkDirector.Kind.ROAD,WorkDirector.Kind.LIGHT,WorkDirector.Kind.HAUL):Set.of(),w.group.cx0?Set.of(MissionIntent.Effect.TEMPORARY_TERRAIN):Set.of());
          w.group.stock.attach(stub.id(),w.actor.getUUID(),m.id(),w.level.getGameTime());
          report(w,"ORG_TASK_ATTACHED","org_task="+stub.id()+" mission_ref="+m.id()+" intent="+w.facilityIntent.id());
          refreshTableIntent(w,w.tableHeld);
        }
        initializeIntent(w,m);w.blocked=0;w.group.planDirty=true;report(w,"MISSION_ASSIGNED","goal="+best.key()+" quantity="+m.goal().quantity()+" delivery="+best.delivery()+" id="+m.id()+" group="+w.group.id+" revision="+w.group.portfolioRevision);
+       w.group.commitments.workPool().duty(w.actor.getUUID()).ifPresent(d->report(w,"L2_WORK_DUTY_BOUND","order="+d.order()+" duty="+d.id()+" mission_ref="+m.id()+" goal="+d.key()+" credit=0"));
        report(w,"L2_WORK_ASSIGNED","lane="+CollectiveWorkAdvisor.lane(best)+" score="+choice.rank().score()+" first_candidates="+ready.size()+" workload="+CollectiveWorkAdvisor.workload(w.group.commitments.active().stream().map(SettlementCommitments.Mission::goal).toList()));
        for(var r:w.group.commitments.claimSupport(m,w.level.getGameTime()))report(w,"L2_ASSIST_ASSIGNED","parent="+r.parent()+" requester="+r.requester()+" helper="+m.id()+" goal="+m.goal().key());
        return ready.stream().filter(c->assignmentCandidate(w,best,c,descriptions.get(c))&&initial(w,best,c,descriptions.get(c))).toList();
@@ -3709,7 +3723,7 @@ final class SettlementSession {
 w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream().filter(g->eligibleGoal(w,g)&&w.group.commitments.available(g)).toList():List.<Goal>of();
    var surveyGoal=w.group.goals.stream().filter(g->g.purpose()==Purpose.SURVEY).findFirst().orElse(null);
    boolean surveyMission=active!=null&&active.goal().purpose()==Purpose.SURVEY;
-   boolean surveyAlternative=active!=null&&!w.group.cx0&&w.blocked>=2&&!pendingHeat(w,active)
+   boolean surveyAlternative=active!=null&&!w.group.cx0&&w.blocked>=2&&!pendingHeat(w,active)&&workPoolReview(w,active,now)
      &&surveyGoal!=null&&w.group.profile.permits(surveyGoal)&&eligibleGoal(w,surveyGoal)&&w.group.commitments.available(surveyGoal)
      &&out.stream().noneMatch(c->candidateLive(w,c)&&allowed(w,active.goal(),c,describe(w,c)));
    boolean independentSurvey=surveyMission||surveyAlternative||active==null&&surveyGoal!=null&&eligibleGoal(w,surveyGoal)&&w.group.commitments.available(surveyGoal);
@@ -4091,7 +4105,7 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
      boolean recipe=pendingRecipe(w,mission,now);
      boolean heat=pendingHeat(w,mission);
      boolean reviewDue=now-w.missionBlockedAt>=10;
-     boolean reviewAllowed=reviewDue&&w.blocked>=1&&!heat&&(!(material||support)||now-w.blockedSince>=200)&&(!recipe||now-w.blockedSince>=40);
+     boolean reviewAllowed=reviewDue&&w.blocked>=1&&!heat&&workPoolReview(w,mission,now)&&(!(material||support)||now-w.blockedSince>=200)&&(!recipe||now-w.blockedSince>=40);
      var replacement=reviewAllowed?rankMission(w,out,descriptions,mission.goal(),false):null;
      boolean alternate=replacement!=null;
      if(w.intent!=null)w.intent.blocked(heat?"HEAT_PENDING":material?"MATERIAL_PENDING":recipe?"RECIPE_PENDING":"NO_ADMISSIBLE_CANDIDATE",now);
