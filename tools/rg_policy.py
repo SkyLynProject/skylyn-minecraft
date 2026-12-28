@@ -123,7 +123,7 @@ def impact(paths):
             verifier = True
         elif p.startswith(("core/src/test/", "neoforge-1.21.1/src/test/")):
             cls, ds = "test", set(DOMAINS)
-        elif p.startswith(("core/", "neoforge-1.21.1/", "forge-1.20.1/")) or p.endswith((".gradle",".properties")):
+        elif p.startswith(("core/", "neoforge-1.21.1/")) or p.endswith((".gradle",".properties")):
             cls, ds = "runtime_or_build", set(DOMAINS)
             runtime = True
         else:

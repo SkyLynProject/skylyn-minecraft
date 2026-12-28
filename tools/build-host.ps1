@@ -1,12 +1,13 @@
 param([string]$Gradle = "wrapper", [switch]$Offline)
 $ErrorActionPreference = "Stop"
-Set-Location $PSScriptRoot
-$log = Join-Path $PSScriptRoot "build-host.log"
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
+$log = Join-Path $root "build-host.log"
 Start-Transcript -Path $log -Force
 try {
   & java -version
   if ($LASTEXITCODE -ne 0) { throw "Java unavailable" }
-  $gate = Join-Path $PSScriptRoot "tools/build_gate.py"
+  $gate = Join-Path $root "tools/build_gate.py"
   $gateArgs = @($gate, "--gradle", $Gradle)
   if ($Offline) { $gateArgs += "--offline" }
   & python @gateArgs

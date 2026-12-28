@@ -73,6 +73,6 @@ curl -x http://127.0.0.1:7890 -H "accept: application/dns-json" \
 
 ## 已知状态
 
-- core（Java 17）三套 smoke 测试：已通过（见 `TEST-RESULT.txt`）。
-- host（NeoForge 1.21.1）：见 `TEST-RESULT-1.21.1.txt` 的最新构建/运行结果。
+- core（Java 17）三套 smoke 测试：已通过（见 `docs/archive/milestones/TEST-RESULT.txt`）。
+- host（NeoForge 1.21.1）：见 `docs/archive/milestones/TEST-RESULT-1.21.1.txt` 的最新构建/运行结果。
 - 未做 SkyLyn v1.0 一致性声明；mod 版本 `0.1.0-alpha.3`。

@@ -5,3 +5,6 @@ build/
 run/
 __pycache__/
 *.pyc
+/build-receipt.json
+/build-host.log
+/_trash/

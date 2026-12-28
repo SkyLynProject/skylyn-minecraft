@@ -2,7 +2,7 @@
 
 维护者明确的新要求：固定 seed 19970823、世界默认玩家出生点、16 FULL/24000 measured ticks；饥饿伤害保留最后一颗完整心（2 HP），食物足时自然回血；死亡在出生点附近安全复活并保留物品与装备。早期食物难获取，不强制达成虚构食物产量。矿洞需要正常自行开挖，保护海洋/地下结构/回程。不修改主仓冻结规范。
 
-F失败证据归档 `s01f-field.zip` SHA256 `400b289fc580f4ac96c16a802bafe5a01291be7e66dac75b8f99bfa57daf856c`；源码基线 `skylyn-minecraft-s01-f.zip` SHA256 `1665af95750eafbb31c0b0e52ef70f61d809f2b475ae8deb05ab206414428f86`。F本地构建成功，但未满足稳定目标，16人经历饥饿死亡与同实体复活，实际标准测量时间未达到24000 ticks。原日志有两个生成标记，复核需要按运行分段并保留原始文件。
+F失败证据归档 `evidence/bundles/s01f-field.zip` SHA256 `400b289fc580f4ac96c16a802bafe5a01291be7e66dac75b8f99bfa57daf856c`；源码基线 `skylyn-minecraft-s01-f.zip` SHA256 `1665af95750eafbb31c0b0e52ef70f61d809f2b475ae8deb05ab206414428f86`。F本地构建成功，但未满足稳定目标，16人经历饥饿死亡与同实体复活，实际标准测量时间未达到24000 ticks。原日志有两个生成标记，复核需要按运行分段并保留原始文件。
 
 ## 本轮实际修改
 - SurvivalVitals / SettlementSession：每80tick饥饿伤害最多1HP、保留2HP，不对其它伤害设置生命下限。饥饿≥18、自然恢复规则开启、无当前威胁且生命未满时沿已有 Actor heal 实现80tick恢复1HP并消耗1饥饿点。保留原600tick简化耗粮，尚非完整原版 FoodData/饱和度/疲劳机制。

@@ -199,7 +199,7 @@ operation/grant 身份或 C2 通过。
 
 ### 5.1 已有历史证据（不计作本轮结果）
 
-仓库内 `s01l-field/suite/runs/n16-r1/20261225-132244-9a68e420/server.log`
+仓库内 `evidence/field/s01l-field/suite/runs/n16-r1/20261225-132244-9a68e420/server.log`
 保存了 S01-L 的真实 16 Actor 运行记录，例如 `:263` 有
 `SKYLYN_MOVE actor=... target=... result=ARRIVED ... drive_ticks=8 ... distance=1.65`。
 用仓库现有 `tools/movement_evidence.py` 只读汇总得到：1971 条结束记录，

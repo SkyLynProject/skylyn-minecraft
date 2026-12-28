@@ -3,7 +3,7 @@
 ## 权威与证据身份
 - 以维护者实际上传 `skylyn-minecraft-s01g.zip` SHA256 `a99def8e2bd5a05daecd2177968574c7844a69aadc0ed3b38659e7a76bbfb650` 为本轮源码基线，不使用旧A/F覆盖G。归档无可用Git历史；保存原文件与研发记录。
 - 主仓 pin 仍为 `61f4eaf045023c7ba4a8f39ee6c8198c401d282d` / Skill 0.12.2，供应归档 `SkyLyn-repo-0.12.2-2026-12-24.zip`。遵守本地 AGENTS 与主仓人本协作、能力优先、真实效果及固定16人要求；冻结规范及其他仓库未改。
-- 原始G实机 `s01g-field.zip` SHA256 `a195c7dcdfd7114930a4b2a9746ba9fc228bed26a54131de5508031da20a4e54`。实际 suite 内部 build-receipt 与实际 run manifest 的 JAR 哈希均为 `719a7bdb14e8cdca4fb2f422e58c8ed34ccefb66ebba182ffeac241d0044ab88`，外层摘要回执 `70f6da...` 不是该次运行的实际JAR身份。应使用同一次 suite 回执。
+- 原始G实机 `evidence/bundles/s01g-field.zip` SHA256 `a195c7dcdfd7114930a4b2a9746ba9fc228bed26a54131de5508031da20a4e54`。实际 suite 内部 build-receipt 与实际 run manifest 的 JAR 哈希均为 `719a7bdb14e8cdca4fb2f422e58c8ed34ccefb66ebba182ffeac241d0044ab88`，外层摘要回执 `70f6da...` 不是该次运行的实际JAR身份。应使用同一次 suite 回执。
 - 供应源码 G 的501个构建/验证输入摘要 `920854fb3d4ecf0e9814f1bf7ac3376b006d059083ebdb51dcbfca7e89768334` 不等于该次实机构建回执 `a961e13065c4ab15dbc456ccca388cb0f8da11ef7c0eb8d2fb27e327960c0254`；统一LF/CRLF转换亦未得到相等摘要。源码确认为alpha.23，但不能证明每一输入与运行完全相同。H直接基于供应源码，补丁仅识别已知原始文件字节或纯换行差异，不擅自覆盖其他修改。
 
 ## 已定位的缺陷与实现

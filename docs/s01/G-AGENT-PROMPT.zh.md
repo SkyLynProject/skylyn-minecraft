@@ -2,7 +2,7 @@
 
 继续按照主仓与领域 AGENTS.md、docs/s01/PLAN.zh.md 和 F-AGENT-PROMPT.zh.md 执行；本文件覆盖旧版种子、出生点、复活、测量及证据口径。
 
-1. 先保存 F 原始源码差异、构建回执、JAR哈希、原始失败日志和 s01f-field.zip；不得将旧失败改为通过。解压累计补丁，`python apply_patch.py "<领域仓库>"` 预检，再 `--apply`。未知本地修改三方核对后保留，禁止强制覆盖。目标 S01-G / 0.4.0-alpha.23。
+1. 先保存 F 原始源码差异、构建回执、JAR哈希、原始失败日志和 evidence/bundles/s01f-field.zip；不得将旧失败改为通过。解压累计补丁，`python apply_patch.py "<领域仓库>"` 预检，再 `--apply`。未知本地修改三方核对后保留，禁止强制覆盖。目标 S01-G / 0.4.0-alpha.23。
 2. 实际 NeoForge 构建：`python tools/build_gate.py --gradle wrapper --receipt "<归档目录>/build-receipt.json"`；保存编译输出。若真实 API 不兼容，仅做必要兼容修复并记录，不能偷偷改变行为。
 3. 使用独立 NeoForge 模板及未存在的输出目录。固定 seed 19970823、真实世界玩家默认出生点、16 FULL、radius24、24000 measured ticks、空初始库存、正常生存。不要加 --x/--z（默认查询真实出生点）。例如：
 ```
