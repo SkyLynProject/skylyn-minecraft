@@ -2769,8 +2769,8 @@ final class SettlementSession {
    // Do not let prospective alternatives evict an existing validated suffix.
    var balanced=new ArrayList<>(RecipeNeedAdvisor.balancedRoots(roots,8));
    if(m!=null&&w.localPlan!=null&&w.localPlan.live(m.id(),w.level.getGameTime())){
-     var root=w.localPlan.suffix().root();
-     if(roots.contains(root)&&!balanced.contains(root)){
+     var root=ProductionContinuity.currentRoot(roots,w.localPlan.suffix().root()).orElse(null);
+     if(root!=null&&!balanced.contains(root)){
        if(balanced.size()>=8)balanced.remove(balanced.size()-1);
        balanced.add(0,root);
      }
@@ -2862,11 +2862,15 @@ final class SettlementSession {
    var best=new LinkedHashMap<String,RecipeNeedAdvisor.Advice>();
    var mission=w.group.commitments.current(w.actor.getUUID()).orElse(null);
    if(w.localPlan!=null){
-     if(mission==null||!w.localPlan.live(mission.id(),now)||!w.localPlan.suffix().revision().equals(index.revision())
-       ||!roots.contains(w.localPlan.suffix().root()))w.localPlan=null;
+     var currentRoot=ProductionContinuity.currentRoot(roots,w.localPlan.suffix().root()).orElse(null);
+     if(mission==null||!w.localPlan.suffix().revision().equals(index.revision())
+       ||currentRoot==null||!w.localPlan.rebindRoot(mission.id(),currentRoot,now))w.localPlan=null;
      else {
        var resumed=w.localPlan.continuation(index,stock,sources,w.station!=null,furnace,now);
        resumed.ifPresent(tail->best.put(tail.root().goal(),tail));
+       // All leading acquisitions may already be satisfied by actual stock.
+       // An empty suffix is not an execution receipt or mission credit.
+       if(w.localPlan.suffix().steps().isEmpty())w.localPlan=null;
      }
    }
    for(var proposal:w.advice){

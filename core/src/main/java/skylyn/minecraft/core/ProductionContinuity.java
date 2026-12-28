@@ -31,6 +31,12 @@ public final class ProductionContinuity {
    return checked.computeIfAbsent(previous,a->RecipeNeedAdvisor.revalidate(index,a,stock,sources,table,furnace));
   }
  }
+ /** Match the current candidate's material demand, not stale ranking metadata.
+  * The caller supplies only roots admitted for this decision. */
+ public static Optional<Root> currentRoot(Collection<Root> admitted,Root previous){
+  if(previous==null)return Optional.empty();
+  return admitted.stream().filter(previous::sameDemand).max(Comparator.comparingInt(Root::preference));
+ }
  public static Advice prefer(Advice a,Advice b){
   if(a.status()!=b.status())return a.status()==Status.FOUND?a:b;
   // An immediately executable craft/heat step uses stock already in hand.

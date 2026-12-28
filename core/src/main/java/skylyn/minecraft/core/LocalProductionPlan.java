@@ -17,8 +17,27 @@ public final class LocalProductionPlan {
  public boolean live(UUID mission,long now){return matches(mission)&&now<=expires;}
  public RecipeNeedAdvisor.Advice suffix(){return suffix;}
  public int keep(String item,int actual){return Math.min(actual,retention.getOrDefault(item,0));}
+ /** Only a current, admitted root with the same demand may change ranking
+  * metadata. No task or lifetime is renewed by priority changes. */
+ public boolean rebindRoot(UUID mission,RecipeNeedAdvisor.Root root,long now){
+  if(!live(mission,now)||!suffix.root().sameDemand(root))return false;
+  if(!suffix.root().equals(root))
+   suffix=new RecipeNeedAdvisor.Advice(suffix.revision(),root,suffix.status(),suffix.steps(),suffix.missing(),suffix.explored(),suffix.heldRequired());
+  return true;
+ }
  public boolean refresh(RecipeNeedAdvisor.Index index,Map<String,Integer> stock,List<RecipeNeedAdvisor.Source> sources,boolean table,boolean furnace,long now){
-  if(heatBatch!=null||now>expires)return false;
+  if(heatBatch!=null||now>expires||!index.revision().equals(suffix.revision()))return false;
+  if(stock.getOrDefault(suffix.root().item(),0)>=suffix.root().count()){
+   // The root is currently held, but this observation is not a task effect.
+   // Do not publish the obsolete plan or extend its lifetime.
+   suffix=new RecipeNeedAdvisor.Advice(suffix.revision(),suffix.root(),RecipeNeedAdvisor.Status.ALREADY,List.of(),Set.of(),suffix.explored(),Map.of());
+   retention=Map.of();return false;
+  }
+  // An interruption or other authorized task may leave real ingredients
+  // already held. Reconcile material need only; this is not advance() and
+  // cannot credit a mission or renew the plan without actual L0 validation.
+  var reconciled=RecipeNeedAdvisor.reconcileHeld(index,suffix,stock);
+  if(reconciled.isPresent()){suffix=reconciled.get();retention=suffix.heldRequired();}
   var checked=RecipeNeedAdvisor.repairSources(index,suffix,stock,sources,table,furnace);
   if(checked.isEmpty())return false;
   suffix=checked.get();retention=suffix.heldRequired();expires=now+200;return true;

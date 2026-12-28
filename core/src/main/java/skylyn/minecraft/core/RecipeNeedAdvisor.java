@@ -18,6 +18,8 @@ public final class RecipeNeedAdvisor {
  }
  public record Root(String goal,String item,int count,int preference) {
   public Root {Objects.requireNonNull(goal);Objects.requireNonNull(item);if(count<1||count>64)throw new IllegalArgumentException();}
+  /** Preference ranks alternatives; it is not part of the material demand. */
+  public boolean sameDemand(Root other){return other!=null&&goal.equals(other.goal())&&item.equals(other.item())&&count==other.count();}
  }
  public record Step(Mode mode,String item,int quantity,String reference,boolean table,List<String> consumed) {
   public Step(Mode mode,String item,int quantity,String reference,boolean table){this(mode,item,quantity,reference,table,List.of());}
@@ -165,10 +167,12 @@ public final class RecipeNeedAdvisor {
   return Optional.empty();
  }
  /** Freshly validate a suffix against actual stock, bounded source quantities and known stations.
-  * PARTIAL does not mean the root is achievable. No source may be counted twice. */
+  * PARTIAL does not mean the root is achievable. No source may be counted twice.
+  * Like a fresh query, do not offer extra work for an already-held root. */
  public static Optional<Advice> revalidate(Index index,Advice previous,Map<String,Integer> stock,List<Source> sources,boolean table,boolean furnace){
   if(!index.revision().equals(previous.revision())||
-     (previous.status()!=Status.FOUND&&previous.status()!=Status.PARTIAL)||previous.steps().isEmpty()||previous.steps().size()>64)return Optional.empty();
+     (previous.status()!=Status.FOUND&&previous.status()!=Status.PARTIAL)||previous.steps().isEmpty()||previous.steps().size()>64
+     ||stock.getOrDefault(previous.root().item(),0)>=previous.root().count())return Optional.empty();
   var left=new HashMap<String,Source>();for(var source:sources)if(left.putIfAbsent(source.id(),source)!=null)return Optional.empty();
   var actions=new ArrayList<CapabilitySequence.Action>();
   for(var step:previous.steps()){
@@ -183,6 +187,62 @@ public final class RecipeNeedAdvisor {
   var trace=CapabilitySequence.verify(actions,stock,facts);
   if(!trace.feasible()||previous.status()==Status.FOUND&&trace.stock().getOrDefault(previous.root().item(),0)<previous.root().count())return Optional.empty();
   return Optional.of(new Advice(previous.revision(),previous.root(),previous.status(),previous.steps(),previous.missing(),previous.explored(),trace.heldRequired()));
+ }
+ /** Reconcile a complete, chosen suffix with current held materials. Only
+  * its leading acquisition run may be shortened; recipes, their order and
+  * later acquisitions remain untouched. This is material advice, not an
+  * observed execution receipt, and does not check source or station access.
+  * The caller must still validate the repaired suffix or its first step.
+  * A PARTIAL root does not promise its final product, so keep it unchanged. */
+ public static Optional<Advice> reconcileHeld(Index index,Advice previous,Map<String,Integer> stock){
+  if(!index.revision().equals(previous.revision())||previous.status()!=Status.FOUND
+     ||previous.steps().isEmpty()||previous.steps().size()>64||stock.values().stream().anyMatch(n->n<0))return Optional.empty();
+  var steps=previous.steps();int leading=0;
+  var available=new HashMap<String,Long>();
+  while(leading<steps.size()&&steps.get(leading).mode()==Mode.ACQUIRE){
+   var step=steps.get(leading++);available.merge(step.item(),(long)step.quantity(),Long::sum);
+  }
+  if(leading==0||available.keySet().stream().noneMatch(k->stock.getOrDefault(k,0)>0))return Optional.empty();
+  // Reverse the fixed suffix to compute the minimum stock required at the
+  // end of the leading run. Subtract outputs before adding input debits,
+  // including when the same item is both consumed and produced.
+  var needs=new HashMap<String,Long>();needs.put(previous.root().item(),(long)previous.root().count());
+  var consumed=new HashMap<String,Long>();
+  for(int i=steps.size()-1;i>=leading;i--){
+   var effect=action(index,steps.get(i));if(effect.isEmpty())return Optional.empty();
+   var e=effect.get();
+   e.produces().forEach((k,n)->needs.compute(k,(ignored,qty)->Math.max(0,(qty==null?0:qty)-n)));
+   e.consumes().forEach((k,n)->{needs.merge(k,(long)n,Long::sum);consumed.merge(k,(long)n,Long::sum);});
+  }
+  // A loss of another required input must not turn a blocked full plan
+  // into apparently completed preparation. Leave it to normal revalidation.
+  for(var e:needs.entrySet())
+   if((long)stock.getOrDefault(e.getKey(),0)+available.getOrDefault(e.getKey(),0L)<e.getValue())return Optional.empty();
+  var keep=new HashMap<String,Long>();boolean changed=false;
+  for(var e:available.entrySet()){
+   String item=e.getKey();long planned=e.getValue(),held=stock.getOrDefault(item,0);
+   long required=needs.getOrDefault(item,0L),deficit=Math.max(0,required-held);
+   // Only replace a necessary acquisition with confirmed held units.
+   // If the original chose surplus beyond its calculated requirement,
+   // leave it intact rather than repeatedly trimming the same stock.
+   long remaining=held>0&&planned<=required?Math.min(planned,deficit):planned;
+   keep.put(item,remaining);changed|=remaining<planned;
+  }
+  if(!changed)return Optional.empty();
+  var revised=new ArrayList<Step>();
+  for(int i=0;i<leading;i++){
+   var step=steps.get(i);long remaining=keep.get(step.item());
+   int quantity=(int)Math.min(step.quantity(),remaining);
+   if(quantity>0)revised.add(quantity==step.quantity()?step:new Step(step.mode(),step.item(),quantity,step.reference(),step.table(),step.consumed()));
+   keep.put(step.item(),remaining-quantity);
+  }
+  revised.addAll(steps.subList(leading,steps.size()));
+  // Retain independently held materials needed by the selected tail even
+  // while a station/source is temporarily blocked. No hypothetical output
+  // is inserted into inventory and the exact root count is unchanged.
+  var retained=new HashMap<String,Integer>();
+  consumed.forEach((k,n)->{int held=(int)Math.min(n,stock.getOrDefault(k,0));if(held>0)retained.put(k,held);});
+  return Optional.of(new Advice(previous.revision(),previous.root(),previous.status(),revised,previous.missing(),previous.explored(),retained));
  }
  /** The input order is the caller's observed source preference. A complete
   * original source wins; then a complete equivalent; only then a fragment.
