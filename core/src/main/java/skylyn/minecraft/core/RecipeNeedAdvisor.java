@@ -16,10 +16,11 @@ public final class RecipeNeedAdvisor {
  public record Source(String id,String item,int count) {
   public Source {Objects.requireNonNull(id);Objects.requireNonNull(item);if(count<1||count>64)throw new IllegalArgumentException();}
  }
- public record Root(String goal,String item,int count,int preference) {
+ public record Root(String goal,String item,int count,int preference,boolean heldCraftOnly) {
+  public Root(String goal,String item,int count,int preference){this(goal,item,count,preference,false);}
   public Root {Objects.requireNonNull(goal);Objects.requireNonNull(item);if(count<1||count>64)throw new IllegalArgumentException();}
   /** Preference ranks alternatives; it is not part of the material demand. */
-  public boolean sameDemand(Root other){return other!=null&&goal.equals(other.goal())&&item.equals(other.item())&&count==other.count();}
+  public boolean sameDemand(Root other){return other!=null&&goal.equals(other.goal())&&item.equals(other.item())&&count==other.count()&&heldCraftOnly==other.heldCraftOnly();}
  }
  public record Step(Mode mode,String item,int quantity,String reference,boolean table,List<String> consumed) {
   public Step(Mode mode,String item,int quantity,String reference,boolean table){this(mode,item,quantity,reference,table,List.of());}
@@ -211,7 +212,8 @@ public final class RecipeNeedAdvisor {
  public static Optional<Advice> revalidate(Index index,Advice previous,Map<String,Integer> stock,List<Source> sources,boolean table,boolean furnace){
   if(!index.revision().equals(previous.revision())||
      (previous.status()!=Status.FOUND&&previous.status()!=Status.PARTIAL)||previous.steps().isEmpty()||previous.steps().size()>64
-     ||stock.getOrDefault(previous.root().item(),0)>=previous.root().count())return Optional.empty();
+     ||stock.getOrDefault(previous.root().item(),0)>=previous.root().count()
+     ||previous.root().heldCraftOnly()&&!WorkToolAdvisor.completePreparation(previous))return Optional.empty();
   var left=new HashMap<String,Source>();for(var source:sources)if(left.putIfAbsent(source.id(),source)!=null)return Optional.empty();
   var actions=new ArrayList<CapabilitySequence.Action>();
   for(var step:previous.steps()){
@@ -454,10 +456,12 @@ public final class RecipeNeedAdvisor {
  /** Protected counts are not spendable even if a native recipe can consume them. */
  public static Advice plan(Index index,Map<String,Integer> stock,List<Source> sources,boolean table,boolean furnace,Root root,int budget,Map<String,Integer> floors){
   if(budget<1||budget>20000||stock.values().stream().anyMatch(x->x<0)||floors.values().stream().anyMatch(x->x<0))throw new IllegalArgumentException();
+  if(root.heldCraftOnly()){sources=List.of();furnace=false;}
   var left=new HashMap<String,Integer>();for(var s:sources)if(left.putIfAbsent(s.id(),s.count())!=null)throw new IllegalArgumentException("duplicate source");
   if(stock.getOrDefault(root.item(),0)>=root.count())return new Advice(index.revision(),root,Status.ALREADY,List.of(),Set.of(),0,Map.of());
   var state=new State(stock,left);var search=new Search(index,sources,table,furnace,budget,Map.copyOf(floors));
   boolean found=search.ensure(root.item(),root.count(),state,new HashSet<>(),0);
+  if(root.heldCraftOnly()&&state.steps.size()>WorkToolAdvisor.MAX_CRAFTS)found=false;
   return new Advice(index.revision(),root,found?Status.FOUND:search.limited?Status.LIMITED:Status.NO_PLAN,found?state.steps:List.of(),search.missing,search.used,found?state.used:Map.of());
  }
  /** L0 supports progress even when a complete production chain is not yet observed.
@@ -465,7 +469,7 @@ public final class RecipeNeedAdvisor {
   * It does not claim that the final root can be fulfilled, or grant any task authority. */
  public static Advice incremental(Index index,Map<String,Integer> stock,List<Source> sources,boolean table,boolean furnace,Root root,int budget){
   var full=plan(index,stock,sources,table,furnace,root,budget);
-  if(full.status()==Status.FOUND||full.status()==Status.ALREADY||Thread.currentThread().isInterrupted())return full;
+  if(root.heldCraftOnly()||full.status()==Status.FOUND||full.status()==Status.ALREADY||Thread.currentThread().isInterrupted())return full;
   var present=new HashSet<>(stock.keySet());for(var source:sources)present.add(source.item());
   var hints=index.dependencyHints(root.item(),Math.max(1,root.count()-stock.getOrDefault(root.item(),0)),present,table,furnace);
   var candidates=hints.entrySet().stream().filter(e->stock.getOrDefault(e.getKey(),0)<e.getValue())
@@ -514,7 +518,7 @@ public final class RecipeNeedAdvisor {
        if(full.status()==Status.LIMITED)limited=true;
        if(stopped()){limited=true;break;}
        out.add(full);
-       if(!partial||full.status()==Status.FOUND||full.status()==Status.ALREADY)continue;
+       if(root.heldCraftOnly()||!partial||full.status()==Status.FOUND||full.status()==Status.ALREADY)continue;
        var present=new HashSet<>(stock.keySet());for(var source:sources)present.add(source.item());
        var hints=index.dependencyHints(root.item(),Math.max(1,root.count()-stock.getOrDefault(root.item(),0)),present,table,furnace);
        var candidates=hints.entrySet().stream().filter(e->stock.getOrDefault(e.getKey(),0)<e.getValue())

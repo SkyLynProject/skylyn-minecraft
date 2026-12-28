@@ -1636,6 +1636,7 @@ final class SettlementSession {
  private static boolean shareablePick(String key){return "minecraft:wooden_pickaxe".equals(key)||"minecraft:stone_pickaxe".equals(key);}
  private static String category(Worker w,ItemStack stack){
    if(shareablePick(stack))return "general";
+   if(w.group.profile==DelegationProfile.FULL&&!w.group.cx0&&(stack.is(net.minecraft.tags.ItemTags.AXES)||stack.is(net.minecraft.tags.ItemTags.SHOVELS)))return null;
    if(FoodExecution.inspect(w.actor,0,stack).isPresent())return "food";
    if(stack.is(net.minecraft.tags.ItemTags.LOGS)||stack.is(net.minecraft.tags.ItemTags.PLANKS))return "materials";
    if(stack.is(Items.COBBLESTONE)||stack.is(Items.COBBLED_DEEPSLATE)||stack.is(Items.COAL)||stack.is(Items.CHARCOAL)||stack.is(Items.RAW_IRON)||stack.is(Items.IRON_INGOT)||stack.is(Items.RAW_COPPER)||stack.is(Items.COPPER_INGOT)||stack.is(Items.RAW_GOLD)||stack.is(Items.GOLD_INGOT)||stack.is(Items.DIAMOND)||stack.is(Items.REDSTONE)||stack.is(Items.LAPIS_LAZULI))return "minerals";
@@ -2635,7 +2636,7 @@ final class SettlementSession {
    if(terrainTask(c)&&!g.key().equals("SUPPLY:terrain"))return false;
    if(g.purpose()==Purpose.SURVEY)return ordinarySurvey(c);
    if(g.key().equals("SUPPLY:tools"))return scoped(w,g,c)&&!ordinarySurvey(c);
-   if(g.key().equals("SUPPLY:terrain"))return (terrainTask(c)||c.offer().kind()==WorkDirector.Kind.PICKUP&&c.item()!=null&&SupportMaterialAdvisor.supported(c.item()))
+   if(g.key().equals("SUPPLY:terrain"))return (terrainTask(c)||workToolPreparation(w,g,c)||c.offer().kind()==WorkDirector.Kind.PICKUP&&c.item()!=null&&SupportMaterialAdvisor.supported(c.item()))
      &&scoped(w,g,c)&&terrainDeficit(w)>0;
    if(irrigation(c))return g.purpose()==Purpose.CULTIVATE&&w.group.bucketReady&&scoped(w,g,c);
    if(g.purpose()==Purpose.INFRASTRUCTURE){
@@ -2757,13 +2758,43 @@ final class SettlementSession {
    return w.group.preparations.binding(goal.subject()).filter(b->!b.actor().equals(w.actor.getUUID()))
      .map(b->workers.get(b.actor())).filter(peer->peer.group==w.group&&live(peer)&&count(CraftBackend.plainStock(peer.actor.inventory().stage()),item)>0).isPresent();
  }
- private List<RecipeNeedAdvisor.Root> roots(Worker w,RecipeNeedAdvisor.Index index,Map<String,Integer> stock,List<RecipeNeedAdvisor.Source> sources){
+ private static boolean effectiveWorkTool(ItemStack stack,BlockState state){
+   return WorkToolAdvisor.effective(MiningSession.supportedTool(stack),stack.getDestroySpeed(state),!state.requiresCorrectToolForDrops()||stack.isCorrectToolForDrops(state));
+ }
+ private static boolean readyWorkTool(Worker w,BlockState state){
+   if(effectiveWorkTool(w.actor.getMainHandItem(),state))return true;
+   for(int i=0;i<36;i++)if(effectiveWorkTool(w.actor.inventory().toolAt(i),state))return true;
+   return false;
+ }
+ private List<RecipeNeedAdvisor.Root> workToolRoots(Worker w,RecipeNeedAdvisor.Index index,SettlementCommitments.Mission mission,List<Candidate> local){
+   if(mission==null||w.group.cx0||w.group.profile!=DelegationProfile.FULL||w.actor.hunger<=7||w.station==null||!currentObjective(w,mission.goal()))return List.of();
+   var role=WorkToolAdvisor.role(mission.goal().key());if(role.isEmpty())return List.of();
+   // The block comes from an existing authorized candidate, never a hidden scan.
+   for(var c:local){
+     if(c.offer().kind()!=WorkDirector.Kind.ACQUIRE||c.pos()==null||!candidateLive(w,c)||!known(w,c.pos()))continue;
+     var state=w.level.getBlockState(c.pos());
+     boolean work=role.get()==WorkToolAdvisor.Role.FORESTRY?!terrainTask(c)&&!mineTask(c)&&state.is(BlockTags.LOGS):terrainTask(c)&&state.is(BlockTags.MINEABLE_WITH_SHOVEL);
+     if(!work)continue;
+     return WorkToolAdvisor.roots(mission.goal().key(),mission.goal().priority(),w.actor.hunger,mission.goal().quantity()-mission.progress(),true,true,readyWorkTool(w,state),name->{
+       var id=net.minecraft.resources.ResourceLocation.tryParse(name);
+       return id!=null&&BuiltInRegistries.ITEM.containsKey(id)&&index.availableRecipe(name,true,false)&&effectiveWorkTool(new ItemStack(BuiltInRegistries.ITEM.get(id)),state);
+     });
+   }
+   return List.of();
+ }
+ private boolean workToolPreparation(Worker w,Goal goal,Candidate c){
+   var mission=w.group.commitments.current(w.actor.getUUID()).orElse(null);
+   if(mission==null||!mission.goal().key().equals(goal.key())||w.group.profile!=DelegationProfile.FULL||w.group.cx0||w.actor.hunger<=7||c.offer().kind()!=WorkDirector.Kind.PRODUCE||!scoped(w,goal,c))return false;
+   var advice=w.planOffers.getOrDefault(c.offer().identity(),Map.of()).get(goal.key());
+   return WorkToolAdvisor.professionalPreparation(advice,goal.key())&&advice.first().filter(step->ProductionContinuity.matchesCraftOffer(step,c.offer().target(),c.item(),c.pos()!=null)).isPresent();
+ }
+ private List<RecipeNeedAdvisor.Root> roots(Worker w,RecipeNeedAdvisor.Index index,Map<String,Integer> stock,List<RecipeNeedAdvisor.Source> sources,List<Candidate> local){
    var m=w.group.commitments.current(w.actor.getUUID()).orElse(null);
    boolean discoverAlternatives=m!=null&&m.goal().purpose()==Purpose.SURVEY&&w.group.profile!=DelegationProfile.EXPLORATION;
    var goals=new ArrayList<>(discoverAlternatives?w.group.goals.stream().filter(g->w.group.profile.permits(g)&&eligibleGoal(w,g)&&w.group.commitments.available(g)).toList():localOfferGoals(w));
    if(!w.group.cx0&&w.actor.hunger<12&&goals.stream().noneMatch(g->g.purpose()==Purpose.SUPPLY&&g.subject().equals("food")))
      goals.add(new Goal(Purpose.SUPPLY,"food",1,100,false,1)); // standing emergency advice, never an L2 assignment outside player scope
-   var roots=new ArrayList<RecipeNeedAdvisor.Root>();String chest=chestRole(w);
+   var roots=new ArrayList<RecipeNeedAdvisor.Root>(workToolRoots(w,index,m,local));String chest=chestRole(w);
    var present=new HashSet<>(stock.keySet());for(var src:sources)present.add(src.item());
    // A bounded subset of native recipe outputs, interpreted by the host's actual FOOD component.
    var foods=new ArrayList<String>();
@@ -2903,7 +2934,7 @@ final class SettlementSession {
    var orderedSources=local.values().stream().sorted(Comparator.<Candidate>comparingDouble(c->c.offer().effort()).thenComparing(c->c.offer().identity())).toList();
    var sources=WorkDirector.diversePrefix(orderedSources,Candidate::item,64).stream()
      .map(c->new RecipeNeedAdvisor.Source(c.offer().identity(),c.item(),Math.max(1,Math.min(64,c.quantity())))).toList();
-   var roots=roots(w,index,stock,sources);boolean furnace=furnaceAvailable(w);var key=new AdviceKey(index.revision(),Map.copyOf(stock),w.station!=null,furnace,roots,adviceScope(w,index.revision(),"ordinary"));
+   var roots=roots(w,index,stock,sources,orderedSources);boolean furnace=furnaceAvailable(w);var key=new AdviceKey(index.revision(),Map.copyOf(stock),w.station!=null,furnace,roots,adviceScope(w,index.revision(),"ordinary"));
    long now=w.level.getGameTime();
    if(!key.equals(w.adviceKey)){
      boolean sameScope=w.adviceKey!=null&&w.adviceKey.scope().equals(key.scope());
@@ -2920,7 +2951,7 @@ final class SettlementSession {
    boolean sourceChanged=!sources.equals(w.adviceSources);
    if(w.adviceFuture!=null&&w.adviceFuture.isDone()){
      try{var result=w.adviceFuture.get();
-       if(AdviceRuntime.matches(result,key.scope())&&live(w))w.advice=consumeAdvice(w,result,key.scope());
+       if(AdviceRuntime.matches(result,key.scope())&&live(w))w.advice=consumeAdvice(w,result,key.scope()).stream().filter(a->!a.root().heldCraftOnly()||WorkToolAdvisor.completePreparation(a)).toList();
      }catch(InterruptedException ex){Thread.currentThread().interrupt();}catch(ExecutionException|CancellationException ex){/* retain only previously validated positive candidates */}
 
      w.adviceFuture=null;w.adviceAt=now;
@@ -4457,13 +4488,14 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
      if(mineTask(c)&&("minecraft:dirt".equals(c.item())||w.resourceExpected!=null&&(w.resourceExpected.is(BlockTags.LEAVES)||MiningResources.plannedRockOutput(w.resourceExpected)!=null)))gain=0;
      if(gain>0&&scoped(w,g,c)&&c.item()!=null)dependencyGain=gain;
      boolean matching=Objects.equals(g.subject(),o.role());
+     boolean preparingTool=Objects.equals(w.activeCraftMission,m.id())&&WorkToolAdvisor.professionalPreparation(w.activeCraft,g.key());
      credit=switch(g.purpose()){
        case FACILITY -> o.kind()==WorkDirector.Kind.FACILITY&&matching&&w.group.board.site(g.subject()).isPresent()&&(!tableGoal(g)||w.facilityIntent!=null&&w.group.facilityTasks.current("table").filter(t->t.id().equals(w.facilityIntent.task())&&t.state()==FacilityCommitment.State.ACCEPTED).isPresent())?1:0;
        case EQUIP -> g.subject().equals("basic_pick")?supports(w,Blocks.STONE.defaultBlockState())?1:0:g.subject().equals("pick")?ironOreTool(w)?1:0:g.subject().equals("deep_pick")?deepTool(w)?1:0:g.subject().equals("iron_pickaxe")?ironPickReady(w)?1:0:equipmentReady(w,g.subject())?1:0;
        case PLAYER_AID -> isAid(c)&&outcome.equals("AID_DELIVERED")?1:0;
        case REBALANCE -> isRelay(c)&&outcome.equals("RELAY_DELIVERED")?1:0;
         case DELIVER -> o.kind()==WorkDirector.Kind.HAUL&&matching&&!o.taking()&&!isRelay(c)?w.transferred:0;
-       case SUPPLY -> g.key().equals("SUPPLY:terrain")?SupportMaterialAdvisor.supported(c.item())?gain:0:g.key().equals("SUPPLY:tools")?o.kind()==WorkDirector.Kind.HAUL&&!o.taking()&&shareablePick(c.item())&&"general".equals(o.role())?w.transferred:0:matching?(g.delivery()?o.kind()==WorkDirector.Kind.HAUL&&!o.taking()?w.transferred:0:(o.kind()==WorkDirector.Kind.ACQUIRE||o.kind()==WorkDirector.Kind.ACQUIRE_FOOD||o.kind()==WorkDirector.Kind.PICKUP||o.kind()==WorkDirector.Kind.PRODUCE)?gain:0)*("food".equals(g.subject())?nutrition(w,c.item()):1):0;
+       case SUPPLY -> preparingTool?0:g.key().equals("SUPPLY:terrain")?SupportMaterialAdvisor.supported(c.item())?gain:0:g.key().equals("SUPPLY:tools")?o.kind()==WorkDirector.Kind.HAUL&&!o.taking()&&shareablePick(c.item())&&"general".equals(o.role())?w.transferred:0:matching?(g.delivery()?o.kind()==WorkDirector.Kind.HAUL&&!o.taking()?w.transferred:0:(o.kind()==WorkDirector.Kind.ACQUIRE||o.kind()==WorkDirector.Kind.ACQUIRE_FOOD||o.kind()==WorkDirector.Kind.PICKUP||o.kind()==WorkDirector.Kind.PRODUCE)?gain:0)*("food".equals(g.subject())?nutrition(w,c.item()):1):0;
        case RECOVER -> o.kind()==WorkDirector.Kind.PICKUP&&matching?gain:0;
        case SURVEY -> o.kind()==WorkDirector.Kind.SCOUT&&outcome.equals("SURVEY_GAIN")?1:0;
        case REFOREST -> o.kind()==WorkDirector.Kind.REPLANT&&outcome.equals("SAPLING_PLANTED")?1:0;
@@ -4476,6 +4508,8 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
          &&w.group.farm.get(c.pos()).filter(plot->plot.stage()==FarmLedger.Stage.TILLED).isPresent())?1:0;
      };
    }
+   if(ok&&dependencyGain>0&&Objects.equals(w.activeCraftMission,m.id())&&WorkToolAdvisor.professionalPreparation(w.activeCraft,g.key())&&Objects.equals(c.item(),w.activeCraft.root().item()))
+     report(w,"L3_WORK_TOOL_PREPARED","mission_ref="+m.id()+" goal="+g.key()+" tool="+c.item()+" quantity="+dependencyGain+" production_credit=0");
    var revised=w.group.commitments.observe(w.actor.getUUID(),m.id(),w.task.id(),ok,credit,outcome+" kind="+o.kind()+" item="+c.item()+" transfer="+w.transferred).orElse(null);
    if(revised==null)return;
    boolean productiveEffect=ok&&(credit>0||dependencyGain>0||w.verifiedPlanAdvance);
