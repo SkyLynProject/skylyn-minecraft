@@ -32,6 +32,16 @@ public final class StrategicContinuity {
    return Optional.of(new Retention(m.actor(),m.id(),m.goal().key(),Optional.empty(),reason));
   return Optional.empty();
  }
+ /** A loaded ordinary batch is an existing bounded obligation even when its
+  * originating project is terminal. The caller supplies live owner and facility
+  * authorization; neither portfolio membership nor project state is evidence of payment.
+  * This never admits a new mission or authorizes a native mutation. */
+ public static Optional<Retention> retainPaidHeat(SettlementCommitments.Mission m,HeatWork batch,long now,boolean ownerLive,boolean facilityAuthorized,boolean permitted){
+  if(m==null||batch==null||!ownerLive||!facilityAuthorized||now>batch.deadline()||
+     !batch.actor().equals(m.actor())||!Objects.equals(batch.mission(),m.id())||
+     (batch.state()!=HeatWork.State.WAITING&&batch.state()!=HeatWork.State.READY))return Optional.empty();
+  return retainNative(m,Reason.PAID_HEAT,true,permitted);
+ }
  /** Example of an explicit L1 selected staffing policy, not a universal default.
   * Ratio rounded up over live members, zero idle demand permits zero new slots.
   * Lowering the admission limit cannot revoke existing L2 leases. */

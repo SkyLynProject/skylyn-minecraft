@@ -2079,14 +2079,11 @@ final class SettlementSession {
     // Native heat already loaded under a valid mission remains payable work,
     // but does not reopen the same objective to unrelated new members.
     var pending=g.heat;
-    if(pending!=null&&Set.of(HeatWork.State.WAITING,HeatWork.State.READY).contains(pending.work().state())){
+    if(pending!=null){
       var owner=workers.get(pending.work().actor());
       var active=g.commitments.current(pending.work().actor()).orElse(null);
-      if(owner!=null&&owner.group==g&&live(owner)&&active!=null&&Objects.equals(active.id(),pending.work().mission())
-         &&(active.goal().purpose()!=Purpose.INFRASTRUCTURE||engineeringProject(owner,active.goal())!=null&&!engineeringProject(owner,active.goal()).terminal())
-         &&furnaceAuthorized(owner,pending.pos()))
-        StrategicContinuity.retainNative(active,StrategicContinuity.Reason.PAID_HEAT,true,g.profile.permits(active.goal()))
-          .ifPresent(retention->retentions.put(active.id(),retention));
+      if(owner!=null&&owner.group==g)
+        paidHeatRetention(owner,active).ifPresent(retention->retentions.put(retention.mission(),retention));
     }
     // Forecast may suppress new acquisition. A currently admitted local slice
     // may settle without opening another acquisition task. Subsequent work
@@ -2545,6 +2542,11 @@ final class SettlementSession {
       CraftBackend.plainStock(w.actor.inventory().stage()));
  }
  private boolean allowed(Worker w,Goal g,Candidate c,Option o){
+   // Collection settles an exact paid batch, not a new engineering step.
+   if(collectHeat(c)){
+     var m=w.group.commitments.current(w.actor.getUUID()).orElse(null);
+     return m!=null&&m.goal().key().equals(g.key())&&heatCandidateLive(w,c,m)&&intentAllows(w,g,c);
+   }
    if(directedTrip(c)&&!leadAllowed(w,leadIdentity(c),c.pos(),expedition(c)))return false;
    if(!safety(o)&&(!intentAllows(w,g,c)||!facilityPreparationAllowed(w,g,c)))return false;
     if(!safety(o)&&!furnaceMaterialFocus(w,g,c,o))return false;
@@ -3073,10 +3075,17 @@ final class SettlementSession {
    if(m==null||!m.goal().key().equals(goal.key())||w.intent==null)return true;
    return w.intent.mission().equals(m.id())&&w.intent.permits(c.offer().kind(),intentTarget(w,c),intentRelation(w,c),Set.of());
  }
+ private Optional<StrategicContinuity.Retention> paidHeatRetention(Worker w,SettlementCommitments.Mission m){
+   var h=w.group.heat;
+   if(m==null||h==null||!pendingHeat(w,m)||!live(w))return Optional.empty();
+   return StrategicContinuity.retainPaidHeat(m,h.work(),w.level.getGameTime(),true,
+     furnaceAuthorized(w,h.pos()),w.group.profile.permits(m.goal()));
+ }
  private boolean heatCandidateLive(Worker w,Candidate c,SettlementCommitments.Mission m){
    var h=w.group.heat;
-   return m!=null&&currentObjective(w,m.goal())&&h!=null&&h.work().mayInspect(w.actor.getUUID(),m.id(),w.level.getGameTime())
-     &&h.pos().equals(c.pos())&&Objects.equals(h.work().spec().output(),c.item())&&furnaceAuthorized(w,h.pos());
+   return m!=null&&h!=null&&h.work().mayInspect(w.actor.getUUID(),m.id(),w.level.getGameTime())
+     &&h.pos().equals(c.pos())&&Objects.equals(h.work().spec().output(),c.item())&&h.work().spec().quantity()==c.quantity()
+     &&currentObjective(w,m.goal())&&furnaceAuthorized(w,h.pos());
  }
  private void closeMission(Worker w,SettlementCommitments.State state,String reason){
    var m=w.group.commitments.current(w.actor.getUUID()).orElse(null);if(m==null)return;
@@ -3726,13 +3735,16 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    if(goal.purpose()==Purpose.PLAYER_AID&&!validAidGoal(w,goal))return "AID_INVALID";
    if(w.group.goals.stream().anyMatch(x->x.key().equals(goal.key())))return "CURRENT";
    var mission=w.group.commitments.current(w.actor.getUUID()).orElse(null);
+   // Revalidate the paid batch at the execution boundary, not just at the
+   // last portfolio refresh. A retained mission is not a fresh goal.
+   if(paidHeatRetention(w,mission).filter(r->r.matches(mission,null,goal,true)).isPresent())return "CURRENT";
    var retention=mission==null?null:w.group.retainedMissions.get(mission.id());
    if(retention!=null&&retention.matches(mission,w.task==null?null:w.task.id(),goal,w.group.profile.permits(goal))){
      if(retention.reason()==StrategicContinuity.Reason.RESERVED_OR_PAID_HAUL){
        var r=w.relay;
        if(r==null||!r.mission().equals(mission.id())||!w.group.relayLocks.retains(r.lease(),r.ticket(),w.level.getGameTime()))return "RELAY_RETENTION_INVALID";
      }
-     if(retention.reason()==StrategicContinuity.Reason.PAID_HEAT&&(!pendingHeat(w,mission)||!furnaceAuthorized(w,w.group.heat.pos())))return "HEAT_RETENTION_INVALID";
+     if(retention.reason()==StrategicContinuity.Reason.PAID_HEAT)return "HEAT_RETENTION_INVALID"; // live check above failed
      return "CURRENT";
    }
    return "PORTFOLIO_REMOVED";
@@ -7135,7 +7147,8 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
          if(!reach(w,c.pos(),false)){if(approach(w,c.pos()))w.phase="APPROACH";else finish(w,false,"FURNACE_APPROACH_FAILED");return;}
          if(w.group.uncertainHeatSites.contains(c.pos())||!furnaceAuthorized(w,c.pos())){finish(w,false,"FURNACE_AUTHORITY_LOST");return;}
          if(collectHeat(c)){
-           var h=w.group.heat;if(h==null||!h.pos().equals(c.pos())||!h.work().actor().equals(a.getUUID())||!h.work().due(now)){finish(w,false,"HEAT_STALE");return;}
+           var h=w.group.heat;var parent=w.group.commitments.current(a.getUUID()).orElse(null);
+           if(parent==null||!parent.id().equals(w.taskMission)||!heatCandidateLive(w,c,parent)){finish(w,false,"HEAT_STALE");return;}
            String result=NativeHeat.inspectCollect(a,c.pos(),h.facility(),h.work(),now);
            if(result.equals("HEAT_COLLECTED")){a.present(ActionPresentation.SMELT,a.inventory().presentationStack(c.item()),c.pos(),14,true);w.group.planDirty=true;report(w,"HEAT_COLLECTED","batch="+h.work().id()+" item="+c.item()+" qty="+c.quantity());finish(w,true,result);w.group.heat=null;}
            else if(result.contains("UNKNOWN")||result.equals("HEAT_FACILITY_CHANGED")){if(result.contains("UNKNOWN"))w.group.uncertainHeatSites.add(c.pos().immutable());h.work().abandon();w.group.heat=null;if(w.localPlan!=null&&w.localPlan.waitingHeat(h.work().id()))w.localPlan=null;
