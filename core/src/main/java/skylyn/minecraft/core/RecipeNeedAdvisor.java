@@ -31,6 +31,9 @@ public final class RecipeNeedAdvisor {
  }
  public static final class Index {
   private final String revision;private final Map<String,List<RuleCatalog.Recipe>> byOutput;private final Set<String> personal;
+  // Derived exclusively from immutable captured recipes, not world or task state.
+  private final Map<String,Set<String>> inputKeys;
+  private volatile Index technology;
   public Index(RuleCatalog table,RuleCatalog small){this(table,small,List.of());}
   public Index(RuleCatalog table,RuleCatalog small,List<RuleCatalog.Recipe> heat){
    revision=table.revision();personal=small.recipes().stream().map(RuleCatalog.Recipe::id).collect(java.util.stream.Collectors.toUnmodifiableSet());
@@ -46,14 +49,31 @@ public final class RecipeNeedAdvisor {
     }
     map.computeIfAbsent(recipe.output(),k->new ArrayList<>()).add(recipe);
    }
-   map.replaceAll((k,v)->v.stream().sorted(Comparator.comparing(RuleCatalog.Recipe::id)).toList());byOutput=Map.copyOf(map);
+   map.replaceAll((k,v)->v.stream().sorted(Comparator.comparing(RuleCatalog.Recipe::id)).toList());byOutput=Map.copyOf(map);inputKeys=indexInputs(byOutput);
   }
   private Index(String revision,Map<String,List<RuleCatalog.Recipe>> recipes,Set<String> personal){
    this.revision=revision;this.byOutput=Map.copyOf(recipes);this.personal=personal;
+   inputKeys=indexInputs(byOutput);technology=this;
+  }
+  private static Map<String,Set<String>> indexInputs(Map<String,List<RuleCatalog.Recipe>> recipes){
+   var map=new HashMap<String,Set<String>>();
+   recipes.forEach((output,list)->{
+    var keys=new TreeSet<String>();
+    for(var recipe:list)for(var in:recipe.inputs())keys.addAll(in.alternatives());
+    map.put(output,Collections.unmodifiableSet(keys));
+   });
+   return Map.copyOf(map);
   }
   /** Only the explicit technology objective uses native raw-iron + coal recipes.
    * Preserve original catalog revision and recipe references for Host revalidation. */
   public Index technologyView(){
+   var cached=technology;if(cached!=null)return cached;
+   synchronized(this){
+    if(technology==null)technology=buildTechnologyView();
+    return technology;
+   }
+  }
+  private Index buildTechnologyView(){
    var recipes=new HashMap<>(byOutput);
    for(String output:List.of("minecraft:stone_pickaxe","minecraft:furnace")){
     var selected=byOutput.getOrDefault(output,List.of()).stream().map(TechnologyProgress::cobbleRecipe).flatMap(Optional::stream).toList();
@@ -129,10 +149,8 @@ public final class RecipeNeedAdvisor {
   /** Immediate native recipe ingredient evidence, including a currently
    * unavailable station. This is only a relevance hint, never executable. */
   public Set<String> inputs(String output){
-   var keys=new TreeSet<String>();
-   for(var recipe:byOutput.getOrDefault(output,List.of()))
-     for(var in:recipe.inputs())keys.addAll(in.alternatives());
-   return Collections.unmodifiableSet(keys);
+   Objects.requireNonNull(output);
+   return inputKeys.getOrDefault(output,Set.of());
   }
   /** Evidence for a food root: a furnace fuel is not evidence of an
    * edible ingredient. Cooking recipes capture input first, fuel second.
