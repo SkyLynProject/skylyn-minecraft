@@ -8,6 +8,10 @@ import math
 import pathlib
 import sys
 import uuid
+try:
+    from .drop_provenance import DropLedger
+except ImportError:
+    from drop_provenance import DropLedger
 
 PREFIX="SKYLYN_RG4_PHYSICAL "
 NS="minecraft:"
@@ -74,6 +78,7 @@ def analyze(records,seed=19970823,initial_food=32,radius=64,max_ticks=48000,dept
     """Records must be raw log events ordered by line. Audit returns not observed on absent chain."""
     marks={}; issues=[]; prior=None; actor=None; start_y=None; start_tick=None; dimension=None
     prev_tick=(-1,-1); receipts=set(); observed={}; drops={}; placed={}; batches={}; collected=0
+    ledger=DropLedger(); provenance_incidents=[]; unattributed={}
     deep_coal=deep_iron=0; paid_raw=paid_coal=0; samples=set(); last_eq=None; minimum_y=None
     evidence=[]
     def mark(name,e):
@@ -124,27 +129,39 @@ def analyze(records,seed=19970823,initial_food=32,radius=64,max_ticks=48000,dept
                 if e["geometry_only"] is not True and e["drops_complete"] is True and e["correct_tool"] is True:
                     for d in e["drops"]:
                         require(uuid_ok(d["id"]) and d["id"] not in drops and integer(d["count"]) and d["count"]>0,"invalid/duplicate fresh drop")
-                        drops[d["id"]]={"item":d["item"],"remaining":d["count"],"block":block,"tool":tool,"site":pos,"tick":w,
+                        ok,why=ledger.register_drop(d["id"],d["item"],d["count"],w,line=e["_line"],meta={"block":block,"tool":tool,"site":list(pos),"actor_y":e["after"]["pos"][1]})
+                        require(ok,why)
+                        drops[d["id"]]={"item":d["item"],"block":block,"tool":tool,"site":pos,"tick":w,
                                        "actor_y":e["after"]["pos"][1],"observed":observed.get(pos)==block,
                                        "line":e["_line"]}
+            elif event=="DROP_MERGE":
+                require(b is not None,"missing merge pre-state")
+                delta(b,a,{})
+                merged=ledger.merge(e)
+                require(merged.get("status")=="ACCEPTED",merged.get("reason","DROP_MERGE_REJECTED"))
+                prior=a; continue
             elif event=="PICKUP":
                 require(b is not None and integer(e["count"]) and e["count"]>0,"bad pickup")
                 k=e["item"];n=e["count"]
                 require(integer(e["source_before"]) and integer(e["source_after"]) and integer(e["destination_before"]) and integer(e["destination_after"]),"bad pickup counts")
                 require(e["source_before"]-e["source_after"]==n==e["destination_after"]-e["destination_before"],"pickup debit/credit mismatch")
                 delta(b,a,{k:n})
-                d=drops.get(e["drop_id"])
-                if tracked(k):
-                    require(d is not None and d["item"]==k and n<=d["remaining"] and w>=d["tick"],"critical pickup not bound to native fresh drop")
-                if d:
-                    d["remaining"]-=n
+                res=ledger.pickup(e["drop_id"],k,n,e["source_before"],e["source_after"],e["destination_before"],e["destination_after"],w,line=e["_line"])
+                require(res["status"]!="REJECTED",res["reasons"][0] if res["reasons"] else "pickup rejected")
+                for inc in ledger.incidents:
+                    if inc.get("line")==e["_line"] and inc not in provenance_incidents: provenance_incidents.append(inc)
+                if res["source_unknown"]>0: unattributed[k]=unattributed.get(k,0)+res["source_unknown"]
+                for origin,qty in res.get("confirmed_by_origin",{}).items():
+                    require(integer(qty) and qty>0,"bad confirmed origin quantity")
+                    d=drops.get(origin)
+                    require(d is not None and d["item"]==k and w>=d["tick"],"critical pickup not bound to native fresh drop")
                     if k.endswith(("_log","_stem")) and d["block"]==k and d["observed"] and has("tree_seen"): mark("log_picked",e)
                     if k==COBBLE and d["block"]==key("stone") and d["tool"]==WOOD and has("wood_pick"): mark("cobble_wood_pick",e)
                     deep=d["site"][1]<=ore_y and d["actor_y"]<=start_y-depth
                     if k==COAL and d["block"] in (key("coal_ore"),key("deepslate_coal_ore")) and d["tool"]==STONE and deep and has("furnace_placed"):
-                        deep_coal+=n;mark("deep_coal",e)
+                        deep_coal+=qty;mark("deep_coal",e)
                     if k==RAW and d["block"] in (key("iron_ore"),key("deepslate_iron_ore")) and d["tool"]==STONE and deep and has("furnace_placed"):
-                        deep_iron+=n;mark("deep_raw_iron",e)
+                        deep_iron+=qty;mark("deep_raw_iron",e)
             elif event=="CRAFT":
                 require(b is not None and isinstance(e["recipe"],str) and e["recipe"].startswith("minecraft:"),"craft not a native named recipe")
                 cons=e["consumed"];prod=e["produced"]
@@ -232,6 +249,7 @@ def analyze(records,seed=19970823,initial_food=32,radius=64,max_ticks=48000,dept
             "issues":issues,"missing":missing,"stages":marks,"actor":actor,"initial_y":start_y,"minimum_y":minimum_y,
             "deep_coal":deep_coal,"deep_raw_iron":deep_iron,"native_iron_ingots":collected,"samples":len(samples),
             "duration_world_ticks":None if start_tick is None else end-start_tick,
+            "unattributed_inventory":unattributed,"provenance_incidents":provenance_incidents,"merges":ledger.merges,
             "scope":"physical witness only; not natural survival, release, canonical or performance certification"}
 
 def read_records(path):

@@ -3155,7 +3155,13 @@ final class SettlementSession {
    if(g.key().equals("INFRASTRUCTURE:escape"))return needsEscape(w);
    if(g.key().equals("SUPPLY:tools"))return supports(w,Blocks.STONE.defaultBlockState())&&w.group.toolGap>0;
    if(g.key().equals("SUPPLY:terrain"))return terrainDeficit(w)>0;
-   if(g.purpose()==Purpose.FACILITY)return canBuild(w,g.subject())&&w.group.facilityPlan.site(g.subject()).isPresent()&&tableTaskAvailable(w,g)&&!readyFacilityCarrier(w,g,facilityInput(g))&&availablePreparedUnit(w,g);
+   if(g.purpose()==Purpose.FACILITY){
+    String item=facilityInput(g);
+    // Only the explicit TECHNOLOGY furnace material phase may proceed before a
+    // placement site exists; every other FACILITY goal keeps its original gate.
+    boolean furnaceMaterial=technology(w)&&g.subject().equals("furnace")&&count(CraftBackend.plainStock(w.actor.inventory().stage()),"minecraft:furnace")<1;
+    return canBuild(w,g.subject())&&(furnaceMaterial||w.group.facilityPlan.site(g.subject()).isPresent())&&tableTaskAvailable(w,g)&&!readyFacilityCarrier(w,g,item)&&availablePreparedUnit(w,g);
+   }
    if(g.purpose()==Purpose.EQUIP)return g.subject().equals("basic_pick")?!supports(w,Blocks.STONE.defaultBlockState()):g.subject().equals("pick")?supports(w,Blocks.STONE.defaultBlockState())&&!ironOreTool(w):g.subject().equals("deep_pick")?ironOreTool(w)&&!deepTool(w):g.subject().equals("iron_pickaxe")?technology(w)&&ironOreTool(w)&&!ironPickReady(w):!equipmentReady(w,g.subject());
    if(g.purpose()==Purpose.REFOREST)return !w.group.forest.opportunities(w.level.getGameTime()).isEmpty();
    if(g.purpose()==Purpose.CULTIVATE)return w.group.farm.planted()<w.group.desiredPlots||w.group.farm.snapshot().stream().anyMatch(p->p.stage()==FarmLedger.Stage.MATURE);
@@ -3732,7 +3738,8 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
         }
         var kindCounts=new TreeMap<String,Integer>();for(var c:out)kindCounts.merge(c.offer().kind().name(),1,Integer::sum);
         report(w,"IDLE_GOAL_FUNNEL","reason="+w.idleReason.name()+" out_n="+out.size()+" out_kinds="+kindCounts+" restricted_n="+restrictedOffers+" scoped_n="+scopedOffers+" scope_pairs="+scopePairs+" scope_pairs_available="+scopePairsAvailable+" eligible_n="+eligible+" available_n="+available+" active_exploration="+activeOrdinarySurveys(w)+" survey_limit="+w.group.surveyLimit+" survey_capacity="+surveyCapacity(w)+" goal_funnel="+(goalFunnels.isEmpty()?"none":String.join(";",goalFunnels)));
-        if(availableGoals.contains("SUPPLY:minerals"))report(w,"MINE_OFFER_GATE","goal=SUPPLY:minerals gate="+(w.mineOfferGate==null?"not_evaluated":w.mineOfferGate)+w.mineOfferDenialDetail);
+        boolean technologyMine=technology(w)&&availableGoals.stream().anyMatch(k->k.equals("FACILITY:furnace")||k.equals("EQUIP:iron_pickaxe")||k.equals("EQUIP:pick"));
+        if(availableGoals.contains("SUPPLY:minerals")||technologyMine)report(w,"MINE_OFFER_GATE","goal="+(technologyMine?"TECHNOLOGY_FURNACE":"SUPPLY:minerals")+" gate="+(w.mineOfferGate==null?"not_evaluated":w.mineOfferGate)+w.mineOfferDenialDetail);
         if(availableGoals.contains("SURVEY:frontier"))report(w,"SURVEY_OFFER_GATE","goal=SURVEY:frontier gate="+(w.surveyOfferGate==null?"not_evaluated":w.surveyOfferGate));
       }
       for(var g:w.group.goals)if(preparedCarrier(w,g))
@@ -3953,8 +3960,9 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
        out.isEmpty()?IdleWorkAdvisor.Reason.NO_LOCAL_OFFER:inScope.isEmpty()?IdleWorkAdvisor.Reason.SCOPE_MISMATCH:IdleWorkAdvisor.Reason.CANDIDATE_COOLDOWN;
      if(now-w.lastBlocked>=60){
         w.lastBlocked=now;report(w,"BLOCKED","reason="+w.idleReason+" goal="+mission.goal().key()+" candidates="+out.size()+" scoped="+inScope.size()+" ready="+scoped.size()+" alternate="+alternate+" alternative_reviewed="+reviewAllowed);
-        if(Boolean.getBoolean("skylyn.research.snapshot")&&mission.goal().key().equals("SUPPLY:minerals")&&(w.idleReason==IdleWorkAdvisor.Reason.SCOPE_MISMATCH||w.idleReason==IdleWorkAdvisor.Reason.NO_LOCAL_OFFER))
-          report(w,"MINE_OFFER_GATE","goal=SUPPLY:minerals gate="+(w.mineOfferGate==null?"not_evaluated":w.mineOfferGate)+w.mineOfferDenialDetail);
+        boolean technologyMineMission=technology(w)&&(mission.goal().key().equals("FACILITY:furnace")||mission.goal().key().equals("EQUIP:iron_pickaxe")||mission.goal().key().equals("EQUIP:pick"));
+        if(Boolean.getBoolean("skylyn.research.snapshot")&&(mission.goal().key().equals("SUPPLY:minerals")||technologyMineMission)&&(w.idleReason==IdleWorkAdvisor.Reason.SCOPE_MISMATCH||w.idleReason==IdleWorkAdvisor.Reason.NO_LOCAL_OFFER))
+          report(w,"MINE_OFFER_GATE","goal="+(technologyMineMission?"TECHNOLOGY_FURNACE":mission.goal().key())+" gate="+(w.mineOfferGate==null?"not_evaluated":w.mineOfferGate)+w.mineOfferDenialDetail);
         if(Boolean.getBoolean("skylyn.research.snapshot")&&mission.goal().purpose()==Purpose.SURVEY&&(w.idleReason==IdleWorkAdvisor.Reason.SCOPE_MISMATCH||w.idleReason==IdleWorkAdvisor.Reason.NO_LOCAL_OFFER))
           report(w,"SURVEY_OFFER_GATE","goal=SURVEY:frontier gate="+(w.surveyOfferGate==null?"not_evaluated":w.surveyOfferGate));
       }
@@ -4527,7 +4535,14 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    if(!advice.contains(EngineeringKnowledge.Need.CLEAR)&&!advice.contains(EngineeringKnowledge.Need.EXCAVATE)
        &&!(advice.contains(EngineeringKnowledge.Need.VERIFY)&&!reachable&&surface!=EngineeringKnowledge.Surface.UNKNOWN&&surface!=EngineeringKnowledge.Surface.OTHER))return "CELL_CLEARANCE_ADVICE";
    int dy=p.getY()-service.getY();if(stairs?dy< -1||dy>1:dy<0||dy>1)return "CELL_HEIGHT_DELTA";
-   var floor=stairs?pos(project.sectionStand()).below():p.below(dy+1);
+   // Staged safety. walkStand(service) above already checks the current service
+   // stand. Intermediate cells of a descending section validate the current
+   // service floor; the final cell of the section additionally requires the
+   // destination floor to be known, sturdy, dry and non-falling before it is
+   // opened. The new service is only offered further cells after walkStand and
+   // mineRouteUsable validate body clearance, floor and the return route.
+   boolean finalStairCell=stairs&&p.equals(pos(project.sectionStand()));
+   var floor=stairs?(finalStairCell?p.below():service.below()):p.below(dy+1);
    if(!known(w,floor))return "CELL_FLOOR_UNKNOWN";
    var floorState=w.level.getBlockState(floor);
    if(!floorState.isFaceSturdy(w.level,floor,Direction.UP))return "CELL_FLOOR_NOT_STURDY";
@@ -4750,8 +4765,8 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
            +" owns_incomplete_column_now="+project.ownsIncompleteColumn(resourceCell(p))
            +" descending="+project.descending()+" service="+service.toShortString()
            +" progress="+project.progress()+"/"+project.cells().size()+" removed="+project.removed()+" credit=0");
-       var floor=pos(project.sectionStand()).below();
-       if(known(w,floor)){
+      var floor=pos(project.sectionStand()).below();
+      if(known(w,floor)){
          var fs=w.level.getBlockState(floor);
          if(!fs.isFaceSturdy(w.level,floor,Direction.UP)||!fs.getFluidState().isEmpty()||fs.getBlock() instanceof FallingBlock){
            project.block();w.group.mineProgressAt=w.level.getGameTime();w.group.planDirty=true;

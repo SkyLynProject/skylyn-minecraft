@@ -731,9 +731,10 @@ public final class SkyLynMod {
    return spawnSurvival(source,requested,profile,24);
  }
  private int spawnSurvival(net.minecraft.commands.CommandSourceStack source,int requested,skylyn.minecraft.core.DelegationProfile profile,int radius){
-   if(settlement==null)return 0;
-   boolean tech=profile==skylyn.minecraft.core.DelegationProfile.TECHNOLOGY;
-   if(tech&&requested!=1){source.sendFailure(Component.literal("Technology delegation currently requires one Actor"));return 0;}
+    if(settlement==null)return 0;
+    boolean tech=profile==skylyn.minecraft.core.DelegationProfile.TECHNOLOGY;
+    boolean rg4FurnaceFixture=tech&&Boolean.getBoolean("skylyn.research.rg4.furnacefixture");
+    if(tech&&requested!=1){source.sendFailure(Component.literal("Technology delegation currently requires one Actor"));return 0;}
    int food=tech&&TechChainTrace.enabled()&&source.getEntity()==null?Integer.getInteger("skylyn.research.techchain.initial_food",0):0;
    if(food<0||food>64){source.sendFailure(Component.literal("Technology initial food must be 0..64"));return 0;}
    var l=source.getLevel();var origin=net.minecraft.core.BlockPos.containing(source.getPosition());
@@ -748,14 +749,24 @@ public final class SkyLynMod {
        if(l.isOutsideBuildHeight(p)||l.isOutsideBuildHeight(above)||l.isOutsideBuildHeight(below)||!l.hasChunkAt(p)||!l.getWorldBorder().isWithinBounds(p))continue;
        var floor=l.getBlockState(below);
        if(!floor.isFaceSturdy(l,below,net.minecraft.core.Direction.UP)||!floor.getFluidState().isEmpty()||floor.is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK)||!l.getBlockState(p).isAir()||!l.getBlockState(above).isAir())continue;
-       Actor a=ACTOR.get().create(l);if(a==null)continue;
-       a.moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,source.getRotation().y,0);a.setPersistenceRequired();
-       if(!l.noCollision(a)||!l.getEntities(a,a.getBoundingBox().inflate(.15)).isEmpty()){a.discard();continue;}
-       a.setCustomName(Component.literal("SkyLyn-"+a.getUUID().toString().substring(0,4)));
-       if(food>0&&!a.inventory().insert(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD,food)).isEmpty()){a.discard();continue;}
-       if(!l.addFreshEntity(a)){a.discard();continue;}
-       if(!settlement.grant(a,group)){a.discard();continue;}
-       if(tech)TechChainTrace.emit(a,"START",null,"group",group.id.toString(),"profile",profile.name(),"seed",l.getSeed(),"initial_food",food,"radius",radius);
+        Actor a=ACTOR.get().create(l);if(a==null)continue;
+        a.moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,source.getRotation().y,0);a.setPersistenceRequired();
+        if(!l.noCollision(a)||!l.getEntities(a,a.getBoundingBox().inflate(.15)).isEmpty()){a.discard();continue;}
+        a.setCustomName(Component.literal("SkyLyn-"+a.getUUID().toString().substring(0,4)));
+        if(food>0&&!a.inventory().insert(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD,food)).isEmpty()){a.discard();continue;}
+        var fixtureTable=rg4FurnaceFixture?rg4FixtureTableSite(l,p):null;
+        if(rg4FurnaceFixture){
+          if(fixtureTable==null||!a.inventory().insert(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_PICKAXE)).isEmpty()
+             ||!a.inventory().insert(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE,2)).isEmpty()){a.discard();continue;}
+          if(!l.setBlockAndUpdate(fixtureTable,net.minecraft.world.level.block.Blocks.CRAFTING_TABLE.defaultBlockState())){a.discard();continue;}
+        }
+        if(!l.addFreshEntity(a)){a.discard();continue;}
+        if(!settlement.grant(a,group)){a.discard();continue;}
+        if(rg4FurnaceFixture){
+          if(!group.board.recover("table",fixtureTable.immutable(),true))LOG.warn("SKYLYN_RG4_FIXTURE_ERROR actor={} table_registration_failed",a.getUUID());
+          else LOG.info("SKYLYN_RG4_FIXTURE actor={} table={} bread={} stone_pickaxe=1 cobblestone=2",a.getUUID(),fixtureTable.toShortString(),food);
+        }
+        if(tech)TechChainTrace.emit(a,"START",null,"group",group.id.toString(),"profile",profile.name(),"seed",l.getSeed(),"initial_food",food,"radius",radius);
        spawned++;break;
      }
    }
@@ -764,8 +775,19 @@ public final class SkyLynMod {
    source.sendSuccess(()->Component.literal("SkyLyn S01-L spawned "+actual+"/"+requested+" working actors; profile="+profile+"; work radius="+radius+"; use designated fresh land"),false);
    return actual;
  }
- private void attributes(EntityAttributeCreationEvent e){e.put(ACTOR.get(),Mob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,0.32).add(Attributes.ATTACK_DAMAGE,2.0).build());}
- public static final class Actor extends PathfinderMob {
+  private void attributes(EntityAttributeCreationEvent e){e.put(ACTOR.get(),Mob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,0.32).add(Attributes.ATTACK_DAMAGE,2.0).build());}
+  /** R1F fixture-only initial real crafting table next to the actor. Never used without the explicit property. */
+  private static net.minecraft.core.BlockPos rg4FixtureTableSite(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos origin){
+    for(int r=1;r<=3;r++)for(int dx=-r;dx<=r;dx++)for(int dz=-r;dz<=r;dz++){
+      if(Math.max(Math.abs(dx),Math.abs(dz))!=r)continue;
+      var q=origin.offset(dx,0,dz);if(!l.hasChunkAt(q))continue;
+      var below=q.below();var fs=l.getBlockState(below);
+      if(l.getBlockState(q).isAir()&&l.getBlockState(q.above()).isAir()&&fs.isFaceSturdy(l,below,net.minecraft.core.Direction.UP)
+          &&fs.getFluidState().isEmpty()&&!(fs.getBlock() instanceof net.minecraft.world.level.block.FallingBlock))return q;
+    }
+    return null;
+  }
+  public static final class Actor extends PathfinderMob {
    // Replicated presentation only; never equip a fake/copy tool into game inventory.
    private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> VISUAL_ACTION=
      net.minecraft.network.syncher.SynchedEntityData.defineId(Actor.class,net.minecraft.network.syncher.EntityDataSerializers.INT);
