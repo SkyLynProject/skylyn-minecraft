@@ -59,36 +59,53 @@ final class NativeHeat {
   }return count==0;
  }
  private static boolean matches(ItemStack s,String key,int max){return s.isEmpty()||s.getComponentsPatch().isEmpty()&&item(s).equals(key)&&s.getCount()<=max;}
- static String load(SkyLynMod.Actor a,BlockPos p,FurnaceBlockEntity exact,HeatWork.Spec spec){
-  if(!(a.level() instanceof ServerLevel l)||FurnaceBackend.access(a,p)!=exact||exact==null||!verify(l,spec.recipe(),spec.input(),spec.fuel(),spec.output(),spec.quantity()).filter(spec::equals).isPresent())return "RULE_OR_FURNACE_CHANGED";
+ /** Native furnace slots are the asynchronous state, not a simulated completion timer. */
+ static String load(SkyLynMod.Actor a,BlockPos p,FurnaceBlockEntity exact,HeatWork work){
+  var spec=work.spec();
+  if(!work.actor().equals(a.getUUID())||!(a.level() instanceof ServerLevel l)||FurnaceBackend.access(a,p)!=exact||exact==null||!verify(l,spec.recipe(),spec.input(),spec.fuel(),spec.output(),spec.quantity()).filter(spec::equals).isPresent())return "RULE_OR_FURNACE_CHANGED";
   if(!exact.getItem(0).isEmpty()||!exact.getItem(1).isEmpty()||!exact.getItem(2).isEmpty())return "FURNACE_OCCUPIED";
-  var staged=a.inventory().stage();
+  var initial=a.inventory().stage();var staged=a.inventory().stage();
   if(!take(staged,spec.input(),spec.quantity())||!take(staged,spec.fuel(),1))return "MISSING_HEAT_INPUT";
   var in=stack(spec.input());in.setCount(spec.quantity());var fuel=stack(spec.fuel());
-  // No retry after partial change. Native furnace alone owns fuel burn and output creation.
-  var expected=CraftBackend.plainStock(staged);a.inventory().commit(staged);
-  try{if(!CraftBackend.plainStock(a.inventory().stage()).equals(expected))return "HEAT_LOAD_UNKNOWN";exact.setItem(0,in);exact.setItem(1,fuel);exact.setChanged();
-   return exact.getItem(0).getCount()==spec.quantity()&&matches(exact.getItem(0),spec.input(),spec.quantity())&&exact.getItem(1).getCount()==1&&matches(exact.getItem(1),spec.fuel(),1)?"HEAT_LOADED":"HEAT_LOAD_UNKNOWN";
+  if(!exact.canPlaceItem(0,in)||!exact.canPlaceItem(1,fuel)||FurnaceBackend.access(a,p)!=exact
+     ||!StorageExecution.same(initial,a.inventory().stage())||!exact.getItem(0).isEmpty()||!exact.getItem(1).isEmpty()||!exact.getItem(2).isEmpty())return "HEAT_ADMISSION_CHANGED";
+  var trace=TechChainTrace.capture(a);var beforeSlots=TechChainTrace.enabled()?TechChainTrace.furnace(exact):null;
+  // No retry after uncertain partial change. Native furnace alone owns fuel burn and output creation.
+  try{
+   a.inventory().commit(staged);
+   if(!StorageExecution.same(staged,a.inventory().stage()))return "HEAT_LOAD_UNKNOWN";
+   exact.setItem(0,in);exact.setItem(1,fuel);exact.setChanged();
+   if(exact.getItem(0).getCount()!=spec.quantity()||exact.getItem(1).getCount()!=1||!ItemStack.matches(exact.getItem(0),in)||!ItemStack.matches(exact.getItem(1),fuel)||!exact.getItem(2).isEmpty())return "HEAT_LOAD_UNKNOWN";
+   if(TechChainTrace.enabled())TechChainTrace.emit(a,"HEAT_LOAD",trace,"batch",work.id().toString(),"site",TechChainTrace.site(p),"recipe",spec.recipe(),
+       "input",spec.input(),"fuel",spec.fuel(),"output",spec.output(),"quantity",spec.quantity(),"cook_ticks",spec.cookTicks(),
+       "slots_before",beforeSlots,"slots_after",TechChainTrace.furnace(exact));
+   return "HEAT_LOADED";
   }catch(RuntimeException e){return "HEAT_LOAD_UNKNOWN";}
  }
  static String inspectCollect(SkyLynMod.Actor a,BlockPos p,FurnaceBlockEntity exact,HeatWork work,long now){
+  if(!work.actor().equals(a.getUUID())||!work.due(now))return "HEAT_NOT_READY";
   if(FurnaceBackend.access(a,p)!=exact||exact==null)return "HEAT_FACILITY_CHANGED";
   var spec=work.spec();var in=exact.getItem(0).copy();var out=exact.getItem(2).copy();var fuel=exact.getItem(1).copy();
   boolean valid=matches(in,spec.input(),spec.quantity())&&matches(out,spec.output(),spec.quantity())&&matches(fuel,spec.fuel(),1);
   var state=work.inspect(a.getUUID(),valid,in.getCount(),out.getCount(),fuel.getCount(),now);
   if(state==HeatWork.State.UNKNOWN)return "HEAT_CONTENTS_UNKNOWN";
   if(state!=HeatWork.State.READY)return "HEAT_NOT_READY";
-  var staged=a.inventory().stage();var before=CraftBackend.plainStock(staged);
-  // Return only the actual unburned fuel from this exclusive batch.
+  var initial=a.inventory().stage();var staged=a.inventory().stage();var before=CraftBackend.plainStock(staged);
   if(!staged.addItem(out.copy()).isEmpty()||!fuel.isEmpty()&&!staged.addItem(fuel.copy()).isEmpty())return "HEAT_INVENTORY_FULL";
+  if(FurnaceBackend.access(a,p)!=exact||!StorageExecution.same(initial,a.inventory().stage())
+     ||!ItemStack.matches(in,exact.getItem(0))||!ItemStack.matches(out,exact.getItem(2))||!ItemStack.matches(fuel,exact.getItem(1)))return "HEAT_TRANSFER_UNKNOWN";
+  var trace=TechChainTrace.capture(a);var beforeSlots=TechChainTrace.enabled()?TechChainTrace.furnace(exact):null;
   try{
-   var expected=CraftBackend.plainStock(staged);var removed=exact.removeItem(2,out.getCount());var refunded=fuel.isEmpty()?ItemStack.EMPTY:exact.removeItem(1,fuel.getCount());exact.setChanged();a.inventory().commit(staged);
+   var removed=exact.removeItem(2,out.getCount());var refunded=fuel.isEmpty()?ItemStack.EMPTY:exact.removeItem(1,fuel.getCount());exact.setChanged();
+   if(!ItemStack.matches(removed,out)||!ItemStack.matches(refunded,fuel)||!exact.getItem(0).isEmpty()||!exact.getItem(1).isEmpty()||!exact.getItem(2).isEmpty())return "HEAT_TRANSFER_UNKNOWN";
+   a.inventory().commit(staged);
    var after=CraftBackend.plainStock(a.inventory().stage());
    int gain=after.getOrDefault(spec.output(),0)-before.getOrDefault(spec.output(),0);
-   // Exclude any unburned fuel whose identity happens to equal the recipe result.
    if(!fuel.isEmpty()&&item(fuel).equals(spec.output()))gain-=fuel.getCount();
-   if(!after.equals(expected)||!matches(removed,spec.output(),spec.quantity())||!matches(refunded,spec.fuel(),1)||refunded.getCount()!=fuel.getCount()||!exact.getItem(0).isEmpty()||!exact.getItem(1).isEmpty()||!exact.getItem(2).isEmpty())return "HEAT_TRANSFER_UNKNOWN";
-   return work.collect(a.getUUID(),gain,removed.getCount())?"HEAT_COLLECTED":"HEAT_TRANSFER_UNKNOWN";
+   if(!StorageExecution.same(staged,a.inventory().stage())||!work.collect(a.getUUID(),gain,removed.getCount()))return "HEAT_TRANSFER_UNKNOWN";
+   if(TechChainTrace.enabled())TechChainTrace.emit(a,"HEAT_TAKE",trace,"batch",work.id().toString(),"site",TechChainTrace.site(p),
+       "output",spec.output(),"quantity",removed.getCount(),"refund",fuel.getCount(),"slots_before",beforeSlots,"slots_after",TechChainTrace.furnace(exact));
+   return "HEAT_COLLECTED";
   }catch(RuntimeException ex){return "HEAT_TRANSFER_UNKNOWN";}
  }
 }

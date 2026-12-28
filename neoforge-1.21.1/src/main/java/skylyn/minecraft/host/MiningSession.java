@@ -86,6 +86,7 @@ final class MiningSession implements AutoCloseable {
    int slot=-1;
    var tool=net.minecraft.world.item.ItemStack.EMPTY;
    if(!geometryOnly){
+     if(a.autonomous&&a.technologyDelegated&&policy.requiredSlot().isEmpty()&&a.getMainHandItem().is(net.minecraft.world.item.Items.IRON_PICKAXE)&&!a.inventory().stowIronPick(a))return false;
      var candidates=new ArrayList<skylyn.minecraft.core.ToolAdvisor.Tool>();
      for(int i=0;i<36;i++){
        var stack=a.inventory().toolAt(i);
@@ -150,9 +151,11 @@ final class MiningSession implements AutoCloseable {
        // Capture drops before mutation; emit only after confirmed removal.
        try {
        var beforeDrops=nearbyDrops(j.level,j.pos);
+       var trace=TechChainTrace.capture(j.actor);
        var lootTrace=StoneFlowTrace.enabled()&&j.slot>=0&&StoneFlowTrace.stoneItem(MiningResources.mineral(j.original))?new StoneLootTrace():null;
        var result=MiningExecution.run(j.actor,j.level,j.pos,j.original,
-         ()->claims.valid(j.claim,tick)&&valid(j.actor,j.level,j.pos,j.original,j.support,j.clearance,j.excavation,j.permitted)&&(j.slot<0||j.actor.inventory().sameTool(j.slot,j.tool)),
+         ()->claims.valid(j.claim,tick)&&valid(j.actor,j.level,j.pos,j.original,j.support,j.clearance,j.excavation,j.permitted)&&(j.slot<0||j.actor.inventory().sameTool(j.slot,j.tool))
+           &&(j.geometryOnly||!j.original.requiresCorrectToolForDrops()||j.slot>=0&&j.tool.isCorrectToolForDrops(j.original)),
          ()->{
            var drops=j.slot<0?java.util.List.<net.minecraft.world.item.ItemStack>of():net.minecraft.world.level.block.Block.getDrops(j.original,j.level,j.pos,null,j.actor,j.tool);
            if(lootTrace!=null)traceLootPlan(lootTrace,drops);
@@ -176,6 +179,22 @@ final class MiningSession implements AutoCloseable {
        }
        var outcome=result.equals("BLOCK_REMOVED_LOOT_UNVERIFIED")?CapabilityProcess.State.OBSERVED:
          result.contains("UNKNOWN")||result.contains("UNCONFIRMED")||result.contains("UNVERIFIED")?CapabilityProcess.State.UNCONFIRMED:CapabilityProcess.State.BLOCKED;
+       if(TechChainTrace.enabled()&&outcome==CapabilityProcess.State.OBSERVED)try{
+         var drops=new ArrayList<Map<String,Object>>();
+         var ids=observedDrops(j.actor,j.process);var quantities=observedDropQuantities(j.actor,j.process);
+         boolean complete=hasDropObservation(j.actor,j.process)&&ids.equals(quantities.keySet());
+         for(var drop:ids){
+           if(j.level.getEntity(drop) instanceof net.minecraft.world.entity.item.ItemEntity ent&&ent.isAlive()
+              &&Objects.equals(quantities.get(drop),ent.getItem().getCount()))
+             drops.add(Map.of("id",drop.toString(),"item",TechChainTrace.item(ent.getItem()),"count",ent.getItem().getCount()));
+           else complete=false;
+         }
+         TechChainTrace.emit(j.actor,"BREAK",trace,"site",TechChainTrace.site(j.pos),"block_before",BuiltInRegistries.BLOCK.getKey(j.original.getBlock()).toString(),
+           "block_after",BuiltInRegistries.BLOCK.getKey(j.level.getBlockState(j.pos).getBlock()).toString(),
+           "tool",TechChainTrace.item(j.tool),"tool_slot",j.slot,"tool_before",TechChainTrace.stack(j.tool),
+           "correct_tool",!j.original.requiresCorrectToolForDrops()||j.slot>=0&&j.tool.isCorrectToolForDrops(j.original),
+           "geometry_only",j.geometryOnly,"drops_complete",complete,"drops",drops);
+       }catch(RuntimeException ex){SkyLynMod.LOG.warn("SKYLYN_RG4_TRACE_ERROR break",ex);}
        j.process.finish(tick,outcome,outcome==CapabilityProcess.State.OBSERVED?1:0,result);
        jobs.remove(id);progress.remove(id);claims.release(j.claim);statuses.put(id,result);
        // A diagnostic failure must not change the completed native receipt.

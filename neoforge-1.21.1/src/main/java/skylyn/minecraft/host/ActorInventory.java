@@ -85,6 +85,40 @@ final class ActorInventory {
    actor.setItemSlot(EquipmentSlot.MAINHAND,bow);actor.setGuaranteedDrop(EquipmentSlot.MAINHAND);
    return ItemStack.matches(actor.getMainHandItem(),bow);
  }
+ /** Restore a real equipped pick to the inventory-only mining backend before selection. */
+ boolean stowIronPick(SkyLynMod.Actor actor){
+   var hand=actor.getMainHandItem().copy();
+   if(!hand.is(net.minecraft.world.item.Items.IRON_PICKAXE))return true;
+   if(actor.isUsingItem())return false;
+   var initial=stage();var staged=stage();
+   if(!staged.addItem(hand.copy()).isEmpty()||!StorageExecution.same(initial,stage())||!ItemStack.matches(hand,actor.getMainHandItem()))return false;
+   commit(staged);if(!StorageExecution.same(staged,stage()))return false;
+   actor.setItemSlot(EquipmentSlot.MAINHAND,ItemStack.EMPTY);
+   return actor.getMainHandItem().isEmpty()&&StorageExecution.same(staged,stage());
+ }
+ /** Move the actual iron pick into MAINHAND. No cloned presentation stack.
+  * Only called at a safe settlement decision/task boundary. */
+ boolean equipIronPick(SkyLynMod.Actor actor){
+   if(actor.isUsingItem()||!actor.isAlive()||actor.isRemoved())return false;
+   var current=actor.getMainHandItem().copy();
+   if(current.is(net.minecraft.world.item.Items.IRON_PICKAXE)&&MiningSession.supportedTool(current))return true;
+   var initial=stage();var staged=stage();int slot=-1;
+   for(int i=0;i<staged.getContainerSize();i++){
+     var candidate=staged.getItem(i);
+     if(candidate.is(net.minecraft.world.item.Items.IRON_PICKAXE)&&MiningSession.supportedTool(candidate)
+        &&(slot<0||candidate.getMaxDamage()-candidate.getDamageValue()>staged.getItem(slot).getMaxDamage()-staged.getItem(slot).getDamageValue()))slot=i;
+   }
+   if(slot<0)return false;
+   var pick=staged.removeItem(slot,1);
+   if(!current.isEmpty()&&!staged.addItem(current.copy()).isEmpty())return false;
+   if(!StorageExecution.same(initial,stage())||!ItemStack.matches(current,actor.getMainHandItem()))return false;
+   var trace=TechChainTrace.capture(actor);
+   commit(staged);if(!StorageExecution.same(staged,stage()))return false;
+   actor.setItemSlot(EquipmentSlot.MAINHAND,pick);actor.setGuaranteedDrop(EquipmentSlot.MAINHAND);
+   boolean confirmed=ItemStack.matches(actor.getMainHandItem(),pick)&&StorageExecution.same(staged,stage());
+   if(confirmed)TechChainTrace.emit(actor,"EQUIP_IRON",trace,"source_slot",slot,"item","minecraft:iron_pickaxe");
+   return confirmed;
+ }
  boolean equipWeapon(SkyLynMod.Actor actor,int slot){
    if(slot<0||slot>=items.getContainerSize())return false;
    var staged=stage();var candidate=staged.getItem(slot);

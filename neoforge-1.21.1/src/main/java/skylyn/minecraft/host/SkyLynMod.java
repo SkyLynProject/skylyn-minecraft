@@ -243,7 +243,7 @@ public final class SkyLynMod {
          .executes(c->spawnSurvival(c.getSource(),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"count")))
          .then(Commands.argument("profile",com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c->{
            var profile=skylyn.minecraft.core.DelegationProfile.parse(com.mojang.brigadier.arguments.StringArgumentType.getString(c,"profile"));
-           if(profile.isEmpty()){c.getSource().sendFailure(Component.literal("Profile: full, production, food, logistics, exploration, guard"));return 0;}
+           if(profile.isEmpty()){c.getSource().sendFailure(Component.literal("Profile: full, production, food, logistics, exploration, guard, technology"));return 0;}
            return spawnSurvival(c.getSource(),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"count"),profile.get());
          }).then(Commands.argument("radius",com.mojang.brigadier.arguments.IntegerArgumentType.integer(24,96)).executes(c->{
            var profile=skylyn.minecraft.core.DelegationProfile.parse(com.mojang.brigadier.arguments.StringArgumentType.getString(c,"profile"));
@@ -732,6 +732,10 @@ public final class SkyLynMod {
  }
  private int spawnSurvival(net.minecraft.commands.CommandSourceStack source,int requested,skylyn.minecraft.core.DelegationProfile profile,int radius){
    if(settlement==null)return 0;
+   boolean tech=profile==skylyn.minecraft.core.DelegationProfile.TECHNOLOGY;
+   if(tech&&requested!=1){source.sendFailure(Component.literal("Technology delegation currently requires one Actor"));return 0;}
+   int food=tech&&TechChainTrace.enabled()&&source.getEntity()==null?Integer.getInteger("skylyn.research.techchain.initial_food",0):0;
+   if(food<0||food>64){source.sendFailure(Component.literal("Technology initial food must be 0..64"));return 0;}
    var l=source.getLevel();var origin=net.minecraft.core.BlockPos.containing(source.getPosition());
    int allowed=Math.min(requested,settlement.availableSlots()),spawned=0;
    var group=new SettlementSession.Group(l,profile,source.getEntity() instanceof net.minecraft.server.level.ServerPlayer player?player.getUUID():null);group.memoryAnchor=origin.immutable();group.workRadius=radius;
@@ -748,8 +752,10 @@ public final class SkyLynMod {
        a.moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,source.getRotation().y,0);a.setPersistenceRequired();
        if(!l.noCollision(a)||!l.getEntities(a,a.getBoundingBox().inflate(.15)).isEmpty()){a.discard();continue;}
        a.setCustomName(Component.literal("SkyLyn-"+a.getUUID().toString().substring(0,4)));
+       if(food>0&&!a.inventory().insert(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD,food)).isEmpty()){a.discard();continue;}
        if(!l.addFreshEntity(a)){a.discard();continue;}
        if(!settlement.grant(a,group)){a.discard();continue;}
+       if(tech)TechChainTrace.emit(a,"START",null,"group",group.id.toString(),"profile",profile.name(),"seed",l.getSeed(),"initial_food",food,"radius",radius);
        spawned++;break;
      }
    }
@@ -807,6 +813,7 @@ public final class SkyLynMod {
    }
    final Object moveIncarnation=new Object(); // transient identity, never NBT
    boolean autonomous=false;
+   boolean technologyDelegated=false; // transient, set only by live SettlementSession grant
    skylyn.minecraft.core.RecoveryRecord.Identity recoveryIdentity;
    skylyn.minecraft.core.RecoveryRecord.Checkpoint recoveryCheckpoint;
    net.minecraft.core.BlockPos worksite,chest; // session-local; never claim arbitrary existing containers

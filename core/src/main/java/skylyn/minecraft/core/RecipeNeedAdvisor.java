@@ -46,6 +46,22 @@ public final class RecipeNeedAdvisor {
    }
    map.replaceAll((k,v)->v.stream().sorted(Comparator.comparing(RuleCatalog.Recipe::id)).toList());byOutput=Map.copyOf(map);
   }
+  private Index(String revision,Map<String,List<RuleCatalog.Recipe>> recipes,Set<String> personal){
+   this.revision=revision;this.byOutput=Map.copyOf(recipes);this.personal=personal;
+  }
+  /** Only the explicit technology objective uses native raw-iron + coal recipes.
+   * Preserve original catalog revision and recipe references for Host revalidation. */
+  public Index technologyView(){
+   var recipes=new HashMap<>(byOutput);
+   for(String output:List.of("minecraft:stone_pickaxe","minecraft:furnace")){
+    var selected=byOutput.getOrDefault(output,List.of()).stream().map(TechnologyProgress::cobbleRecipe).flatMap(Optional::stream).toList();
+    if(selected.isEmpty())recipes.remove(output);else recipes.put(output,selected);
+   }
+   var heat=byOutput.getOrDefault("minecraft:iron_ingot",List.of()).stream()
+       .map(TechnologyProgress::coalIron).flatMap(Optional::stream).toList();
+   if(heat.isEmpty())recipes.remove("minecraft:iron_ingot");else recipes.put("minecraft:iron_ingot",heat);
+   return new Index(revision,recipes,personal);
+  }
   public String revision(){return revision;}
   public Set<String> outputs(){return byOutput.keySet();}
   /** Captured station compatibility only; does not assert recipe inputs or output. */

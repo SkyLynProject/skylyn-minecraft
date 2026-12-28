@@ -186,6 +186,7 @@ final class PickupSession implements AutoCloseable {
        var left=source.copy();left.shrink(moved);
        var planned=skylyn.minecraft.core.TransferEvidence.verify(sourceBefore,left.getCount(),before,countMatching(staged,offered),requested);
        if(planned.status()!=skylyn.minecraft.core.TransferEvidence.Status.CONFIRMED){terminal(j,CapabilityProcess.State.BLOCKED,"TRANSFER_PLAN_INCONSISTENT");continue;}
+       var techBefore=TechChainTrace.capture(j.actor);
        int observedSourceAfter,observedDestinationAfter;
        try{
          j.actor.inventory().commit(staged);
@@ -205,6 +206,9 @@ final class PickupSession implements AutoCloseable {
        var caps=budgets.get(j.actor.getUUID());if(caps!=null)caps.computeIfPresent(e.getUUID(),(k,n)->n<=moved?null:n-moved);
        emptyPolls.remove(j.actor.getUUID());confirmed.merge(j.actor.getUUID(),moved,Integer::sum);
        j.process.transfer(tick,e.getUUID(),moved);
+       TechChainTrace.emit(j.actor,"PICKUP",techBefore,"drop_id",e.getUUID().toString(),"item",TechChainTrace.item(offered),
+           "count",moved,"source_before",sourceBefore,"source_after",observedSourceAfter,
+           "destination_before",before,"destination_after",observedDestinationAfter);
        traceStoneTransfer(j,e,requested,moved,sourceBefore,observedSourceAfter,before,observedDestinationAfter);
        int remaining=j.remaining-moved;
        if(remaining==0){terminal(j,CapabilityProcess.State.OBSERVED,"COMPLETED");}

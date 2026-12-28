@@ -63,7 +63,12 @@ final class CraftBackend {
    }
    if(!skylyn.minecraft.core.InventoryTransition.matches(before,plainStock(staged),consumed,produced))return "STAGED_EFFECT_INCONSISTENT";
    if(!stillAuthorized.getAsBoolean()||!StorageExecution.same(initial,a.inventory().stage()))return "CRAFT_ADMISSION_CHANGED";
+   var trace=TechChainTrace.capture(a);
    a.inventory().commit(staged);
-   return skylyn.minecraft.core.InventoryTransition.matches(before,plainStock(a.inventory().stage()),consumed,produced)?"COMMITTED":"EFFECT_UNCONFIRMED";
+   boolean confirmed=StorageExecution.same(staged,a.inventory().stage())&&skylyn.minecraft.core.InventoryTransition.matches(before,plainStock(a.inventory().stage()),consumed,produced);
+   if(confirmed&&TechChainTrace.enabled())TechChainTrace.emit(a,"CRAFT",trace,"recipe",holder.id().toString(),"consumed",consumed,"produced",produced,
+       "station",p==null?null:TechChainTrace.site(p),"station_block",p==null?null:BuiltInRegistries.BLOCK.getKey(l.getBlockState(p).getBlock()).toString(),
+       "grid",grid.cells());
+   return confirmed?"COMMITTED":"EFFECT_UNCONFIRMED";
  }
 }
