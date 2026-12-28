@@ -9,16 +9,22 @@ public final class SupportMaterialAdvisor {
  private static final Map<String,Integer> COST=Map.of(
    DIRT,1,"minecraft:coarse_dirt",1,"minecraft:netherrack",2,COBBLE,4,
    "minecraft:cobbled_deepslate",5,"minecraft:end_stone",5);
- public static List<String> materials(){return COST.keySet().stream().sorted(Comparator.comparingInt((String k)->COST.get(k)).thenComparing(k->k)).toList();}
+ // The cost table is immutable. Keep its canonical order once rather than sorting
+ // the same six keys for every stock/deficit/retention query in the decision loop.
+ private static final List<String> MATERIALS=COST.keySet().stream()
+     .sorted(Comparator.comparingInt((String k)->COST.get(k)).thenComparing(k->k)).toList();
+ public static List<String> materials(){return MATERIALS;}
  public static int preference(String item){return COST.getOrDefault(item,Integer.MAX_VALUE);}
  public static int stock(Map<String,Integer> actual){
-   return (int)Math.min(Integer.MAX_VALUE,materials().stream().mapToLong(k->Math.max(0,actual.getOrDefault(k,0))).sum());
+   long total=0;
+   for(String key:MATERIALS)total+=Math.max(0,actual.getOrDefault(key,0));
+   return (int)Math.min(Integer.MAX_VALUE,total);
  }
  public static int deficit(Map<String,Integer> actual){return Math.max(0,PERSONAL_TARGET-stock(actual));}
  /** Retain a single aggregate support budget, not one stack of every material. */
  public static int retain(String item,Map<String,Integer> actual){
    int remaining=PERSONAL_TARGET;
-   for(String key:materials()){
+   for(String key:MATERIALS){
      int n=Math.min(remaining,Math.max(0,actual.getOrDefault(key,0)));
      if(key.equals(item))return n;
      remaining-=n;

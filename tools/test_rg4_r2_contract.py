@@ -40,10 +40,9 @@ class Tests(unittest.TestCase):
         self.assertIn("if(m!=null&&!TechnologyProgress.bypassFurnaceRecipeRetention(tech,m.goal(),key,safetyUse)){", keep)
         self.assertIn("if(!tech||safetyUse||!s.is(Items.COBBLESTONE))return keep;", keep)
         self.assertLess(keep.index("if(!tech||safetyUse"), keep.index("technologyStage("))
-        self.assertLess(keep.index("bypassFurnaceRecipeRetention"), keep.index("CraftBackend.plainStock("))
+        self.assertLess(keep.index("bypassFurnaceRecipeRetention"), keep.index("read.stock()"))
         self.assertIn("if(stage!=TechnologyProgress.Stage.FURNACE)return keep;", keep)
-        self.assertIn("if(stock==null)stock=CraftBackend.plainStock(inv);", keep)
-        self.assertIn("TechnologyProgress.furnaceRetention(true,stage,key,stock,false)", keep)
+        self.assertIn("TechnologyProgress.furnaceRetention(true,stage,key,read.stock(),false)", keep)
         self.assertIn("private static int safetySupportRetention(Worker w,net.minecraft.world.item.Item material){", self.host)
         self.assertIn("return ordinaryReserve(w,stack,inv,true);", self.host)
         support = self.host.split("private static int supportRetention(", 1)[1].split("private boolean supportLand(", 1)[0]

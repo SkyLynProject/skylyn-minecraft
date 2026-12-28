@@ -1600,40 +1600,63 @@ final class SettlementSession {
    if(stack.isEmpty()||!stack.getComponentsPatch().isEmpty()||stack.is(net.minecraft.tags.ItemTags.PICKAXES)||stack.is(net.minecraft.tags.ItemTags.SWORDS)||stack.getItem() instanceof net.minecraft.world.item.HoeItem||stack.getItem() instanceof net.minecraft.world.item.ArmorItem||stack.getItem() instanceof net.minecraft.world.item.ShieldItem||stack.is(Items.BOW)||stack.is(Items.CRAFTING_TABLE)||stack.is(Items.CHEST)||stack.is(Items.FURNACE)||stack.is(Items.TORCH))return null;
    return "general";
  }
+ /** Query-local read of one detached inventory. Only the plain stock projection is
+  * memoized; mission, tool, world, authority and category evidence remain live.
+  * Never store this in Worker or reuse it after changing inventory slots. */
+ private static final class ReserveRead {
+   final net.minecraft.world.SimpleContainer inv;
+   private Map<String,Integer> stock;
+   ReserveRead(net.minecraft.world.SimpleContainer inv){this(inv,null);}
+   ReserveRead(net.minecraft.world.SimpleContainer inv,Map<String,Integer> stock){this.inv=inv;this.stock=stock;}
+   Map<String,Integer> stock(){
+     if(stock==null)stock=CraftBackend.plainStock(inv);
+     return stock;
+   }
+ }
  /** L0 demand advice over local inventory and current capability. Vanilla trial recipe budgets, not universal rules. */
- private static int plannedKeep(Worker w,ItemStack s,net.minecraft.world.SimpleContainer inv,boolean safetyUse){
+ private static int plannedKeep(Worker w,ItemStack s,ReserveRead read,boolean safetyUse){
    var m=w.group.commitments.current(w.actor.getUUID()).orElse(null);
    boolean tech=technology(w);
    String key=item(s);
    int keep=0;
-   Map<String,Integer> stock=null;
    if(m!=null&&!TechnologyProgress.bypassFurnaceRecipeRetention(tech,m.goal(),key,safetyUse)){
-     stock=CraftBackend.plainStock(inv);
-     keep=w.localPlan!=null&&(w.localPlan.live(m.id(),w.level.getGameTime())||w.activePlanStep!=null&&w.localPlan.matches(m.id()))?w.localPlan.keep(key,count(stock,key)):0;
-     if(w.adviceKey!=null&&w.adviceKey.stock().equals(stock))
-       keep=Math.max(keep,w.advice.stream().filter(x->(x.status()==RecipeNeedAdvisor.Status.FOUND||x.status()==RecipeNeedAdvisor.Status.PARTIAL)&&x.root().goal().equals(m.goal().key())).mapToInt(x->x.heldRequired().getOrDefault(key,0)).max().orElse(0));
+     var plan=w.localPlan;
+     if(plan!=null&&(plan.live(m.id(),w.level.getGameTime())||w.activePlanStep!=null&&plan.matches(m.id())))
+       keep=plan.keep(key,count(read.stock(),key));
+     if(w.adviceKey!=null&&w.adviceKey.stock().equals(read.stock())){
+       String goalKey=m.goal().key();
+       keep=Math.max(keep,w.advice.stream().filter(x->(x.status()==RecipeNeedAdvisor.Status.FOUND||x.status()==RecipeNeedAdvisor.Status.PARTIAL)&&x.root().goal().equals(goalKey)).mapToInt(x->x.heldRequired().getOrDefault(key,0)).max().orElse(0));
+     }
    }
    // Do not inspect tools/stage for FULL/PRODUCTION, safety use, or unrelated material.
    if(!tech||safetyUse||!s.is(Items.COBBLESTONE))return keep;
    var stage=technologyStage(w);
    if(stage!=TechnologyProgress.Stage.FURNACE)return keep;
-   if(stock==null)stock=CraftBackend.plainStock(inv);
-   return Math.max(keep,TechnologyProgress.furnaceRetention(true,stage,key,stock,false));
+   return Math.max(keep,TechnologyProgress.furnaceRetention(true,stage,key,read.stock(),false));
  }
  private static Map<String,Integer> terrainFree(Worker w,net.minecraft.world.SimpleContainer inv){
-   var stock=CraftBackend.plainStock(inv);var free=new HashMap<String,Integer>();
+   return terrainFree(w,new ReserveRead(inv));
+ }
+ private static Map<String,Integer> terrainFree(Worker w,ReserveRead read){
+   var stock=read.stock();var free=new HashMap<String,Integer>();
    for(var key:SupportMaterialAdvisor.materials()){
      int held=count(stock,key);if(held==0)continue;
      var material=BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(key));
-     free.put(key,Math.max(0,held-ordinaryReserve(w,new ItemStack(material),inv)));
+     free.put(key,Math.max(0,held-ordinaryReserve(w,new ItemStack(material),read,false)));
    }
    return free;
  }
  private static int terrainDeficit(Worker w){return SupportMaterialAdvisor.deficit(terrainFree(w,w.actor.inventory().stage()));}
  private static int reserve(Worker w,ItemStack s,net.minecraft.world.SimpleContainer inv){
-   int ordinary=ordinaryReserve(w,s,inv);String key=item(s);
+   return reserve(w,s,new ReserveRead(inv));
+ }
+ private static int reserve(Worker w,ItemStack s,net.minecraft.world.SimpleContainer inv,Map<String,Integer> stock){
+   return reserve(w,s,new ReserveRead(inv,stock));
+ }
+ private static int reserve(Worker w,ItemStack s,ReserveRead read){
+   int ordinary=ordinaryReserve(w,s,read,false);String key=item(s);
    return productionTerrain(w)&&!w.group.cx0&&SupportMaterialAdvisor.supported(key)
-     ?ordinary==Integer.MAX_VALUE?ordinary:ordinary+SupportMaterialAdvisor.retain(key,terrainFree(w,inv)):ordinary;
+     ?ordinary==Integer.MAX_VALUE?ordinary:ordinary+SupportMaterialAdvisor.retain(key,terrainFree(w,read)):ordinary;
  }
  private static boolean betterMiningToolReady(Worker w,net.minecraft.world.SimpleContainer inv){
    var probe=Blocks.IRON_ORE.defaultBlockState();
@@ -1648,17 +1671,21 @@ final class SettlementSession {
     return ordinaryReserve(w,s,inv,false);
   }
   private static int ordinaryReserve(Worker w,ItemStack s,net.minecraft.world.SimpleContainer inv,boolean safetyUse){
+    return ordinaryReserve(w,s,new ReserveRead(inv),safetyUse);
+  }
+  private static int ordinaryReserve(Worker w,ItemStack s,ReserveRead read,boolean safetyUse){
+   var inv=read.inv;
    String role=category(w,s);if(role==null)return Integer.MAX_VALUE;
    if(shareablePick(s)){
      boolean better=s.is(Items.WOODEN_PICKAXE)&&betterMiningToolReady(w,inv);
-      return ToolAdvisor.basicPickRetention(better,plannedKeep(w,s,inv,safetyUse));
+      return ToolAdvisor.basicPickRetention(better,plannedKeep(w,s,read,safetyUse));
    }
    if(s.is(net.minecraft.tags.ItemTags.SAPLINGS)){
      long matching=w.group.forest.opportunities(w.level.getGameTime()).stream().filter(x->x.sapling().equals(item(s))).count();
      if(matching>0)return Math.min(4,(int)matching);
    }
-    if(s.is(Items.BUCKET)||s.is(Items.WATER_BUCKET))return Math.max(1,plannedKeep(w,s,inv,safetyUse));
-    if(s.is(Items.ARROW)&&w.actor.inventory().hasPlainBow(w.actor))return Math.max(8,plannedKeep(w,s,inv,safetyUse));
+    if(s.is(Items.BUCKET)||s.is(Items.WATER_BUCKET))return Math.max(1,plannedKeep(w,s,read,safetyUse));
+    if(s.is(Items.ARROW)&&w.actor.inventory().hasPlainBow(w.actor))return Math.max(8,plannedKeep(w,s,read,safetyUse));
    if(s.is(Items.WHEAT_SEEDS)){
      boolean cultivating=w.group.commitments.current(w.actor.getUUID()).filter(m->m.goal().purpose()==Purpose.CULTIVATE).isPresent();
      boolean sharedStore=w.group.warehouses.values().stream().anyMatch(wh->wh.category().equals("general"));
@@ -1666,7 +1693,7 @@ final class SettlementSession {
    }
    if(s.is(Items.WHEAT)){
      int need=(w.group.foodNeed+Math.max(1,w.group.memberCount)-1)/Math.max(1,w.group.memberCount);
-     return w.group.foodIndex==null?Math.min(16,count(CraftBackend.plainStock(inv),item(s))):Math.min(64,w.group.foodIndex.inputForEffect(item(s),w.group.foodEffects,need).orElse(0));
+     return w.group.foodIndex==null?Math.min(16,count(read.stock(),item(s))):Math.min(64,w.group.foodIndex.inputForEffect(item(s),w.group.foodEffects,need).orElse(0));
    }
    if(role.equals("food")){
      var f=FoodExecution.inspect(w.actor,0,s).orElseThrow();int other=0;
@@ -1675,7 +1702,7 @@ final class SettlementSession {
    }
    if(role.equals("materials")||role.equals("minerals")){
      // Concrete captured recipe inputs plus a single replacement-material buffer, never a universal stack floor.
-      int keep=plannedKeep(w,s,inv,safetyUse);
+      int keep=plannedKeep(w,s,read,safetyUse);
      if(role.equals("materials")&&(!hasPick(w)||!weapon(w)))keep=Math.max(keep,1);
      if(s.is(Items.COBBLESTONE)&&!ironOreTool(w))keep=Math.max(keep,1);
      {
@@ -1685,7 +1712,7 @@ final class SettlementSession {
      }
      return keep;
    }
-    return plannedKeep(w,s,inv,safetyUse);
+    return plannedKeep(w,s,read,safetyUse);
  }
  private static int nutrition(Worker w,String key){
    if(key==null)return 0;var id=net.minecraft.resources.ResourceLocation.tryParse(key);if(id==null||!BuiltInRegistries.ITEM.containsKey(id))return 0;
@@ -1707,7 +1734,7 @@ final class SettlementSession {
  private static Set<String> cargoRoles(Worker w,net.minecraft.world.SimpleContainer inv){
    var stock=CraftBackend.plainStock(inv);var roles=new HashSet<String>();var inspected=new HashSet<String>();
    for(int i=0;i<inv.getContainerSize();i++){var st=inv.getItem(i);if(st.isEmpty()||!inspected.add(item(st)))continue;String role=category(w,st);
-     if(role!=null&&!roles.contains(role)&&excess(count(stock,item(st)),reserve(w,st,inv),1)>0)roles.add(role);}
+     if(role!=null&&!roles.contains(role)&&excess(count(stock,item(st)),reserve(w,st,inv,stock),1)>0)roles.add(role);}
    return roles;
  }
  /** L1 goal publication: bounded shared-stock view. L2 does not invent new strategic goals. */
@@ -2229,7 +2256,7 @@ final class SettlementSession {
      var st=inv.getItem(i);
      if(!st.isEmpty()&&st.getComponentsPatch().isEmpty()&&storage.category().equals(category(w,st))
          &&WarehouseCapacityAdvisor.mayApproachForDeposit(store,storage.category(),item(st),
-            excess(count(stock,item(st)),reserve(w,st,inv),16),st.getMaxStackSize()))return true;
+            excess(count(stock,item(st)),reserve(w,st,inv,stock),16),st.getMaxStackSize()))return true;
    }
    return false;
  }
@@ -2257,14 +2284,15 @@ final class SettlementSession {
        stackUnits=actual.getCount();break;
      }
    }
-   return StrategicStockAdvisor.committedDelivery(count(CraftBackend.plainStock(inv),c.item()),reserve(w,st,inv),
+   var stock=CraftBackend.plainStock(inv);
+   return StrategicStockAdvisor.committedDelivery(count(stock,c.item()),reserve(w,st,inv,stock),
       Math.min(c.quantity(),stackUnits),cap.capacity().room(c.item(),st.getMaxStackSize()),true,cap.fresh()&&cap.available());
  }
  private boolean surplusFor(Worker w,String category){
    var inv=w.actor.inventory().stage();var stock=CraftBackend.plainStock(inv);
    for(int i=0;i<inv.getContainerSize();i++){
      var st=inv.getItem(i);
-     if(!st.isEmpty()&&st.getComponentsPatch().isEmpty()&&category.equals(category(w,st))&&count(stock,item(st))>reserve(w,st,inv))return true;
+     if(!st.isEmpty()&&st.getComponentsPatch().isEmpty()&&category.equals(category(w,st))&&count(stock,item(st))>reserve(w,st,inv,stock))return true;
    }
    return false;
  }
@@ -2313,7 +2341,7 @@ final class SettlementSession {
    if(goal.key().equals("SUPPLY:tools")){
      var inv=w.actor.inventory().stage();var actual=CraftBackend.plainStock(inv);
      boolean spare=false;
-     for(int i=0;i<inv.getContainerSize();i++){var st=inv.getItem(i);if(shareablePick(st)&&count(actual,item(st))>reserve(w,st,inv)){spare=true;break;}}
+     for(int i=0;i<inv.getContainerSize();i++){var st=inv.getItem(i);if(shareablePick(st)&&count(actual,item(st))>reserve(w,st,inv,actual)){spare=true;break;}}
      return spare&&w.warehouses.values().stream().anyMatch(wh->wh.category().equals("general")&&wh.pos().equals(dest)&&warehouseLive(w,wh)&&!playerUsing(w,wh)&&!w.group.relayLocks.locked(wh.store(),w.level.getGameTime()));
    }
    if(deliveryGoal(goal)||goal.purpose()==Purpose.INSPECT){
@@ -3476,7 +3504,7 @@ final class SettlementSession {
        for(var o:InfrastructureAdvisor.evaluate(List.of(c)))offer(out,w,o.kind(),o.target(),p,"minecraft:torch",1,o.benefit(),Math.sqrt(p.distSqr(a.blockPosition()))/8,null,null,true);
      }
    }
-   if(excess(count(stock,"minecraft:cobblestone"),reserve(w,new ItemStack(Items.COBBLESTONE),inv),1)>0){
+   if(excess(count(stock,"minecraft:cobblestone"),reserve(w,new ItemStack(Items.COBBLESTONE),inv,stock),1)>0){
      for(var e:w.group.traffic.entrySet()){
        var floor=e.getKey().below();if(farmNear(w,e.getKey(),0)||e.getKey().distSqr(a.blockPosition())>8||!land(w,floor)||!reach(w,floor,false))continue;
        var state=w.level.getBlockState(floor);
@@ -3510,7 +3538,7 @@ final class SettlementSession {
      for(var entry:storage.observed().entrySet()){
        int have=count(stock,entry.getKey());boolean food=storage.category().equals("food");
        var id=net.minecraft.resources.ResourceLocation.tryParse(entry.getKey());if(id==null||!BuiltInRegistries.ITEM.containsKey(id))continue;
-       var st=new ItemStack(BuiltInRegistries.ITEM.get(id));int demand=reserve(w,st,inv);
+       var st=new ItemStack(BuiltInRegistries.ITEM.get(id));int demand=reserve(w,st,inv,stock);
        int available=visibleStock(w,storage.store(),entry.getKey(),now);
        if(available>0&&ledger.free(claim(w,storage.pos()))){
          int offered=Math.min(16,available);
@@ -3549,7 +3577,7 @@ final class SettlementSession {
    for(int i=0;i<inv.getContainerSize();i++){
      var s=inv.getItem(i);if(s.isEmpty()||!s.getComponentsPatch().isEmpty()||!offeredDeposits.add(item(s)))continue;
      String type=category(w,s);if(type==null)continue;
-     int surplus=excess(count(stock,item(s)),reserve(w,s,inv),16);
+     int surplus=excess(count(stock,item(s)),reserve(w,s,inv,stock),16);
      if(surplus<=0)continue;
      var options=w.warehouses.values().stream().filter(storage->storage.pos().distSqr(a.blockPosition())<=100&&ledger.free(claim(w,storage.pos())))
        .map(storage->capacityStore(w,storage,now)).toList();
@@ -4298,8 +4326,9 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
  }
  private int withdrawalNeed(Worker w,Candidate c){
    var id=net.minecraft.resources.ResourceLocation.tryParse(c.item());if(id==null||!BuiltInRegistries.ITEM.containsKey(id))return 0;
-   var inv=w.actor.inventory().stage();var st=new ItemStack(BuiltInRegistries.ITEM.get(id));int d=reserve(w,st,inv);
-   return SettlementPolicy.withdrawalNeed(count(CraftBackend.plainStock(inv),c.item()),d,w.withdrawTarget);
+   var inv=w.actor.inventory().stage();var st=new ItemStack(BuiltInRegistries.ITEM.get(id));var stock=CraftBackend.plainStock(inv);
+   int d=reserve(w,st,inv,stock);
+   return SettlementPolicy.withdrawalNeed(count(stock,c.item()),d,w.withdrawTarget);
  }
  private static boolean farmNear(Worker w,BlockPos p,int radius){
    if(w.group.farm.owns(p))return true;if(radius==0)return false;for(var d:Direction.values())if(w.group.farm.owns(p.relative(d)))return true;return false;
@@ -8305,7 +8334,8 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    boolean take=c.offer().target().startsWith("take:");String type=c.offer().target().split(":",take?3:2)[take?1:0];var dest=w.warehouses.get(type);
    if(dest==null||w.group.relayLocks.locked(dest.store(),w.level.getGameTime())||playerUsing(w,dest)||!dest.pos().equals(c.pos())||!warehouseLive(w,dest)||StorageExecution.visible(w.actor,w.level,c.pos()).orElse(null)!=dest.identity())return "WAREHOUSE_STALE";
    var before=w.actor.inventory().stage();var local=w.actor.inventory().stage();var chestBefore=StorageExecution.snapshot(dest.identity());var chest=StorageExecution.snapshot(dest.identity());
-   int total=CraftBackend.plainStock(local).getOrDefault(c.item(),0);int sourceBefore=CraftBackend.plainStock(chestBefore).getOrDefault(c.item(),0);long now=w.level.getGameTime();
+   var localStock=CraftBackend.plainStock(local);
+   int total=localStock.getOrDefault(c.item(),0);int sourceBefore=CraftBackend.plainStock(chestBefore).getOrDefault(c.item(),0);long now=w.level.getGameTime();
    var stableDeposit=take?Optional.<WarehouseLedger.Dependency>empty():stableDonorNeed(w,c.item(),dest.category(),dest.store());
    var stableWithdrawal=w.group.stock.dependencyFor(w.stockClaim);
    if(take){
@@ -8324,7 +8354,7 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    for(int i=0;i<src.getContainerSize();i++){
      var s=src.getItem(i);if(s.isEmpty()||!item(s).equals(c.item())||!s.getComponentsPatch().isEmpty())continue;
      if(!take&&!Objects.equals(category(w,s),dest.category()))return "WAREHOUSE_CATEGORY_CHANGED";
-     int demand=reserve(w,s,local);int n=Math.min(s.getCount(),take?Math.min(w.stockClaim.quantity(),Math.min(c.quantity(),SettlementPolicy.withdrawalNeed(total,demand,w.withdrawTarget))):excess(total,demand,c.quantity()));if(n==0)return "NO_SURPLUS";
+     int demand=reserve(w,s,local,localStock);int n=Math.min(s.getCount(),take?Math.min(w.stockClaim.quantity(),Math.min(c.quantity(),SettlementPolicy.withdrawalNeed(total,demand,w.withdrawTarget))):excess(total,demand,c.quantity()));if(n==0)return "NO_SURPLUS";
      var shown=s.copyWithCount(1);var remainder=dst.addItem(s.copyWithCount(n));int moved=n-remainder.getCount();if(moved<=0){observeWarehouse(w,dest,chestBefore,now);return "WAREHOUSE_FULL";}
      s.shrink(moved);
      if(!warehouseLive(w,dest)||!StorageExecution.same(before,w.actor.inventory().stage())||!StorageExecution.same(chestBefore,StorageExecution.snapshot(dest.identity())))return "STALE_TRANSFER";
