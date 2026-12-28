@@ -26,6 +26,12 @@ public final class TreeWorkEvidence {
  public boolean canInspect(Cell target){
    return !topObserved&&confirmed.size()<MAX_STEM&&remaining().isEmpty()&&next().equals(target);
  }
+ /** A support column directly below a remaining log cannot use the usual
+  * side-facing vertical access geometry. Prefer an observed side base first. */
+ public boolean preferSideAccess(Cell from,Cell target){
+   return confirmed.contains(target)&&!removed.contains(target)&&target.y()>from.y()&&
+       from.x()==target.x()&&from.z()==target.z();
+ }
  public boolean tryClearance(Cell obstacle,Cell target){
    return confirmed.contains(target)&&!removed.contains(target)&&reserve(obstacle,target);
  }

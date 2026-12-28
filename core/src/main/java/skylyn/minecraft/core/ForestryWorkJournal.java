@@ -54,6 +54,21 @@ public final class ForestryWorkJournal {
  private void index(Work w){
   if(!w.unknown)nextTarget(w).ifPresent(target->nextBySite.computeIfAbsent(target.site(),k->new LinkedHashSet<>()).add(w.binding.project()));
  }
+ private Optional<Work> resumableWork(String team,Target observed,String item,long tick){
+  var candidates=nextBySite.getOrDefault(observed.site(),Set.of());
+  if(candidates.size()!=1)return Optional.empty();
+  var w=retained.get(candidates.iterator().next());
+  if(w==null)return Optional.empty();
+  var p=projects.ledger().get(w.binding.project()).orElseThrow();
+  return p.state()==ProjectLedger.State.PAUSED&&!w.unknown&&p.team().equals(team)&&w.item.equals(item)&&
+      tick>=w.detachedAt&&tick-w.detachedAt<=HANDOFF_WINDOW&&nextTarget(w).filter(observed::equals).isPresent()
+      ?Optional.of(w):Optional.empty();
+ }
+ /** Read-only ranking evidence for an exact observed remainder of productive work.
+  * Does not attach a worker, reserve a cell, renew observations or grant permission. */
+ public boolean productiveContinuation(String team,Target observed,String item,long tick){
+  return resumableWork(team,observed,item,tick).filter(w->!w.removed.isEmpty()).isPresent();
+ }
  /** Only caller-owned current task admission can establish a binding.
   * A changed/stale/ambiguous candidate is not silently adopted. */
  public Optional<Attachment> attach(UUID actor,UUID task,UUID mission,String team,Target observed,String item,long tick){
@@ -61,11 +76,9 @@ public final class ForestryWorkJournal {
   if(active.containsKey(actor)||tick<0)return Optional.empty();
   var candidates=nextBySite.getOrDefault(observed.site(),Set.of());
   if(!candidates.isEmpty()){
-   if(candidates.size()!=1)return Optional.empty();
-   var w=retained.get(candidates.iterator().next());
+   var w=resumableWork(team,observed,item,tick).orElse(null);
+   if(w==null)return Optional.empty();
    var p=projects.ledger().get(w.binding.project()).orElseThrow();
-   if(p.state()!=ProjectLedger.State.PAUSED||w.unknown||!p.team().equals(team)||!w.item.equals(item)||
-      tick<w.detachedAt||tick-w.detachedAt>HANDOFF_WINDOW||!nextTarget(w).filter(observed::equals).isPresent())return Optional.empty();
    unindex(w);projects.resume(p.id(),tick);var b=bind(p.id(),actor,task,mission,tick);
    w.binding=b;w.plan=projects.plan(actor).orElseThrow();active.put(actor,w);closed.remove(p.id());
    return Optional.of(new Attachment(b,true));

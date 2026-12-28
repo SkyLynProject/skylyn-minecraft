@@ -3528,6 +3528,11 @@ final class SettlementSession {
    var state=w.level.getBlockState(below);
    return (state.is(Blocks.DIRT)||state.is(Blocks.GRASS_BLOCK))&&sight(w,below,false)?24:0;
  }
+ private boolean forestryContinuation(Worker w,Seen seen,long now){
+   if(!seen.state().is(BlockTags.LOGS))return false;
+   return w.group.forestryProjects.productiveContinuation(w.group.id.toString().replace("-",""),
+       new ForestryWorkJournal.Target(resourceCell(seen.pos()),claim(w,seen.pos()),seen.state().toString()),seen.output(),now);
+ }
  private boolean treeCandidate(Worker w,BlockPos p){
    return targets(w).available(w.actor.getUUID(),LocalTargetClaims.Kind.TREE,treeFootprint(w,p),w.level.getGameTime());
  }
@@ -3599,9 +3604,14 @@ final class SettlementSession {
    int admittedResources=0;
    var resourceOrigin=a.blockPosition();
    var resourceMission=w.group.commitments.current(a.getUUID()).orElse(null);
+   var forestryContinuations=new HashSet<BlockPos>();
    var resourceCandidates=ResourceSelection.rank(queryResources(w,now),100,x->x.pos().distSqr(resourceOrigin),
      x->known(w,x.pos())&&capability.computeIfAbsent(x.state(),state->canMine(w,state)),
-     x->resourceMission!=null&&w.resourceProcess.related(resourceMission.id(),x.output(),resourceCell(x.pos()),now));
+     x->{
+       boolean continuation=forestryContinuation(w,x,now);
+       if(continuation)forestryContinuations.add(x.pos());
+       return continuation||resourceMission!=null&&w.resourceProcess.related(resourceMission.id(),x.output(),resourceCell(x.pos()),now);
+     });
    for(var ranked:WorkDirector.diversePrefix(resourceCandidates,x->x.fact().output(),64)){
      if(admittedResources>=30)break;
      var s=ranked.fact();
@@ -3621,7 +3631,7 @@ final class SettlementSession {
      if(log&&!treeCandidate(w,p)||!log&&MiningResources.mineral(s.state())!=null&&!mineralReady(w,p))continue;
      if(!fit.computeIfAbsent(s.output(),key->{var id=net.minecraft.resources.ResourceLocation.tryParse(key);return id!=null&&BuiltInRegistries.ITEM.containsKey(id)&&a.inventory().stage().addItem(new ItemStack(BuiltInRegistries.ITEM.get(id))).isEmpty();}))continue;
      int deficit=log?w.group.materialNeed:w.group.mineralNeed;
-     double val=log?50+treeStartBonus(w,p):s.output().equals("minecraft:diamond")?66:s.output().equals("minecraft:raw_iron")?49:s.output().equals("minecraft:cobblestone")||s.output().equals("minecraft:cobbled_deepslate")?39:42;
+     double val=log?50+(forestryContinuations.contains(p)?45:treeStartBonus(w,p)):s.output().equals("minecraft:diamond")?66:s.output().equals("minecraft:raw_iron")?49:s.output().equals("minecraft:cobblestone")||s.output().equals("minecraft:cobbled_deepslate")?39:42;
      if(!log&&MiningResources.mineral(s.state())!=null&&reach(w,p,false))val+=15;
      countsByOutput.merge(s.output(),1,Integer::sum);admittedResources++;
      offer(out,w,WorkDirector.Kind.ACQUIRE,p.toShortString(),p,s.output(),1,val+Math.min(15,deficit)+(ranked.related()?20:0),Math.sqrt(ranked.distanceSquared())/7,null,null,true);
@@ -5717,23 +5727,16 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    var directQuery=facility?new ReachAdvisor.Query(from,destination,query.eyeHeight(),3,excluded,List.copyOf(facilityEffects(w))):query;
    boolean mineral=w.selected!=null&&w.selected.offer().kind()==WorkDirector.Kind.ACQUIRE&&!mineTask(w.selected)&&!terrainTask(w.selected)
      &&known(w,target)&&MiningResources.mineral(w.level.getBlockState(target))!=null;
+   boolean sideFirst=!facility&&w.treeWork!=null&&w.treeWork.preferSideAccess(from,destination)
+     &&target.getY()+.5-(origin.getY()+query.eyeHeight())>query.reach();
+   if(sideFirst&&approachSupportBase(w,target,origin,tried,query))return true;
    for(var candidate:MinecraftKnowledge.reach(facility?ReachAdvisor.PLACEMENT:ReachAdvisor.DIRECT,directQuery).orElseThrow()){
      var q=pos(candidate.station());
      if((!facility||facilityWaypoint(w,q))&&(!mineral||mineralPose(w,q,target))&&walkStand(w,q)&&walkSight(w,q)&&move.destinationAvailable(w.actor,q)&&MoveSession.supported(origin,q)){
        if(startMove(w,q)){tried.add(q.immutable());reportReach(w,candidate);return true;}
      }
    }
-   if(!facility&&supportAuthorized(w)&&w.support==null&&target.getY()>origin.getY()){
-     int previews=0;
-     for(var candidate:MinecraftKnowledge.reach(ReachAdvisor.SUPPORT_BASE,query).orElseThrow()){
-       var q=pos(candidate.station());
-       if(tried.contains(q)||w.supportTried.contains(q)||!walkStand(w,q)||!walkSight(w,q)||!move.destinationAvailable(w.actor,q)||!MoveSession.supported(origin,q))continue;
-       if(previews++>=8)break;
-       if(!TemporarySupportSession.feasibleBase(w.actor,w.level,q,target,p->supportLand(w,p),
-          p->known(w,p)&&w.level.getBlockState(p).isAir()&&sight(w,p,true),item->supportRetention(w,item)))continue;
-       if(startMove(w,q)){tried.add(q.immutable());reportReach(w,candidate);report(w,"SUPPORT_BASE_APPROACH","base="+q.toShortString()+" target="+target.toShortString());return true;}
-     }
-   }
+   if(!facility&&!sideFirst&&approachSupportBase(w,target,origin,tried,query))return true;
    // A production/placement/transfer target may be outside direct local
    // reach. Reuse the existing bounded district leg under the same lease,
    // only for a specific admitted destination, not ordinary frontier travel.
@@ -5778,6 +5781,22 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
      }
    }
    report(w,"REACH_BLOCKED","target="+target.toShortString()+" reason=NO_ADMISSIBLE_OBSERVED_STATION tried="+tried.size());
+   return false;
+ }
+ /** Same native-checked support-base search, usable before ordinary direct
+  * approach when the worker is directly below a known remaining stem cell. */
+ private boolean approachSupportBase(Worker w,BlockPos target,BlockPos origin,Set<BlockPos> tried,ReachAdvisor.Query query){
+   if(supportAuthorized(w)&&w.support==null&&target.getY()>origin.getY()){
+     int previews=0;
+     for(var candidate:MinecraftKnowledge.reach(ReachAdvisor.SUPPORT_BASE,query).orElseThrow()){
+       var q=pos(candidate.station());
+       if(tried.contains(q)||w.supportTried.contains(q)||!walkStand(w,q)||!walkSight(w,q)||!move.destinationAvailable(w.actor,q)||!MoveSession.supported(origin,q))continue;
+       if(previews++>=8)break;
+       if(!TemporarySupportSession.feasibleBase(w.actor,w.level,q,target,p->supportLand(w,p),
+          p->known(w,p)&&w.level.getBlockState(p).isAir()&&sight(w,p,true),item->supportRetention(w,item)))continue;
+       if(startMove(w,q)){tried.add(q.immutable());reportReach(w,candidate);report(w,"SUPPORT_BASE_APPROACH","base="+q.toShortString()+" target="+target.toShortString());return true;}
+     }
+   }
    return false;
  }
  private void reportReach(Worker w,ReachAdvisor.Candidate c){
@@ -6454,7 +6473,11 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
      }
      if(!id(state).equals(w.selected.item())||!land(w,p)||!resourceSurfaceSafe(w,p))break;
      if(!tree.observe(resourceCell(p),TreeWorkEvidence.Observation.SAME_LOG))break;
-     w.stemStates.put(p.immutable(),state);w.group.forest.canopy(resourceCell(p),id(state),w.level.getGameTime());
+     w.stemStates.put(p.immutable(),state);long observedAt=w.level.getGameTime();
+     w.group.forest.canopy(resourceCell(p),id(state),observedAt);
+     // The exact newly observed log is also a regular resource fact. A later
+     // worker may reobserve it and resume the project through normal admission.
+     publishResource(w,new Seen(p.immutable(),state,id(state),observedAt,w.actor.getUUID(),w.interactionGeneration));
    }
    w.stemLength=tree.observed();w.stemRemaining.clear();
    for(var cell:tree.remaining())w.stemRemaining.add(pos(cell));
