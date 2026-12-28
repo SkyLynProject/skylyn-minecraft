@@ -105,6 +105,27 @@ public final class RecipeNeedAdvisor {
    }
    return Collections.unmodifiableMap(hints);
   }
+  /** Tool preparation for a homogeneous single-input recipe (e.g. furnace).
+   * A partial stack is not sufficient. A fully supplied alternative wins over
+   * blocked acquisition. Multi-group recipes are outside this narrow query. */
+  public boolean blockedSingleInput(String output,Map<String,Integer> stock,List<Source> sources,Set<String> blocked,boolean table){
+   var accessible=new HashMap<String,Long>();
+   stock.forEach((k,v)->accessible.put(k,(long)Math.max(0,v)));
+   var ids=new HashSet<String>();
+   for(var src:sources){
+    if(!ids.add(src.id()))return false; // ambiguous evidence is not a tool requirement
+    accessible.merge(src.item(),(long)src.count(),Long::sum);
+   }
+   boolean need=false;
+   for(var recipe:byOutput.getOrDefault(output,List.of())){
+    if(recipe.station().equals("furnace")||!table&&!personal.contains(recipe.id()))continue;
+    if(recipe.inputs().size()!=1)return false;
+    var in=recipe.inputs().get(0);
+    if(in.alternatives().stream().anyMatch(k->accessible.getOrDefault(k,0L)>=in.count()))return false;
+    if(in.alternatives().stream().anyMatch(blocked::contains))need=true;
+   }
+   return need;
+  }
   /** Immediate native recipe ingredient evidence, including a currently
    * unavailable station. This is only a relevance hint, never executable. */
   public Set<String> inputs(String output){
@@ -443,6 +464,18 @@ public final class RecipeNeedAdvisor {
    if(best==null||partial.steps().size()<best.steps().size())best=partial;
   }
   return best==null?full:new Advice(index.revision(),root,Status.PARTIAL,best.steps(),full.missing(),spent,best.heldRequired());
+ }
+ /** Absolute held-stock targets for genuinely missing ingredients. A local
+  * executable source remains preferable to a peer request; partial held
+  * inventory alone does not satisfy the captured dependency quantity. */
+ public static Map<String,Integer> missingMaterialTargets(Map<String,Integer> hints,Set<String> missing,Map<String,Integer> stock,List<Source> sources){
+  var local=new HashSet<String>();for(var src:sources)local.add(src.item());
+  var targets=new TreeMap<String,Integer>();
+  for(String key:missing){
+   int target=hints.getOrDefault(key,0);
+   if(target>stock.getOrDefault(key,0)&&!local.contains(key))targets.put(key,target);
+  }
+  return Collections.unmodifiableMap(targets);
  }
  /** All obtained candidates from the declared first-feasible-per-subquery scope.
   * A shared node budget covers full and partial searches; not exhaustive over recipes. */

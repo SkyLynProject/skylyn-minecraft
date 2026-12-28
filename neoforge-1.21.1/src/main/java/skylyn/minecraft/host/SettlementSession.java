@@ -2782,10 +2782,10 @@ final class SettlementSession {
      }
      if(g.purpose()==Purpose.FACILITY&&g.subject().equals("furnace")&&product!=null&&w.station!=null&&!supports(w,Blocks.STONE.defaultBlockState())){
        var inputs=index.inputs(product);
-       boolean materialPresent=inputs.stream().anyMatch(present::contains);
-       boolean blockedSource=!materialPresent&&w.group.resources.values().stream().anyMatch(r->inputs.contains(r.output())
-         &&w.level.getGameTime()>=r.at()&&w.level.getGameTime()-r.at()<=400&&inside(w,r.pos())&&!canMine(w,r.state()));
-       if(blockedSource)for(String tool:pickTargets(w,index,Blocks.STONE.defaultBlockState()))
+       var blockedInputs=new HashSet<String>();
+       for(var r:w.group.resources.values())if(inputs.contains(r.output())
+         &&w.level.getGameTime()>=r.at()&&w.level.getGameTime()-r.at()<=400&&inside(w,r.pos())&&!canMine(w,r.state()))blockedInputs.add(r.output());
+       if(index.blockedSingleInput(product,stock,sources,blockedInputs,true))for(String tool:pickTargets(w,index,Blocks.STONE.defaultBlockState()))
          if(count(stock,tool)<1)roots.add(new RecipeNeedAdvisor.Root(g.key(),tool,1,g.priority()-1));
      }
      if(g.purpose()==Purpose.EQUIP&&g.subject().equals("weapon")&&!weapon(w)){
@@ -2939,7 +2939,7 @@ final class SettlementSession {
      var missing=new TreeMap<String,Integer>();var present=new HashSet<>(stock.keySet());for(var source:sources)present.add(source.item());
      for(var advice:w.advice)if(roots.contains(advice.root())&&advice.root().goal().equals(mission.goal().key())&&advice.status()==RecipeNeedAdvisor.Status.NO_PLAN){
        var hints=index.dependencyHints(advice.root().item(),advice.root().count(),present,w.station!=null,furnace);
-       for(var keyMissing:advice.missing())if(hints.containsKey(keyMissing)&&!present.contains(keyMissing))missing.merge(keyMissing,hints.get(keyMissing),Math::max);
+       RecipeNeedAdvisor.missingMaterialTargets(hints,advice.missing(),stock,sources).forEach((item,target)->missing.merge(item,target,Math::max));
      }
      if(w.intent!=null&&w.intent.mission().equals(mission.id()))w.intent.replaceConditions("recipe_input:",missing,stock,now);
      requestMaterial(w,mission,missing,stock);
