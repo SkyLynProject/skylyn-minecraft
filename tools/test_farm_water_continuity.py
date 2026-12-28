@@ -34,7 +34,8 @@ class FarmWaterContinuityContractTest(unittest.TestCase):
             "boolean naturalWater=g.water.entrySet().stream().anyMatch(e->now>=e.getValue()&&now-e.getValue()<=1200);",
             self.settlement,
         )
-        self.assertIn('if(!waterNear(w,crop))return "WATER_REQUIRED";', self.settlement)
+        self.assertIn('if(!hydration.test(crop))return "WATER_REQUIRED";', self.settlement)
+        self.assertIn('return soilRejection(w,crop,requireReach,clearGrass,p->waterNear(w,p));', self.settlement)
         self.assertIn(
             "if(w.group.farm.planted()>=w.group.desiredPlots||w.group.farm.snapshot().size()>=w.group.desiredPlots)return;",
             self.settlement,

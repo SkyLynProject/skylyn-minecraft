@@ -21,6 +21,13 @@ public final class FoodSecurityAdvisor {
    if(personalDeficit<0||members<1)throw new IllegalArgumentException();
    return base+(int)Math.min(24L,2L*personalDeficit/members);
  }
+ /** Severe personal hunger with no held food and no recent edible-source notice
+  * merits food-focused survey before routine supply scouting. Only advice;
+  * existing profile, frontier, mission and native safety gates still apply. */
+ public static boolean urgentSurveyFood(int hunger,int groupDeficit,java.util.function.BooleanSupplier recentSource,
+                                        java.util.function.IntSupplier heldNutrition){
+   return hunger<=7&&groupDeficit>0&&!recentSource.getAsBoolean()&&heldNutrition.getAsInt()==0;
+ }
  public record Soil(String id,boolean natural,boolean observedWater,boolean light,boolean clear,boolean protectedLand,boolean traveled,boolean adjacentFacility,int nearbyPlots,double distance){
   public Soil{Objects.requireNonNull(id);if(nearbyPlots<0||distance<0||!Double.isFinite(distance))throw new IllegalArgumentException();}
  }
