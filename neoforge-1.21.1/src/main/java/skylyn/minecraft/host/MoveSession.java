@@ -359,8 +359,14 @@ final class MoveSession implements AutoCloseable {
  private boolean start(SkyLynMod.Actor actor,ServerLevel level,BlockPos target,UUID ignoredThreat){return createJob(actor,level,target,ignoredThreat,null)!=null;}
  /** Start only when no other movement owns this actor. Opaque handle prevents cancelling replacement jobs. */
  record DropApproach(Object handle,BlockPos station){}
+  private static boolean dropVisibleFrom(ServerLevel level,BlockPos stand,SkyLynMod.Actor actor,net.minecraft.world.entity.item.ItemEntity drop){
+    var eye=new Vec3(stand.getX()+.5,stand.getY()+actor.getEyeHeight(),stand.getZ()+.5);
+    var hit=level.clip(new net.minecraft.world.level.ClipContext(eye,drop.getEyePosition(),net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,actor));
+    return hit.getType()==net.minecraft.world.phys.HitResult.Type.MISS;
+  }
  Optional<DropApproach> approachDrop(SkyLynMod.Actor actor,net.minecraft.world.entity.item.ItemEntity drop,java.util.function.Predicate<BlockPos> admissibleStation){
-   if(active(actor)||!(actor.level() instanceof ServerLevel level)||drop.level()!=level||!drop.isAlive()||!actor.hasLineOfSight(drop)||actor.distanceToSqr(drop)>64)return Optional.empty();
+    if(active(actor)||!(actor.level() instanceof ServerLevel level)||drop.level()!=level||!drop.isAlive()||actor.distanceToSqr(drop)>64)return Optional.empty();
+    var currentVisible=actor.hasLineOfSight(drop);
    var threats=observeHostiles(level,actor,null);if(threats.saturated())return Optional.empty();
    var sources=threatSources(threats.hostiles(),actor);
    var stands=new ArrayList<BlockPos>();
@@ -368,7 +374,11 @@ final class MoveSession implements AutoCloseable {
      var q=drop.blockPosition().offset(dx,dy,dz);
      double x=q.getX()+.5-drop.getX(),y=q.getY()-drop.getY(),z=q.getZ()+.5-drop.getZ();
      if(x*x+y*y+z*z>2.25||q.equals(actor.blockPosition())||!admissibleStation.test(q)
-         ||!destinationAvailable(actor,q)||!supported(actor.blockPosition(),q)||!stand(level,q)||!visibleCell(actor,level,q)||!outsideThreats(q,sources))continue;
+          ||!destinationAvailable(actor,q)||!supported(actor.blockPosition(),q)||!stand(level,q)||!outsideThreats(q,sources))continue;
+      // R2: a recovery drop that is observed but not currently visible may use a legal
+      // reachable nearby stand that genuinely sees it. No range/LOS/navigation rule is removed.
+      if(currentVisible&&!visibleCell(actor,level,q))continue;
+      if(!dropVisibleFrom(level,q,actor,drop))continue;
      stands.add(q);
    }
    // Prefer poses with pickup margin, not just the nearest grid cell:
@@ -390,8 +400,8 @@ final class MoveSession implements AutoCloseable {
    }
    intermediate.sort(Comparator.comparingDouble((BlockPos q)->Vec3.atBottomCenterOf(q).distanceToSqr(drop.position())+0.08*origin.distSqr(q))
      .thenComparingLong(BlockPos::asLong));
-   for(var best:intermediate.stream().limit(48).filter(q->admissibleStation.test(q)&&destinationAvailable(actor,q)
-       &&supported(origin,q)&&stand(level,q)&&visibleCell(actor,level,q)&&outsideThreats(q,sources)).limit(4).toList())if(start(actor,level,best,null)){
+    if(currentVisible)for(var best:intermediate.stream().limit(48).filter(q->admissibleStation.test(q)&&destinationAvailable(actor,q)
+        &&supported(origin,q)&&stand(level,q)&&visibleCell(actor,level,q)&&dropVisibleFrom(level,q,actor,drop)&&outsideThreats(q,sources)).limit(4).toList())if(start(actor,level,best,null)){
      SkyLynMod.LOG.info("SKYLYN_PICKUP_APPROACH actor="+actor.getUUID()+" drop="+drop.getUUID()+" method=visible_intermediate station="+best.toShortString());
      return Optional.of(new DropApproach(jobs.get(actor.getUUID()),best.immutable()));
    }

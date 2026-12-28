@@ -35,13 +35,19 @@ def read_records(path):
 
 def read_work(path):
     """Read native work/fixture/probe lines from server.log (all bound by hash)."""
-    out = {"fixture": [], "missions": [], "mine_plan": [], "mine_term": [], "mine_gates": [], "return_checks": [], "probe_seen": False, "probe_lines": []}
+    out = {"fixture": [], "controlled_fixture": [], "missions": [], "mine_plan": [], "mine_term": [], "mine_gates": [], "return_checks": [], "probe_seen": False, "probe_lines": []}
     ev = re.compile(r"event=([A-Z_0-9]+)"); tick = re.compile(r"tick=(\d+)")
     with path.open(encoding="utf-8", errors="replace") as f:
         for line_no, line in enumerate(f, 1):
             if "SKYLYN_RG4_FIXTURE " in line:
                 m = re.search(r"SKYLYN_RG4_FIXTURE actor=([0-9a-f-]+) table=(-?\d+), (-?\d+), (-?\d+) bread=(\d+) stone_pickaxe=(\d+) cobblestone=(\d+)", line)
-                if m: out["fixture"].append({"actor": m.group(1), "table": [int(m.group(2)), int(m.group(3)), int(m.group(4))], "bread": int(m.group(5)), "stone_pickaxe": int(m.group(6)), "cobblestone": int(m.group(7)), "line": line_no})
+                if m:
+                    so = re.search(r"stone_outcrop=(\d+)", line)
+                    out["fixture"].append({"actor": m.group(1), "table": [int(m.group(2)), int(m.group(3)), int(m.group(4))], "bread": int(m.group(5)), "stone_pickaxe": int(m.group(6)), "cobblestone": int(m.group(7)), "stone_outcrop": int(so.group(1)) if so else 0, "line": line_no})
+            if "SKYLYN_RG4_FIXTURE_CONTROLLED " in line:
+                kind = re.search(r"kind=([^ ]+)", line); blocks = re.search(r"blocks=(\d+)", line)
+                nd = re.search(r"natural_discovery=(true|false)", line); src = re.search(r"source=([^ ]+)", line)
+                if kind: out["controlled_fixture"].append({"kind": kind.group(1), "blocks": int(blocks.group(1)) if blocks else 0, "natural_discovery": nd.group(1) if nd else None, "source": src.group(1) if src else None, "line": line_no})
             if PROBE_MARKER in line:
                 if "say RG4_R1F_FURNACE_PRESENT" not in line:
                     out["probe_seen"] = True; out["probe_lines"].append({"line": line_no, "text": line.strip()[-300:]})
@@ -153,6 +159,7 @@ def analyze(records, work):
             if event == "PLACE":
                 k = e["item"]; pos = point(e["site"])
                 require(e["block_before"] in (AIR, key("cave_air"), key("void_air")) and e["block_after"] == k, "placement not confirmed")
+                require(e.get("placement_role") in (None, "TEMPORARY_SUPPORT", "TERRAIN_GAP", "RETURN_GAP"), "unknown placement role")
                 delta(b, a, {k: -1}); placed[pos] = k
                 if k == FURNACE:
                     furnace_placed = {"tick": w, "line": e["_line"], "site": list(pos)}; mark("furnace_placed", e)
@@ -163,6 +170,8 @@ def analyze(records, work):
     missing = []
     fixtures = work.get("fixture") or []
     if not (fixtures and fixtures[0]["actor"] == actor and fixtures[0]["bread"] == 32 and fixtures[0]["stone_pickaxe"] == 1 and fixtures[0]["cobblestone"] == 2): missing.append("fixture_initialization")
+    controlled = [c for c in work.get("controlled_fixture", []) if c.get("kind") == "stone_outcrop" and c.get("blocks", 0) >= 8 and c.get("natural_discovery") == "false"]
+    if not (fixtures and fixtures[0].get("stone_outcrop", 0) >= 8 and controlled): missing.append("controlled_stone_outcrop_fixture")
     missions = [m for m in work.get("missions", []) if start_tick is not None and start_tick <= m["tick"] <= end]
     if not missions: missing.append("furnace_mission_assigned")
     if stone_breaks == 0: missing.append("native_stone_break")
@@ -204,6 +213,8 @@ def replay_result(out):
         if not ok: issues.append(msg)
     check(plan.get("seed") == SEED and plan.get("ticks") == MAX_TICKS and plan.get("initial_food") == FOOD and plan.get("work_radius") == RADIUS and plan.get("profile") == "technology" and plan.get("screen") == "RG4_A_R1F_STONE_PICK_TO_FURNACE", "plan constants differ")
     check(plan.get("receipt_sha256") == digest(out / "build-receipt.json") and receipt.get("jar_sha256") == plan.get("jar_sha256") and receipt.get("source_before") == receipt.get("source_after") == plan.get("source") and receipt.get("inputs_before") == receipt.get("inputs_after") == plan.get("inputs") and receipt.get("rebuilt") is True and all(receipt.get(k) == "PASS" for k in ("core", "python", "host_build", "jar")), "receipt binding invalid")
+    plan_outcrop = (plan.get("fixture") or {}).get("stone_outcrop") or {}
+    check(plan_outcrop.get("controlled") is True and isinstance(plan_outcrop.get("blocks"), int) and plan_outcrop.get("blocks") >= 8, "plan controlled stone outcrop fixture missing")
     for name, field in (("server.log", "server_log_sha256"), ("measurement.log", "measurement_log_sha256"), ("console-commands.jsonl", "console_sha256")):
         check((out / name).is_file() and digest(out / name) == meta.get(field), "raw hash mismatch: " + name)
     with (out / "measurement.log").open("rb") as m, (out / "server.log").open("rb") as raw:

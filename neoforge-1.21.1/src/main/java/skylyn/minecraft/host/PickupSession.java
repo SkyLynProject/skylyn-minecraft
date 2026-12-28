@@ -243,7 +243,10 @@ final class PickupSession implements AutoCloseable {
        if(j.actor.distanceToSqr(e)>=64){stoneCheck(j,e.getUUID(),"OUT_OF_RANGE_APPROACH");continue;}
        if(!permitted(j,e)){stoneCheck(j,e.getUUID(),"SCOPE_DENIED");continue;}
        if(scanned++>=32){stoneCheck(j,null,"APPROACH_SCAN_LIMIT");break;}
-       if(!j.actor.hasLineOfSight(e)){stoneCheck(j,e.getUUID(),"LINE_OF_SIGHT");continue;}
+        // R2: a scoped recovery drop observed from native mining may be approached at a
+        // legal reachable stand; actual pickup still requires range and line of sight.
+        boolean scopedRecovery=budgets.containsKey(j.actor.getUUID())&&allowedQuantity(j,e)>0;
+        if(!j.actor.hasLineOfSight(e)&&!scopedRecovery){stoneCheck(j,e.getUUID(),"LINE_OF_SIGHT");continue;}
        if(!unrestricted(e)){stoneCheck(j,e.getUUID(),"OWNER_RESTRICTED");continue;}
        candidates.add(e);
      }

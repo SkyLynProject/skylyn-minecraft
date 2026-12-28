@@ -32,8 +32,9 @@ def launch_plan(a):
     require(not any(os.environ.get(k) for k in ("JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS")), "clean Java options required")
     java = shutil.which(a.java); require(java is not None, "Java not available")
     plan = ps.preflight(a.template, a.output, SEED, MAX_TICKS, 4, a.port, 1, actor_counts="1", world_spawn=True)
-    plan.update({"work_radius": RADIUS, "profile": "technology", "initial_food": FOOD, "screen": "RG4_A_R1F_STONE_PICK_TO_FURNACE",
-                 "fixture": {"stone_pickaxe": 1, "cobblestone": 2, "crafting_table": "real_placed", "furnace_coal_iron": "none"},
+    plan.update({"work_radius": RADIUS, "profile": "technology", "initial_food": FOOD, "screen": "RG4_A_R1F_STONE_PICK_TO_FURNACE", "batch": "RG4-A-R2",
+                 "fixture": {"stone_pickaxe": 1, "cobblestone": 2, "crafting_table": "real_placed", "furnace_coal_iron": "none",
+                             "stone_outcrop": {"controlled": True, "material": "minecraft:stone", "blocks": 12, "source": "initialization_fixture", "natural_discovery": False}},
                  "source": identity, "inputs": inputs, "receipt_sha256": digest(a.receipt), "jar_sha256": digest(jar), "jar": str(jar),
                  "java": str(pathlib.Path(java).resolve()), "java_sha256": digest(pathlib.Path(java).resolve()),
                  "java_version": subprocess.run([java, "-version"], capture_output=True, text=True, check=True).stderr,
@@ -43,8 +44,9 @@ def run(a, plan, jar):
     out = a.output.resolve(); out.mkdir(parents=True, exist_ok=False); save(out / "plan.json", plan)
     shutil.copyfile(a.receipt, out / "build-receipt.json")
     folder = out / "server"; settings = ps.create_fixture(plan, folder, jar); save(out / "fixture-fingerprint.json", settings)
-    cmd = [plan["java"], "-Dskylyn.research.snapshot=true", "-Dskylyn.research.techchain=true", f"-Dskylyn.research.techchain.initial_food={FOOD}", "-Dskylyn.research.rg4.furnacefixture=true", "@user_jvm_args.txt", "@" + plan["native"], "nogui"]
-    save(out / "launch.json", {"argv": cmd, "cwd": str(folder), "jar_sha256": digest(jar), "fixture_property": "skylyn.research.rg4.furnacefixture=true"})
+    fixture_properties = ["skylyn.research.rg4.furnacefixture=true", "skylyn.research.rg4.stoneoutcrop=true"]
+    cmd = [plan["java"], "-Dskylyn.research.snapshot=true", "-Dskylyn.research.techchain=true", f"-Dskylyn.research.techchain.initial_food={FOOD}"] + ["-D" + p for p in fixture_properties] + ["@user_jvm_args.txt", "@" + plan["native"], "nogui"]
+    save(out / "launch.json", {"argv": cmd, "cwd": str(folder), "jar_sha256": digest(jar), "fixture_property": fixture_properties[0], "fixture_properties": fixture_properties})
     proc = subprocess.Popen(cmd, cwd=folder, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace", bufsize=1)
     q = queue.Queue()
     def pump():

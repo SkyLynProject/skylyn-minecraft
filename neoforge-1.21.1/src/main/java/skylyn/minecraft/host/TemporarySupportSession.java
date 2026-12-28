@@ -142,6 +142,7 @@ final class TemporarySupportSession {
    }
    if(!found||!StorageExecution.same(initial,actor.inventory().stage())||!material.canSurvive(level,p)||!reserve(level,p,actor.getUUID()))return "SUPPORT_INPUT_OR_CLAIM";
    var original=level.getBlockState(p);var floor=level.getBlockState(p.below());
+   var rg4Before=TechChainTrace.capture(actor);
    PlacementInteraction.NativeResult result;
    try{result=new RestrictedActorPlacement(actor,level,p,material,original,floor,initial,staged,
      ()->known(level,p)&&known(level,p.below()),()->placementAuthority(p),
@@ -150,6 +151,10 @@ final class TemporarySupportSession {
    if(result.status()==PlacementInteraction.NativeStatus.APPLIED&&known(level,p)&&level.getBlockState(p).equals(material)
        &&StorageExecution.same(staged,actor.inventory().stage())){
      placed.addLast(new Placed(p.immutable(),material));confirmedPlaced.add(p.immutable());
+     if(TechChainTrace.enabled())TechChainTrace.emit(actor,"PLACE",rg4Before,"site",TechChainTrace.site(p),
+       "item",materialKey(),"block_before",net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(original.getBlock()).toString(),
+       "block_after",net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(p).getBlock()).toString(),
+       "placement_role","TEMPORARY_SUPPORT","support_id",id.toString());
      SkyLynMod.LOG.info("SKYLYN_SUPPORT actor="+actor.getUUID()+" event=PLACED pos="+p.toShortString()+" item="+materialKey()+" support_id="+id+" world="+level.dimension().location());
      if(authority.getAsBoolean())actor.present(ActionPresentation.PLACE,new ItemStack(materialItem),p,12,true);return "PLACED";
    }

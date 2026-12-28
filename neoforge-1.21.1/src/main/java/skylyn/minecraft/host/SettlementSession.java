@@ -1602,12 +1602,18 @@ final class SettlementSession {
  }
  /** L0 demand advice over local inventory and current capability. Vanilla trial recipe budgets, not universal rules. */
  private static int plannedKeep(Worker w,ItemStack s,net.minecraft.world.SimpleContainer inv){
-   var m=w.group.commitments.current(w.actor.getUUID()).orElse(null);if(m==null)return 0;
-   var stock=CraftBackend.plainStock(inv);
-   int keep=w.localPlan!=null&&(w.localPlan.live(m.id(),w.level.getGameTime())||w.activePlanStep!=null&&w.localPlan.matches(m.id()))?w.localPlan.keep(item(s),count(stock,item(s))):0;
-   if(w.adviceKey!=null&&w.adviceKey.stock().equals(stock))
-     keep=Math.max(keep,w.advice.stream().filter(x->(x.status()==RecipeNeedAdvisor.Status.FOUND||x.status()==RecipeNeedAdvisor.Status.PARTIAL)&&x.root().goal().equals(m.goal().key())).mapToInt(x->x.heldRequired().getOrDefault(item(s),0)).max().orElse(0));
-   return keep;
+    return plannedKeep(w,s,inv,false);
+  }
+  private static int plannedKeep(Worker w,ItemStack s,net.minecraft.world.SimpleContainer inv,boolean safetyUse){
+    var m=w.group.commitments.current(w.actor.getUUID()).orElse(null);
+    var stock=CraftBackend.plainStock(inv);
+    int keep=0;
+    if(m!=null){
+      keep=w.localPlan!=null&&(w.localPlan.live(m.id(),w.level.getGameTime())||w.activePlanStep!=null&&w.localPlan.matches(m.id()))?w.localPlan.keep(item(s),count(stock,item(s))):0;
+      if(w.adviceKey!=null&&w.adviceKey.stock().equals(stock))
+        keep=Math.max(keep,w.advice.stream().filter(x->(x.status()==RecipeNeedAdvisor.Status.FOUND||x.status()==RecipeNeedAdvisor.Status.PARTIAL)&&x.root().goal().equals(m.goal().key())).mapToInt(x->x.heldRequired().getOrDefault(item(s),0)).max().orElse(0));
+    }
+    return Math.max(keep,TechnologyProgress.furnaceRetention(technology(w),technologyStage(w),item(s),stock,safetyUse));
  }
  private static Map<String,Integer> terrainFree(Worker w,net.minecraft.world.SimpleContainer inv){
    var stock=CraftBackend.plainStock(inv);var free=new HashMap<String,Integer>();
@@ -1634,17 +1640,20 @@ final class SettlementSession {
    return false;
  }
  private static int ordinaryReserve(Worker w,ItemStack s,net.minecraft.world.SimpleContainer inv){
+    return ordinaryReserve(w,s,inv,false);
+  }
+  private static int ordinaryReserve(Worker w,ItemStack s,net.minecraft.world.SimpleContainer inv,boolean safetyUse){
    String role=category(w,s);if(role==null)return Integer.MAX_VALUE;
    if(shareablePick(s)){
      boolean better=s.is(Items.WOODEN_PICKAXE)&&betterMiningToolReady(w,inv);
-     return ToolAdvisor.basicPickRetention(better,plannedKeep(w,s,inv));
+      return ToolAdvisor.basicPickRetention(better,plannedKeep(w,s,inv,safetyUse));
    }
    if(s.is(net.minecraft.tags.ItemTags.SAPLINGS)){
      long matching=w.group.forest.opportunities(w.level.getGameTime()).stream().filter(x->x.sapling().equals(item(s))).count();
      if(matching>0)return Math.min(4,(int)matching);
    }
-   if(s.is(Items.BUCKET)||s.is(Items.WATER_BUCKET))return Math.max(1,plannedKeep(w,s,inv));
-   if(s.is(Items.ARROW)&&w.actor.inventory().hasPlainBow(w.actor))return Math.max(8,plannedKeep(w,s,inv));
+    if(s.is(Items.BUCKET)||s.is(Items.WATER_BUCKET))return Math.max(1,plannedKeep(w,s,inv,safetyUse));
+    if(s.is(Items.ARROW)&&w.actor.inventory().hasPlainBow(w.actor))return Math.max(8,plannedKeep(w,s,inv,safetyUse));
    if(s.is(Items.WHEAT_SEEDS)){
      boolean cultivating=w.group.commitments.current(w.actor.getUUID()).filter(m->m.goal().purpose()==Purpose.CULTIVATE).isPresent();
      boolean sharedStore=w.group.warehouses.values().stream().anyMatch(wh->wh.category().equals("general"));
@@ -1661,7 +1670,7 @@ final class SettlementSession {
    }
    if(role.equals("materials")||role.equals("minerals")){
      // Concrete captured recipe inputs plus a single replacement-material buffer, never a universal stack floor.
-     int keep=plannedKeep(w,s,inv);
+      int keep=plannedKeep(w,s,inv,safetyUse);
      if(role.equals("materials")&&(!hasPick(w)||!weapon(w)))keep=Math.max(keep,1);
      if(s.is(Items.COBBLESTONE)&&!ironOreTool(w))keep=Math.max(keep,1);
      {
@@ -1671,7 +1680,7 @@ final class SettlementSession {
      }
      return keep;
    }
-   return plannedKeep(w,s,inv);
+    return plannedKeep(w,s,inv,safetyUse);
  }
  private static int nutrition(Worker w,String key){
    if(key==null)return 0;var id=net.minecraft.resources.ResourceLocation.tryParse(key);if(id==null||!BuiltInRegistries.ITEM.containsKey(id))return 0;
@@ -2497,9 +2506,14 @@ final class SettlementSession {
    if(item==null||tableGoal(goal)||(item.equals("minecraft:furnace")?w.decisionFurnaces:w.decisionChests)<1)return true;
    return !PreparationContinuity.obsoleteFacilityStep(c.offer().kind(),districtTrip(c),c.offer().target().startsWith("base-return:"));
  }
+  private boolean furnaceMaterialFocus(Worker w,Goal g,Candidate c,Option o){
+    return TechnologyProgress.furnaceMaterialAllowed(technology(w),g,technologyStage(w),o.kind(),c.item(),o.role(),
+      CraftBackend.plainStock(w.actor.inventory().stage()));
+  }
  private boolean allowed(Worker w,Goal g,Candidate c,Option o){
    if(directedTrip(c)&&!leadAllowed(w,leadIdentity(c),c.pos(),expedition(c)))return false;
    if(!safety(o)&&(!intentAllows(w,g,c)||!facilityPreparationAllowed(w,g,c)))return false;
+    if(!safety(o)&&!furnaceMaterialFocus(w,g,c,o))return false;
    if(w.group.cx4&&g.purpose()==Purpose.DELIVER&&!hasDepositDemand(w,c,g.subject()))return false;
    if(!tableGoal(g)&&protectedWithdrawal(w,c))return false;
    if(tableGoal(g)&&!safety(o)&&!tableConditionAllows(w,g,c))return false;
@@ -2544,6 +2558,7 @@ final class SettlementSession {
  }
  private boolean initial(Worker w,Goal g,Candidate c,Option o){
    if(!intentAllows(w,g,c)||!facilityPreparationAllowed(w,g,c))return false;
+    if(!furnaceMaterialFocus(w,g,c,o))return false;
    if(w.group.cx4&&g.purpose()==Purpose.DELIVER&&!hasDepositDemand(w,c,g.subject()))return false;
    if(!tableGoal(g)&&protectedWithdrawal(w,c))return false;
    if(tableGoal(g)&&!tableConditionAllows(w,g,c))return false;
@@ -5500,6 +5515,12 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    // L2/L3 existing reserves and concrete production plan, not a universal stack floor.
    return Math.max(ordinaryReserve(w,stack,inv),plannedKeep(w,stack,inv));
  }
+  /** Emergency/return material use must not be blocked by the furnace recipe reserve;
+   * the actual placement still commits a physical debit/receipt and the deficit is recomputed. */
+  private static int safetySupportRetention(Worker w,net.minecraft.world.item.Item material){
+    var inv=w.actor.inventory().stage();var stack=new ItemStack(material);
+    return Math.max(ordinaryReserve(w,stack,inv,true),plannedKeep(w,stack,inv,true));
+  }
  private boolean supportLand(Worker w,BlockPos p){
    return baseLand(w,p)&&(!inBase(w,p)||!baseAccess(w,p)||TemporarySupportSession.reserved(w.level,p))&&!farmNear(w,p,1)&&ledger.free(claim(w,p))
      &&w.group.board.snapshot().values().stream().noneMatch(q->q.distSqr(p)<=4)
@@ -5745,10 +5766,12 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
      var state=bi.getBlock().defaultBlockState();
      if(!TemporarySupportSession.material(state)||!gapGeometry(w,next,state,returning))continue;
      var before=w.actor.inventory().stage();var staged=w.actor.inventory().stage();boolean found=false;
-     if(count(CraftBackend.plainStock(before),key)<=supportRetention(w,item))continue;
+      int retained=(returning||escapeTrip(w.selected))?safetySupportRetention(w,item):supportRetention(w,item);
+      if(count(CraftBackend.plainStock(before),key)<=retained)continue;
      for(int i=0;i<staged.getContainerSize();i++){var st=staged.getItem(i);if(st.is(item)&&st.getComponentsPatch().isEmpty()){st.shrink(1);found=true;break;}}
      if(!found||!ledger.extend(w.task,claim(w,p)))continue;
      var task=w.task;var original=w.level.getBlockState(p);
+     var rg4Before=TechChainTrace.capture(w.actor);
      var placed=new RestrictedActorPlacement(w.actor,w.level,p,state,original,w.level.getBlockState(p.below()),before,staged,
        ()->known(w,p)&&known(w,p.below())&&known(w,next)&&known(w,next.above()),
        ()->w.task==task&&(returning?returnTerrainAuthority(w,next):travelEditAuthority(w,WorkDirector.Kind.ROAD))&&land(w,p),
@@ -5766,6 +5789,10 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
      if(!processLive(w)||!w.level.getBlockState(p).equals(state)||!StorageExecution.same(staged,w.actor.inventory().stage())){
        restrictedMutationFences.add(interactionSite(w,p));finish(w,false,returning?"RETURN_GAP_RECEIPT_UNCONFIRMED return=BLOCKED":"TERRAIN_GAP_RECEIPT_UNCONFIRMED");return true;
      }
+     if(TechChainTrace.enabled())TechChainTrace.emit(w.actor,"PLACE",rg4Before,"site",TechChainTrace.site(p),
+       "item",key,"block_before",id(original),"block_after",id(w.level.getBlockState(p)),
+       "placement_role",returning?"RETURN_GAP":"TERRAIN_GAP","task",task.id().toString(),
+       "mission",String.valueOf(w.taskMission));
      if(returning)w.returnFillCount++;else w.terrainEdits++;
      w.group.roadHistory.add(resourceCell(p));
      var assetId=engineeringIdentity(w.group,"terrain-gap",p);var spec=new EngineeringAssets.CellSpec(resourceCell(p),EngineeringAssets.Requirement.BLOCK,id(state));

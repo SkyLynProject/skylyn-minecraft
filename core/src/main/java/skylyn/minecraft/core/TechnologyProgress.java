@@ -57,6 +57,23 @@ public final class TechnologyProgress {
    return item.equals("minecraft:raw_iron")&&ingots+stock.getOrDefault(item,0)<3
      ||item.equals("minecraft:coal")&&ingots<3&&stock.getOrDefault(item,0)==0;
  }
+ /** R2 production focus: under TECHNOLOGY FACILITY:furnace at stage FURNACE, ordinary
+  * material acquisition is limited to the native recipe's needed mineral (cobblestone)
+  * while a real deficit exists. Other profiles, stages and action kinds are unchanged. */
+ public static boolean furnaceMaterialAllowed(boolean technology,Goal goal,Stage stage,WorkDirector.Kind kind,String item,String role,Map<String,Integer> stock){
+   if(!technology||goal==null||!goal.key().equals("FACILITY:furnace")||stage!=Stage.FURNACE)return true;
+   if(kind!=WorkDirector.Kind.ACQUIRE&&kind!=WorkDirector.Kind.PICKUP&&kind!=WorkDirector.Kind.HAUL)return true;
+   if(item==null)return true;
+   if(!("materials".equals(role)||"minerals".equals(role)||"furnace".equals(role)))return true;
+   return mineralDeficit(Stage.FURNACE,stock)>0&&neededMineral(Stage.FURNACE,item,stock);
+ }
+ /** R2 retention: reserve the remaining native furnace cobblestone recipe deficit from
+  * ordinary (non-safety) support/terrain spending. Emergency/return uses pass safetyUse=true
+  * and must still be backed by a physical receipt and re-evaluated stock. */
+ public static int furnaceRetention(boolean technology,Stage stage,String item,Map<String,Integer> stock,boolean safetyUse){
+   if(safetyUse||!technology||stage!=Stage.FURNACE||!"minecraft:cobblestone".equals(item))return 0;
+   return mineralDeficit(Stage.FURNACE,stock);
+ }
  /** Keep native recipe identity but prefer/require cobblestone for this requested path. */
  public static Optional<RuleCatalog.Recipe> cobbleRecipe(RuleCatalog.Recipe r){
    int required=r.output().equals("minecraft:stone_pickaxe")?3:r.output().equals("minecraft:furnace")?8:0;

@@ -734,6 +734,7 @@ public final class SkyLynMod {
     if(settlement==null)return 0;
     boolean tech=profile==skylyn.minecraft.core.DelegationProfile.TECHNOLOGY;
     boolean rg4FurnaceFixture=tech&&Boolean.getBoolean("skylyn.research.rg4.furnacefixture");
+     boolean rg4StoneOutcropFixture=rg4FurnaceFixture&&Boolean.getBoolean("skylyn.research.rg4.stoneoutcrop");
     if(tech&&requested!=1){source.sendFailure(Component.literal("Technology delegation currently requires one Actor"));return 0;}
    int food=tech&&TechChainTrace.enabled()&&source.getEntity()==null?Integer.getInteger("skylyn.research.techchain.initial_food",0):0;
    if(food<0||food>64){source.sendFailure(Component.literal("Technology initial food must be 0..64"));return 0;}
@@ -754,8 +755,10 @@ public final class SkyLynMod {
         if(!l.noCollision(a)||!l.getEntities(a,a.getBoundingBox().inflate(.15)).isEmpty()){a.discard();continue;}
         a.setCustomName(Component.literal("SkyLyn-"+a.getUUID().toString().substring(0,4)));
         if(food>0&&!a.inventory().insert(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD,food)).isEmpty()){a.discard();continue;}
-        var fixtureTable=rg4FurnaceFixture?rg4FixtureTableSite(l,p):null;
+         net.minecraft.core.BlockPos fixtureTable=null;int stoneOutcrop=0;
         if(rg4FurnaceFixture){
+           if(rg4StoneOutcropFixture){stoneOutcrop=rg4BuildStoneOutcrop(l,p);if(stoneOutcrop<8){a.discard();continue;}}
+           fixtureTable=rg4FixtureTableSite(l,p);
           if(fixtureTable==null||!a.inventory().insert(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_PICKAXE)).isEmpty()
              ||!a.inventory().insert(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE,2)).isEmpty()){a.discard();continue;}
           if(!l.setBlockAndUpdate(fixtureTable,net.minecraft.world.level.block.Blocks.CRAFTING_TABLE.defaultBlockState())){a.discard();continue;}
@@ -764,7 +767,8 @@ public final class SkyLynMod {
         if(!settlement.grant(a,group)){a.discard();continue;}
         if(rg4FurnaceFixture){
           if(!group.board.recover("table",fixtureTable.immutable(),true))LOG.warn("SKYLYN_RG4_FIXTURE_ERROR actor={} table_registration_failed",a.getUUID());
-          else LOG.info("SKYLYN_RG4_FIXTURE actor={} table={} bread={} stone_pickaxe=1 cobblestone=2",a.getUUID(),fixtureTable.toShortString(),food);
+          else LOG.info("SKYLYN_RG4_FIXTURE actor={} table={} bread={} stone_pickaxe=1 cobblestone=2 stone_outcrop={}",a.getUUID(),fixtureTable.toShortString(),food,stoneOutcrop);
+          if(rg4StoneOutcropFixture&&stoneOutcrop>=8)LOG.info("SKYLYN_RG4_FIXTURE_CONTROLLED actor={} kind=stone_outcrop blocks={} min={} max={} pad_min={} pad_max={} material=minecraft:stone source=initialization_fixture natural_discovery=false",a.getUUID(),stoneOutcrop,p.offset(-1,0,3).toShortString(),p.offset(1,1,4).toShortString(),p.offset(-2,0,0).toShortString(),p.offset(2,0,6).toShortString());
         }
         if(tech)TechChainTrace.emit(a,"START",null,"group",group.id.toString(),"profile",profile.name(),"seed",l.getSeed(),"initial_food",food,"radius",radius);
        spawned++;break;
@@ -786,6 +790,26 @@ public final class SkyLynMod {
           &&fs.getFluidState().isEmpty()&&!(fs.getBlock() instanceof net.minecraft.world.level.block.FallingBlock))return q;
     }
     return null;
+  }
+  /** R2 controlled fixture: deterministic safe stone outcrop (12 stone blocks) on a prepared
+   * flat pad next to the actor. Registered as an initialization fixture; it never pre-credits
+   * observations, drops, mineral receipts or decisions. */
+  private static int rg4BuildStoneOutcrop(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos origin){
+    if(!l.hasChunkAt(origin)||l.isOutsideBuildHeight(origin.getY()+6)||l.isOutsideBuildHeight(origin.getY()-1))return 0;
+    var floor=net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState();
+    var air=net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+    for(int dx=-2;dx<=2;dx++)for(int dz=0;dz<=6;dz++){
+      var q=origin.offset(dx,0,dz);if(!l.hasChunkAt(q))return 0;
+      l.setBlockAndUpdate(q.below(),floor);
+      for(int dy=0;dy<=5;dy++)l.setBlockAndUpdate(q.above(dy),air);
+    }
+    var stone=net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();int count=0;
+    for(int dx=-1;dx<=1;dx++)for(int dz=3;dz<=4;dz++)for(int dy=0;dy<=1;dy++){
+      var q=origin.offset(dx,dy,dz);l.setBlockAndUpdate(q,stone);
+      if(!l.getBlockState(q).is(net.minecraft.world.level.block.Blocks.STONE))return 0;
+      count++;
+    }
+    return count;
   }
   public static final class Actor extends PathfinderMob {
    // Replicated presentation only; never equip a fake/copy tool into game inventory.
