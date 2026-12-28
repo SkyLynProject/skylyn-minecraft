@@ -27,14 +27,58 @@ public final class FurnaceMaterialPolicySmoke {
    assert furnaceMaterialAllowed(true,survey,Stage.FURNACE,WorkDirector.Kind.ACQUIRE,"minecraft:oak_log","materials",low);
    assert furnaceMaterialAllowed(true,forge,Stage.STONE,WorkDirector.Kind.ACQUIRE,"minecraft:oak_log","materials",low);
    assert furnaceMaterialAllowed(false,forge,Stage.FURNACE,WorkDirector.Kind.ACQUIRE,"minecraft:oak_log","materials",low);
-   // Retention reserves the remaining cobblestone recipe deficit for ordinary support/terrain use only.
-   assert furnaceRetention(true,Stage.FURNACE,"minecraft:cobblestone",low,false)==6;
-   assert furnaceRetention(true,Stage.FURNACE,"minecraft:cobblestone",Map.of("minecraft:cobblestone",3),false)==5;
-   assert furnaceRetention(true,Stage.FURNACE,"minecraft:cobblestone",enough,false)==0;
-   assert furnaceRetention(true,Stage.FURNACE,"minecraft:cobblestone",low,true)==0;
-   assert furnaceRetention(true,Stage.FURNACE,"minecraft:dirt",low,false)==0;
-   assert furnaceRetention(true,Stage.STONE,"minecraft:cobblestone",low,false)==0;
-   assert furnaceRetention(false,Stage.FURNACE,"minecraft:cobblestone",low,false)==0;
+   // Independent stock oracle: protect the actual recipe inputs, permit surplus, and
+   // request the real missing amount at a warehouse at every intermediate stock.
+   final String cobble="minecraft:cobblestone";
+   for(int held=0;held<=64;held++){
+     var stock=held==0?Map.<String,Integer>of():Map.of(cobble,held);
+     int floor=furnaceRetention(true,Stage.FURNACE,cobble,stock,false);
+     int missing=Math.max(0,8-held),free=Math.max(0,held-8);
+     assert floor==8 : "held="+held+" floor="+floor;
+     assert mineralDeficit(Stage.FURNACE,stock)==missing;
+     assert new SupportMaterialAdvisor.Stock(cobble,held,floor,true).available()==free;
+     assert SettlementPolicy.excess(held,floor,64)==free;
+     assert SettlementPolicy.withdrawalNeed(held,floor,0)==missing;
+     assert furnaceMaterialAllowed(true,forge,Stage.FURNACE,WorkDirector.Kind.ACQUIRE,cobble,"minerals",stock)==(missing>0);
+     assert furnaceMaterialAllowed(true,forge,Stage.FURNACE,WorkDirector.Kind.PICKUP,cobble,"minerals",stock)==(missing>0);
+     assert furnaceMaterialAllowed(true,forge,Stage.FURNACE,WorkDirector.Kind.HAUL,cobble,"minerals",stock)==(missing>0);
+     int safetyFloor=furnaceRetention(true,Stage.FURNACE,cobble,stock,true);
+     assert safetyFloor==0;
+     assert new SupportMaterialAdvisor.Stock(cobble,held,safetyFloor,true).available()==held;
+     for(var stage:Stage.values())if(stage!=Stage.FURNACE)
+       assert furnaceRetention(true,stage,cobble,stock,false)==0;
+     assert furnaceRetention(true,Stage.FURNACE,"minecraft:dirt",stock,false)==0;
+     assert furnaceRetention(false,Stage.FURNACE,cobble,stock,false)==0;
+     // A crafted furnace is still not a placed facility: stop collecting its recipe
+     // material, retain the placement goal, allow excess cobble for valid support.
+     var prepared=Map.of(cobble,held,"minecraft:furnace",1);
+     assert furnacePrepared(prepared);
+     assert furnaceRetention(true,Stage.FURNACE,cobble,prepared,false)==0;
+     assert mineralDeficit(Stage.FURNACE,prepared)==0;
+     assert !furnaceMaterialAllowed(true,forge,Stage.FURNACE,WorkDirector.Kind.ACQUIRE,cobble,"minerals",prepared);
+     assert furnaceMaterialAllowed(true,forge,Stage.FURNACE,WorkDirector.Kind.FACILITY,"minecraft:furnace","furnace",prepared);
+   }
+   assert stage(true,true,true,false,false)==Stage.FURNACE;
+   assert goal(Stage.FURNACE).orElseThrow().key().equals("FACILITY:furnace");
+   assert stage(true,true,true,true,false)==Stage.IRON;
+   // The R2 gate cannot impose new stock/tool reads on unrelated goals or actions.
+   assert furnaceMaterialRelevant(true,forge,WorkDirector.Kind.ACQUIRE,cobble,"minerals");
+   assert !furnaceMaterialRelevant(false,forge,WorkDirector.Kind.ACQUIRE,cobble,"minerals");
+   assert !furnaceMaterialRelevant(true,survey,WorkDirector.Kind.ACQUIRE,cobble,"minerals");
+   assert !furnaceMaterialRelevant(true,forge,WorkDirector.Kind.PRODUCE,"minecraft:furnace","furnace");
+   assert !furnaceMaterialRelevant(true,forge,WorkDirector.Kind.ACQUIRE,null,"minerals");
+   assert !furnaceMaterialRelevant(true,null,WorkDirector.Kind.ACQUIRE,cobble,"minerals");
+   assert furnaceMaterialAllowed(false,forge,Stage.FURNACE,WorkDirector.Kind.ACQUIRE,cobble,"minerals",null);
+   assert furnaceMaterialAllowed(true,survey,Stage.FURNACE,WorkDirector.Kind.ACQUIRE,cobble,"minerals",null);
+   assert furnaceMaterialAllowed(true,forge,Stage.STONE,WorkDirector.Kind.ACQUIRE,cobble,"minerals",null);
+   // The existing safety gate can consume what is actually held, but the recipe-only
+   // bypass must never discard unrelated retention or apply to non-safety activity.
+   assert bypassFurnaceRecipeRetention(true,forge,cobble,true);
+   assert !bypassFurnaceRecipeRetention(true,forge,cobble,false);
+   assert !bypassFurnaceRecipeRetention(false,forge,cobble,true);
+   assert !bypassFurnaceRecipeRetention(true,survey,cobble,true);
+   assert !bypassFurnaceRecipeRetention(true,forge,"minecraft:dirt",true);
+   assert !bypassFurnaceRecipeRetention(true,null,cobble,true);
    // With 8 cobblestone and a real table, recipe advice enters native furnace crafting, not more acquisition.
    var furnaceRecipe=new RuleCatalog.Recipe("minecraft:furnace",List.of(in("minecraft:cobblestone",8)),"minecraft:furnace",1,"table");
    var idx=new Index(new RuleCatalog("native",List.of(furnaceRecipe)),new RuleCatalog("small",List.of()),List.of());

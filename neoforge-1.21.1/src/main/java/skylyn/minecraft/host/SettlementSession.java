@@ -1601,19 +1601,24 @@ final class SettlementSession {
    return "general";
  }
  /** L0 demand advice over local inventory and current capability. Vanilla trial recipe budgets, not universal rules. */
- private static int plannedKeep(Worker w,ItemStack s,net.minecraft.world.SimpleContainer inv){
-    return plannedKeep(w,s,inv,false);
-  }
-  private static int plannedKeep(Worker w,ItemStack s,net.minecraft.world.SimpleContainer inv,boolean safetyUse){
-    var m=w.group.commitments.current(w.actor.getUUID()).orElse(null);
-    var stock=CraftBackend.plainStock(inv);
-    int keep=0;
-    if(m!=null){
-      keep=w.localPlan!=null&&(w.localPlan.live(m.id(),w.level.getGameTime())||w.activePlanStep!=null&&w.localPlan.matches(m.id()))?w.localPlan.keep(item(s),count(stock,item(s))):0;
-      if(w.adviceKey!=null&&w.adviceKey.stock().equals(stock))
-        keep=Math.max(keep,w.advice.stream().filter(x->(x.status()==RecipeNeedAdvisor.Status.FOUND||x.status()==RecipeNeedAdvisor.Status.PARTIAL)&&x.root().goal().equals(m.goal().key())).mapToInt(x->x.heldRequired().getOrDefault(item(s),0)).max().orElse(0));
-    }
-    return Math.max(keep,TechnologyProgress.furnaceRetention(technology(w),technologyStage(w),item(s),stock,safetyUse));
+ private static int plannedKeep(Worker w,ItemStack s,net.minecraft.world.SimpleContainer inv,boolean safetyUse){
+   var m=w.group.commitments.current(w.actor.getUUID()).orElse(null);
+   boolean tech=technology(w);
+   String key=item(s);
+   int keep=0;
+   Map<String,Integer> stock=null;
+   if(m!=null&&!TechnologyProgress.bypassFurnaceRecipeRetention(tech,m.goal(),key,safetyUse)){
+     stock=CraftBackend.plainStock(inv);
+     keep=w.localPlan!=null&&(w.localPlan.live(m.id(),w.level.getGameTime())||w.activePlanStep!=null&&w.localPlan.matches(m.id()))?w.localPlan.keep(key,count(stock,key)):0;
+     if(w.adviceKey!=null&&w.adviceKey.stock().equals(stock))
+       keep=Math.max(keep,w.advice.stream().filter(x->(x.status()==RecipeNeedAdvisor.Status.FOUND||x.status()==RecipeNeedAdvisor.Status.PARTIAL)&&x.root().goal().equals(m.goal().key())).mapToInt(x->x.heldRequired().getOrDefault(key,0)).max().orElse(0));
+   }
+   // Do not inspect tools/stage for FULL/PRODUCTION, safety use, or unrelated material.
+   if(!tech||safetyUse||!s.is(Items.COBBLESTONE))return keep;
+   var stage=technologyStage(w);
+   if(stage!=TechnologyProgress.Stage.FURNACE)return keep;
+   if(stock==null)stock=CraftBackend.plainStock(inv);
+   return Math.max(keep,TechnologyProgress.furnaceRetention(true,stage,key,stock,false));
  }
  private static Map<String,Integer> terrainFree(Worker w,net.minecraft.world.SimpleContainer inv){
    var stock=CraftBackend.plainStock(inv);var free=new HashMap<String,Integer>();
@@ -2506,10 +2511,13 @@ final class SettlementSession {
    if(item==null||tableGoal(goal)||(item.equals("minecraft:furnace")?w.decisionFurnaces:w.decisionChests)<1)return true;
    return !PreparationContinuity.obsoleteFacilityStep(c.offer().kind(),districtTrip(c),c.offer().target().startsWith("base-return:"));
  }
-  private boolean furnaceMaterialFocus(Worker w,Goal g,Candidate c,Option o){
-    return TechnologyProgress.furnaceMaterialAllowed(technology(w),g,technologyStage(w),o.kind(),c.item(),o.role(),
+ private boolean furnaceMaterialFocus(Worker w,Goal g,Candidate c,Option o){
+   if(!TechnologyProgress.furnaceMaterialRelevant(technology(w),g,o.kind(),c.item(),o.role()))return true;
+   var stage=technologyStage(w);
+   if(stage!=TechnologyProgress.Stage.FURNACE)return true;
+   return TechnologyProgress.furnaceMaterialAllowed(true,g,stage,o.kind(),c.item(),o.role(),
       CraftBackend.plainStock(w.actor.inventory().stage()));
-  }
+ }
  private boolean allowed(Worker w,Goal g,Candidate c,Option o){
    if(directedTrip(c)&&!leadAllowed(w,leadIdentity(c),c.pos(),expedition(c)))return false;
    if(!safety(o)&&(!intentAllows(w,g,c)||!facilityPreparationAllowed(w,g,c)))return false;
@@ -5512,14 +5520,15 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
  }
  private static int supportRetention(Worker w,net.minecraft.world.item.Item material){
    var inv=w.actor.inventory().stage();var stack=new ItemStack(material);
-   // L2/L3 existing reserves and concrete production plan, not a universal stack floor.
-   return Math.max(ordinaryReserve(w,stack,inv),plannedKeep(w,stack,inv));
+   // All SupportMaterialAdvisor materials use the ordinaryReserve branches which
+   // already include plannedKeep; do not repeat inventory and recipe evaluation.
+   return ordinaryReserve(w,stack,inv);
  }
   /** Emergency/return material use must not be blocked by the furnace recipe reserve;
    * the actual placement still commits a physical debit/receipt and the deficit is recomputed. */
   private static int safetySupportRetention(Worker w,net.minecraft.world.item.Item material){
     var inv=w.actor.inventory().stage();var stack=new ItemStack(material);
-    return Math.max(ordinaryReserve(w,stack,inv,true),plannedKeep(w,stack,inv,true));
+    return ordinaryReserve(w,stack,inv,true);
   }
  private boolean supportLand(Worker w,BlockPos p){
    return baseLand(w,p)&&(!inBase(w,p)||!baseAccess(w,p)||TemporarySupportSession.reserved(w.level,p))&&!farmNear(w,p,1)&&ledger.free(claim(w,p))
