@@ -2854,7 +2854,8 @@ final class SettlementSession {
    }
    // Reuse a checked positive plan on unchanged relevant input; bounded periodic
    // refresh remains for incomplete/no-plan results and unseen environmental changes.
-   boolean positive=w.advice.stream().anyMatch(a->roots.contains(a.root())&&RecipeNeedAdvisor.revalidate(index,a,stock,sources,w.station!=null,furnace).isPresent());
+   var validation=new ProductionContinuity.DecisionValidation(index,stock,sources,w.station!=null,furnace);
+   boolean positive=w.advice.stream().anyMatch(a->roots.contains(a.root())&&validation.check(a).isPresent());
    if(w.adviceFuture==null&&(now-w.adviceAt>=(positive?200:40)||sourceChanged&&now-w.adviceAt>=8)){
      w.adviceFuture=production.advise(key.scope(),index,stock,sources,w.station!=null,furnace,roots,Map.of(),true);
      if(w.adviceFuture!=null){w.adviceStarted=now;w.adviceSources=sources;w.advice=w.advice.stream().filter(a->a.status()==RecipeNeedAdvisor.Status.FOUND||a.status()==RecipeNeedAdvisor.Status.PARTIAL).toList();}
@@ -2875,7 +2876,7 @@ final class SettlementSession {
      var kept=best.get(proposal.root().goal());
      if(kept!=null&&w.localPlan!=null&&w.localPlan.continues(kept)
          &&(kept.status()==RecipeNeedAdvisor.Status.FOUND||proposal.status()!=RecipeNeedAdvisor.Status.FOUND))continue;
-     var checked=RecipeNeedAdvisor.revalidate(index,proposal,stock,sources,w.station!=null,furnace);
+     var checked=validation.check(proposal);
      if(checked.isEmpty())continue;var advice=checked.get();
      best.merge(advice.root().goal(),advice,(x,y)->{
        if(x.status()!=y.status())return x.status()==RecipeNeedAdvisor.Status.FOUND?x:y;
@@ -2911,7 +2912,7 @@ final class SettlementSession {
        // Goal stock for this first native crafting step, not a fabricated delta or fixed recipe.
        int target=Math.min(64,count(stock,step.item())+step.quantity());
        BlockPos station=step.table()?w.station:null;if(step.table()&&station==null)continue;
-       String name="rule:"+step.item();
+       String name=ProductionContinuity.craftOfferTarget(step);
        if(!ledger.free(null))continue;
        var existing=out.stream().filter(c->c.offer().kind()==WorkDirector.Kind.PRODUCE&&c.offer().target().equals(name)).findFirst().orElse(null);
        if(existing==null){
@@ -7143,12 +7144,16 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
          if(dep!=null)closeMission(w,SettlementCommitments.State.PAUSED,"native heat pending; no aid delivery credit");
          return;
        }
+       boolean ruleCraft=c.offer().target().startsWith("rule:");
+       var advice=w.activeCraft;var mid=w.activeCraftMission;
+       // A mismatched recipe/station is not an executable craft or a reason to travel.
+       if(ruleCraft&&(advice==null||mid==null&&!w.activeCraftEmergency
+          ||advice.first().filter(step->ProductionContinuity.matchesCraftOffer(step,c.offer().target(),c.item(),c.pos()!=null)).isEmpty())){
+         finish(w,false,"CRAFT_PLAN_STALE");return;
+       }
        if(c.pos()!=null&&(!land(w,c.pos())||!CraftBackend.station(a,w.level,c.pos()))){if(approach(w,c.pos()))w.phase="APPROACH";else finish(w,false,"STATION_APPROACH_FAILED");return;}
-       if(c.offer().target().startsWith("rule:")){
-         var advice=w.activeCraft;var task=w.task;var mid=w.activeCraftMission;
-         if(advice==null||mid==null&&!w.activeCraftEmergency||advice.first().isEmpty()){finish(w,false,"CRAFT_PLAN_STALE");return;}
-         var step=advice.first().orElseThrow();
-         if(step.mode()!=RecipeNeedAdvisor.Mode.CRAFT||!step.item().equals(c.item())){finish(w,false,"CRAFT_PLAN_STALE");return;}
+       if(ruleCraft){
+         var task=w.task;var step=advice.first().orElseThrow();
          // The table has a transient native CraftingInput, not a persistent block inventory.
          // Keep the live lease across a bounded tick boundary; revalidate recipe, table,
          // actor, stock and mission at commit. No background thread touches the level.
