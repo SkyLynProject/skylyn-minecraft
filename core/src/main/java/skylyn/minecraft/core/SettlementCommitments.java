@@ -95,7 +95,18 @@ public final class SettlementCommitments {
   var m=active.get(actor);
   if(m==null||!m.id().equals(mission)||state==State.ACTIVE||state==State.ACCEPTED&&m.progress()<m.goal().quantity())return Optional.empty();
   active.remove(actor);applied.remove(m.id());requests.remove(m.id());supportReceipts.remove(m.id());
-  supportLinks.remove(m.id());supportLinks.values().removeIf(l->l.helper().equals(m.id()));var done=new Mission(m.id(),actor,m.goal(),m.issued(),m.progress(),m.failures(),m.steps(),state,reason);
+  supportLinks.remove(m.id());
+  // A paused helper is not a fulfilled request. Keep the original parent
+  // and expiry available for ordinary L2 ranking; never resume or assign
+  // a helper here. Expired requests are removed by pending(now).
+  for(var it=supportLinks.values().iterator();it.hasNext();){
+   var link=it.next();if(!link.helper().equals(m.id()))continue;
+   it.remove();
+   var r=link.request();
+   if(state==State.PAUSED&&current(r.requester()).filter(x->x.id().equals(r.parent())).isPresent())
+    requests.putIfAbsent(r.parent(),r);
+  }
+  var done=new Mission(m.id(),actor,m.goal(),m.issued(),m.progress(),m.failures(),m.steps(),state,reason);
   history.addLast(done);while(history.size()>512)history.removeFirst();return Optional.of(done);
  }
 }

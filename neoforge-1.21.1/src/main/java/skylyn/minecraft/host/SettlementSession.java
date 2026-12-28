@@ -90,7 +90,7 @@ final class SettlementSession {
    List<DirectionalPerception.ObjectHint> visualObjects=List.of();
    DirectionalPerception.Hearing heard;
    BlockPos last,station,furnace,routeFrom,routeTo,movementDestination;int siteCursor,scoutCursor,memoryCursor,soilCursor,shoreCursor,mapProbeCursor;long sample,lastStarve,lastHeartbeat,lastHeal,lastThreatCheck=-100,nextDecision,lastBlocked=-100;Mob cachedThreat;String buildRole;String mineOfferGate;String mineOfferDenialDetail="";String surveyOfferGate;WorkDirector.Ledger.Task task;Candidate selected;
-   Map<String,Object> researchBefore;boolean revoked;int surveyMapGain,surveyMisses,surveySectorsBefore,surveyActorSectors,surveyNewSectors;
+   Map<String,Object> researchBefore;boolean revoked;int surveyMapGain,surveySectorsBefore,surveyActorSectors,surveyNewSectors;
    long lastDecision=-1,idleSince=-1,blockedSince=-1,lastIdleReport=-100;
    IdleWorkAdvisor.Reason idleReason=IdleWorkAdvisor.Reason.DECISION_QUEUE;
    final EnumMap<IdleWorkAdvisor.Reason,Long> workTicks=new EnumMap<>(IdleWorkAdvisor.Reason.class);
@@ -3103,7 +3103,7 @@ final class SettlementSession {
      report(w,"ANIMAL_PAIR_ABANDONED","first="+w.breedingPlan.first()+" second="+w.breedingPlan.second()+" reason="+reason);
      w.breedingPlan=null;
    }
-   w.group.planDirty=true;w.group.preparationsDirty=true;w.missionBudget.reset();w.leadContinuity.reset();w.recipeGraceAt=-1;w.attentionLead=null;w.attentionMission=null;w.localPlan=null;w.resourceProcess.clear();w.surveyMisses=0;w.interruptedMission=null;w.group.board.releaseActor(w.actor.getUUID());w.blocked=0;w.blockedSince=-1;
+   w.group.planDirty=true;w.group.preparationsDirty=true;w.missionBudget.reset();w.leadContinuity.reset();w.recipeGraceAt=-1;w.attentionLead=null;w.attentionMission=null;w.localPlan=null;w.resourceProcess.clear();w.interruptedMission=null;w.group.board.releaseActor(w.actor.getUUID());w.blocked=0;w.blockedSince=-1;
    if(state==SettlementCommitments.State.PAUSED)w.goalCooldown.put(m.goal().key(),w.level.getGameTime()+100);
    report(w,"MISSION_"+state,"id="+m.id()+" goal="+m.goal().key()+" progress="+m.progress()+"/"+m.goal().quantity()+" group="+w.group.id+" revision="+w.group.portfolioRevision+" objective_status="+objectiveStatus(w,m.goal())+" reason="+reason);
  }
@@ -4294,7 +4294,8 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    }
    var revised=w.group.commitments.observe(w.actor.getUUID(),m.id(),w.task.id(),ok,credit,outcome+" kind="+o.kind()+" item="+c.item()+" transfer="+w.transferred).orElse(null);
    if(revised==null)return;
-   if(ok&&(credit>0||dependencyGain>0||w.verifiedPlanAdvance)){
+   boolean productiveEffect=ok&&(credit>0||dependencyGain>0||w.verifiedPlanAdvance);
+   if(productiveEffect){
      w.leadContinuity.effect(m.id());w.attentionLead=null;w.attentionMission=null;
    }
    if(ok&&outcome.equals("WAREHOUSE_INSPECTED")&&deliveryGoal(g)&&scoped(w,g,c)){
@@ -4313,11 +4314,10 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    if(ok&&credit>0&&g.key().equals("SUPPLY:tools"))report(w,"TOOL_SUPPLY_OBSERVED","mission="+m.id()+" item="+c.item()+" deposited="+credit);
    if(ok&&credit>0&&g.key().equals("EQUIP:basic_pick")&&o.kind()==WorkDirector.Kind.HAUL&&o.taking()&&shareablePick(c.item()))report(w,"TOOL_ENABLEMENT_OBSERVED","mission="+m.id()+" item="+c.item()+" quantity="+w.transferred);
    report(w,"MISSION_PROGRESS","id="+m.id()+" goal="+g.key()+" delta="+credit+" progress="+revised.progress()+"/"+g.quantity()+" steps="+revised.steps()+" outcome="+outcome);
-   if(ordinarySurvey(c)){
-     if(outcome.equals("SURVEY_GAIN"))w.surveyMisses=0;else w.surveyMisses++;
-   }
-   if(g.purpose()!=Purpose.SURVEY&&w.surveyMisses>=2){closeMission(w,SettlementCommitments.State.PAUSED,"two survey attempts without required resource evidence");return;}
    if(revised.progress()>=g.quantity())closeMission(w,SettlementCommitments.State.ACCEPTED,"confirmed task acceptance");
+   else if(g.purpose()!=Purpose.SURVEY&&w.missionBudget.surveyExhausted(m.id(),ordinarySurvey(c),ok&&outcome.equals("SURVEY_GAIN"),productiveEffect)){
+     closeMission(w,SettlementCommitments.State.PAUSED,"two survey attempts without required resource evidence or intervening productive effect");return;
+   }
    else if(!pendingHeat(w,m)&&w.missionBudget.observe(m.id(),credit,w.verifiedPlanAdvance||w.verifiedApproach||w.verifiedMineAdvance||outcome.equals("IRRIGATION_FILLED")||outcome.equals("IRRIGATION_PLACED"),outcome.equals("HEAT_LOADED_PENDING_OUTPUT"))>=MissionProgressBudget.limit(g.purpose())){
      report(w,"L2_RECONCILE","goal="+g.key()+" action=release_no_credit_member steps="+revised.steps());
      closeMission(w,SettlementCommitments.State.PAUSED,"bounded steps without mission credit or verified plan progress");
