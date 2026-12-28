@@ -4,7 +4,7 @@ import skylyn.minecraft.core.VoxelTerrain.Cell;
 /** L2 bounded excavation intent. Future cells are proposals, not observed geology. */
 public final class MineSitePlan {
  private final UUID id=UUID.randomUUID();
- private final Cell entrance;private List<Cell> cells;private final boolean descending;private int progress,removed;private boolean blocked;
+ private final Cell entrance;private List<Cell> cells;private final boolean descending;private int progress,removed;private boolean blocked,sealed;
  private final Set<Cell> abandoned=new HashSet<>();private int replans;
  public MineSitePlan(Cell entrance,int dx,int dz){this(entrance,dx,dz,false);}
  public MineSitePlan(Cell entrance,int dx,int dz,boolean descending){
@@ -16,7 +16,7 @@ public final class MineSitePlan {
   * The caller must validate the proposed next section; this method grants no world authority. */
  public static final int MAX_SECTIONS=9;
  public List<Cell> extension(int dx,int dz){
-   if(!terminal()||Math.abs(dx)+Math.abs(dz)!=1||completedStands().size()-1>=MAX_SECTIONS
+   if(sealed||!terminal()||Math.abs(dx)+Math.abs(dz)!=1||completedStands().size()-1>=MAX_SECTIONS
        ||blocked&&(replans>=3||completedStands().size()<2))return List.of();
    var from=service();int dy=descending?-1:0;
    var next=from.offset(dx,dy,dz);
@@ -37,6 +37,17 @@ public final class MineSitePlan {
      abandoned.addAll(cells.subList(prefix,cells.size()));replans++;progress=prefix;blocked=false;
    }
    var all=new ArrayList<>(cells.subList(0,prefix));all.addAll(proposed);cells=List.copyOf(all);return true;
+ }
+ /** A bounded return-to-service opportunity, not a route or permission grant.
+  * A completed/blocked shaft may still have an unused geometric extension. */
+ public static final long CONTINUATION_TICKS=1200;
+ public boolean continuationPending(long now,long terminalAt){
+   return terminal()&&terminalAt>=0&&now>=terminalAt&&now-terminalAt<CONTINUATION_TICKS
+       &&completedStands().size()>=2
+       &&(!extension(1,0).isEmpty()||!extension(-1,0).isEmpty()||!extension(0,1).isEmpty()||!extension(0,-1).isEmpty());
+ }
+ public boolean serviceMatches(UUID project,Cell destination,long now,long terminalAt){
+   return id.equals(project)&&service().equals(destination)&&(!terminal()||continuationPending(now,terminalAt));
  }
  public boolean descending(){return descending;}
  public int removed(){return removed;}
@@ -70,4 +81,6 @@ public final class MineSitePlan {
  }
  public boolean completed(){return !blocked&&progress==cells.size();}
  public void block(){blocked=true;}
+ /** Unknown native effects must not reopen this project. */
+ public void seal(){blocked=true;sealed=true;}
 }
