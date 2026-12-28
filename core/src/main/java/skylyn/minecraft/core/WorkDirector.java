@@ -34,30 +34,60 @@ public final class WorkDirector {
  /** L2 short-lived execution claims; persistent responsibilities are held by SettlementCommitments. */
  public static final class Ledger {
    public record Task(UUID id,UUID actor,Offer offer,String exclusive,long issued){}
-   private final Map<UUID,Task> tasks=new HashMap<>();private final Map<String,UUID> claims=new HashMap<>();private final Map<String,Task> dropClaims=new HashMap<>();
+   private static final class Active {
+     final Task task;
+     final Set<String> blocks=new HashSet<>(),drops=new HashSet<>();
+     Active(Task task){this.task=task;}
+   }
+   private final Map<UUID,Active> tasks=new HashMap<>();
+   // One reverse index preserves cross-category exclusivity. Bounded
+   // per-task key sets avoid scanning other actors' reservations.
+   private final Map<String,Task> claims=new HashMap<>();
+   private Active active(Task t){
+     if(t==null)return null;
+     var entry=tasks.get(t.actor());return entry!=null&&t.equals(entry.task)?entry:null;
+   }
    public Optional<Task> start(UUID actor,Offer offer,String exclusive,long now){
      if(tasks.containsKey(actor)||!offer.observed()||!offer.authorized()||!free(exclusive))return Optional.empty();
-     var t=new Task(UUID.randomUUID(),actor,offer,exclusive,now);tasks.put(actor,t);if(exclusive!=null)claims.put(exclusive,actor);return Optional.of(t);
+     var t=new Task(UUID.randomUUID(),actor,offer,exclusive,now);var entry=new Active(t);
+     tasks.put(actor,entry);
+     if(exclusive!=null){entry.blocks.add(exclusive);claims.put(exclusive,t);}
+     return Optional.of(t);
    }
-   public Optional<Task> current(UUID a){return Optional.ofNullable(tasks.get(a));}
-   public boolean free(String key){return key==null||!claims.containsKey(key)&&!dropClaims.containsKey(key);}
+   public Optional<Task> current(UUID a){var entry=tasks.get(a);return entry==null?Optional.empty():Optional.of(entry.task);}
+   public boolean free(String key){return key==null||!claims.containsKey(key);}
    /** Reserve an additional observed resource for the same admitted local task. */
    public boolean extend(Task t,String key){
-     if(key==null||!t.equals(tasks.get(t.actor))||!free(key))return false;
-     if(claims.values().stream().filter(t.actor::equals).count()>=8)return false;
-     claims.put(key,t.actor);return true;
+     var entry=active(t);
+     if(entry==null||key==null||!free(key)||entry.blocks.size()>=8)return false;
+     entry.blocks.add(key);claims.put(key,t);return true;
    }
    public boolean releaseExtra(Task t,String key){
-     return key!=null&&!Objects.equals(t.exclusive,key)&&t.equals(tasks.get(t.actor))&&claims.remove(key,t.actor);
+     var entry=active(t);
+     if(entry==null||key==null||Objects.equals(t.exclusive(),key)||!entry.blocks.remove(key))return false;
+     return claims.remove(key,t);
    }
    /** Separate bounded drop claims do not consume the eight block-position claims. */
    public boolean reserveDrop(Task t,String key){
-     if(key==null||!t.equals(tasks.get(t.actor))||!free(key)||dropClaims.values().stream().filter(t::equals).count()>=32)return false;
-     dropClaims.put(key,t);return true;
+     var entry=active(t);
+     if(entry==null||key==null||!free(key)||entry.drops.size()>=32)return false;
+     entry.drops.add(key);claims.put(key,t);return true;
    }
-   public boolean ownsDrop(Task t,String key){return t!=null&&t.equals(tasks.get(t.actor))&&t.equals(dropClaims.get(key));}
-   public boolean releaseDrop(Task t,String key){return t!=null&&t.equals(tasks.get(t.actor))&&dropClaims.remove(key,t);}
-   public void releaseDrops(Task t){dropClaims.entrySet().removeIf(e->e.getValue().equals(t));}
-   public boolean finish(Task t){if(!t.equals(tasks.get(t.actor)))return false;releaseDrops(t);tasks.remove(t.actor);claims.entrySet().removeIf(e->e.getValue().equals(t.actor));return true;}
+   public boolean ownsDrop(Task t,String key){var entry=active(t);return entry!=null&&entry.drops.contains(key)&&t.equals(claims.get(key));}
+   public boolean releaseDrop(Task t,String key){
+     var entry=active(t);
+     return entry!=null&&entry.drops.remove(key)&&claims.remove(key,t);
+   }
+   public void releaseDrops(Task t){
+     var entry=active(t);if(entry==null)return;
+     for(var key:entry.drops)claims.remove(key,t);
+     entry.drops.clear();
+   }
+   public boolean finish(Task t){
+     var entry=active(t);if(entry==null)return false;
+     releaseDrops(t);
+     for(var key:entry.blocks)claims.remove(key,t);
+     tasks.remove(t.actor(),entry);return true;
+   }
  }
 }

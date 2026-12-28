@@ -30,6 +30,11 @@ public final class LocalTargetClaims {
    active.put(actor,new Claim(actor,task,c.kind(),Set.copyOf(cells)));return true;
  }
  public boolean owns(UUID actor,UUID task,Cell p){var c=active.get(actor);return c!=null&&c.task().equals(task)&&c.footprint().contains(p);}
+ /** Exact task release for a provisional admission; a stale task may not
+  * release the next task's footprint. Actor-wide release remains for revocation. */
+ public boolean release(UUID actor,UUID task){
+   var c=active.get(actor);return c!=null&&Objects.equals(c.task(),task)&&active.remove(actor,c);
+ }
  public void release(UUID actor){active.remove(actor);}
  public boolean retryResource(Cell p,long now){return failed.getOrDefault(p,Long.MIN_VALUE)<=now;}
  public void failed(Cell p,long now){failed.remove(p);failed.put(p,now+300);while(failed.size()>512)failed.remove(failed.keySet().iterator().next());}
