@@ -90,7 +90,7 @@ final class SettlementSession {
    int visualFrame;long visionRays,visionRejected,visionSamples,heardSounds,lastHearingLook=-1,lastAttentionTurn=-100,lastPerceptionReport=-100,lastVisualAt=-100;
    List<DirectionalPerception.ObjectHint> visualObjects=List.of();
    DirectionalPerception.Hearing heard;
-   BlockPos last,station,furnace,routeFrom,routeTo,movementDestination;int siteCursor,scoutCursor,memoryCursor,soilCursor,shoreCursor,mapProbeCursor;long sample,lastStarve,lastHeartbeat,lastHeal,lastThreatCheck=-100,nextDecision,lastBlocked=-100;Mob cachedThreat;String buildRole;String mineOfferGate;String mineOfferDenialDetail="";String surveyOfferGate;WorkDirector.Ledger.Task task;Candidate selected;
+   BlockPos last,station,furnace,routeFrom,routeTo,movementDestination;int siteCursor,scoutCursor,surveyRecoveryCursor,memoryCursor,soilCursor,shoreCursor,mapProbeCursor;long nextSurveyRecovery;long sample,lastStarve,lastHeartbeat,lastHeal,lastThreatCheck=-100,nextDecision,lastBlocked=-100;Mob cachedThreat;String buildRole;String mineOfferGate;String mineOfferDenialDetail="";String surveyOfferGate;WorkDirector.Ledger.Task task;Candidate selected;
    Map<String,Object> researchBefore;boolean revoked;int surveyMapGain,surveySectorsBefore,surveyActorSectors,surveyNewSectors;
    long lastDecision=-1,idleSince=-1,blockedSince=-1,lastIdleReport=-100;
    IdleWorkAdvisor.Reason idleReason=IdleWorkAdvisor.Reason.DECISION_QUEUE;
@@ -137,6 +137,14 @@ final class SettlementSession {
  private static final List<BlockPos> SCOUT_OFFSETS=scoutOffsets();
  private static List<BlockPos> scoutOffsets(){
    var out=new ArrayList<BlockPos>();for(int r:new int[]{3,5,1})for(int dy:new int[]{0,-1,1,-2,2,-3,3,-4,4})for(int dx:new int[]{-r,0,r})for(int dz:new int[]{-r,0,r})if(dx!=0||dz!=0)out.add(new BlockPos(dx,dy,dz));
+   return List.copyOf(out);
+ }
+ // Wider visible fallback stays inside the existing 12-block sight limit.
+ private static final List<BlockPos> SURVEY_RECOVERY_OFFSETS=surveyRecoveryOffsets();
+ private static List<BlockPos> surveyRecoveryOffsets(){
+   var out=new ArrayList<BlockPos>();
+   for(int r:new int[]{7,8})for(int dy:new int[]{0,-1,1,-2,2,-3,3,-4,4})for(int dx:new int[]{-r,0,r})for(int dz:new int[]{-r,0,r})
+     if((dx!=0||dz!=0)&&dx*dx+dy*dy+dz*dz<=121)out.add(new BlockPos(dx,dy,dz));
    return List.copyOf(out);
  }
  private static final List<BlockPos> SENSE_OFFSETS=offsets();
@@ -2532,8 +2540,11 @@ final class SettlementSession {
  private boolean surveyCapacity(Worker w){
    return CollectiveServiceAdvisor.maySurvey(activeOrdinarySurveys(w),w.group.surveyLimit);
  }
+ private boolean surveyEvidenceEligible(Worker w,VoxelTerrain.Cell c,long now){
+   return w.group.surveyRetry.allowed(c,now)&&!w.group.observedMap.recentlySurveyed(c,now,2400)&&w.group.frontier.retry(pos(c),now);
+ }
  private boolean surveyCandidate(Worker w,BlockPos p,long now){
-   return surveyCapacity(w)&&w.group.surveyRetry.allowed(resourceCell(p),now)&&!w.group.observedMap.recentlySurveyed(resourceCell(p),now,2400);
+   return surveyCapacity(w)&&surveyEvidenceEligible(w,resourceCell(p),now);
  }
  private static boolean escapeTrip(Candidate c){return c!=null&&c.offer().kind()==WorkDirector.Kind.SCOUT&&c.offer().target().startsWith("escape-return:");}
  private static boolean ordinarySurvey(Candidate c){return c.offer().kind()==WorkDirector.Kind.SCOUT&&!c.offer().target().startsWith("base-return:")&&!escapeTrip(c)&&!directedTrip(c);}
@@ -3702,7 +3713,7 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
      if(surveySlot&&(baseLeg==null||independentSurvey)){
        int offered=0;
        var frontiers=w.group.observedMap.frontiers(resourceCell(origin),now,24,c->inside(w,pos(c)),
-           c->!w.group.observedMap.recentlySurveyed(c,now,2400)&&w.group.frontier.retry(pos(c),now));
+           c->surveyEvidenceEligible(w,c,now));
        boolean outward=w.group.explorationPressure;
        if(outward&&w.group.anchor!=null)frontiers=frontiers.stream().sorted(Comparator.comparingDouble((ObservedWorldMap.Frontier q)->q.score()+Math.sqrt(pos(q.cell()).distSqr(w.group.anchor))*.7).reversed()).toList();
        if(frontiers.isEmpty())w.surveyOfferGate="no_frontier";
@@ -3741,6 +3752,28 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
          fallback.stream().sorted(Comparator.comparingDouble((BlockPos q)->w.group.observedMap.unknown(resourceCell(q),c->inside(w,pos(c)))+(outward&&w.group.anchor!=null?Math.sqrt(q.distSqr(w.group.anchor))*.35:0)-Math.sqrt(q.distSqr(origin))*.25).reversed()).limit(3)
            .forEach(q->offer(out,w,WorkDirector.Kind.SCOUT,q.toShortString(),q,null,0,24,Math.sqrt(origin.distSqr(q))/12,null,null,true));
           if(out.size()>fallbackBefore)w.surveyOfferGate="offered";
+          else if(now>=w.nextSurveyRecovery){
+            w.nextSurveyRecovery=now+40;
+            // Ordinary paths exhausted: keep survey authority and native checks,
+            // but consider sparse unknowns or a wider currently visible stand.
+            var recovery=w.group.observedMap.recoveryFrontiers(resourceCell(origin),now,24,c->inside(w,pos(c)),c->surveyEvidenceEligible(w,c,now));
+            for(var f:recovery){
+              var q=pos(f.cell());
+              if(!surveyCandidate(w,q,now)||!expeditionStand(w,q)||!targets(w).available(a.getUUID(),LocalTargetClaims.Kind.SURVEY,Set.of(f.cell()),now))continue;
+              offer(out,w,WorkDirector.Kind.SCOUT,q.toShortString(),q,null,0,10,Math.sqrt(origin.distSqr(q))/12,null,null,true);
+              if(out.size()>fallbackBefore)break;
+            }
+            if(out.size()==fallbackBefore)for(int i=0;i<24;i++){
+              var q=origin.offset(SURVEY_RECOVERY_OFFSETS.get(Math.floorMod(w.surveyRecoveryCursor++,SURVEY_RECOVERY_OFFSETS.size())));
+              var cell=resourceCell(q);
+              if(!surveyCandidate(w,q,now)||!w.group.observedMap.retry(cell,now)||w.group.observedMap.unknown(cell,c->inside(w,pos(c)))<1
+                 ||!expeditionStand(w,q)||!targets(w).available(a.getUUID(),LocalTargetClaims.Kind.SURVEY,Set.of(cell),now))continue;
+              w.group.observedMap.stand(cell,now,true);
+              offer(out,w,WorkDirector.Kind.SCOUT,q.toShortString(),q,null,0,10,Math.sqrt(origin.distSqr(q))/12,null,null,true);
+              if(out.size()>fallbackBefore)break;
+            }
+            if(out.size()>fallbackBefore)w.surveyOfferGate="recovery_offered";
+          }
        }
      }
    }
@@ -6588,7 +6621,10 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
      }
      if(ordinarySurvey(w.selected)&&w.selected.pos()!=null){
        boolean sampled=w.phase.equals("SURVEY_SAMPLE")&&w.surveyEvidence!=null&&w.surveyEvidence.samples()>w.surveyArrivalSamples;
-       if(sampled&&(ok||outcome.equals("SURVEY_NO_NEW_EVIDENCE")||outcome.equals("SURVEY_MAP_ONLY")))w.group.frontier.surveyed(w.selected.pos(),w.level.getGameTime());
+       if(sampled&&(ok||outcome.equals("SURVEY_NO_NEW_EVIDENCE")||outcome.equals("SURVEY_MAP_ONLY"))&&processLive(w)){
+         w.group.frontier.surveyed(w.selected.pos(),w.level.getGameTime());
+         w.group.surveyRetry.sampled(resourceCell(w.selected.pos()));
+       }
        else if(!ok){
          w.group.frontier.blocked(w.selected.pos(),w.level.getGameTime());
          w.group.surveyRetry.failed(resourceCell(w.selected.pos()),w.level.getGameTime());

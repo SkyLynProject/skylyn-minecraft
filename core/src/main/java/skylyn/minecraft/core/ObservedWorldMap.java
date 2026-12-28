@@ -166,6 +166,14 @@ public final class ObservedWorldMap {
    return frontiers(origin,now,limit,within,c->true);
  }
  public List<Frontier> frontiers(Cell origin,long now,int limit,java.util.function.Predicate<Cell> within,java.util.function.Predicate<Cell> eligible){
+   return rankedFrontiers(origin,now,limit,within,eligible,4,18);
+ }
+ /** Recovery only: revisit the same bounded recent stand evidence with a lower
+  * information threshold. Never offers a wholly known neighborhood. */
+ public List<Frontier> recoveryFrontiers(Cell origin,long now,int limit,java.util.function.Predicate<Cell> within,java.util.function.Predicate<Cell> eligible){
+   return rankedFrontiers(origin,now,limit,within,eligible,1,3);
+ }
+ private List<Frontier> rankedFrontiers(Cell origin,long now,int limit,java.util.function.Predicate<Cell> within,java.util.function.Predicate<Cell> eligible,int minimumUnknown,int maximumUnknown){
    if(limit<=0)return List.of();
    // Keep the original LinkedHashMap encounter order and iterator fail-fast
    // behavior. Predicates are arbitrary callbacks: never cache or reorder them.
@@ -179,7 +187,7 @@ public final class ObservedWorldMap {
      double d=distance2(p,origin);
      if(d<9||d>144)continue;
      int n=memo.unknown(p,within);
-     if(n>=4)ranked.add(new Frontier(p,n,n*1.8-Math.sqrt(d)*.45));
+     if(n>=minimumUnknown&&n<=maximumUnknown)ranked.add(new Frontier(p,n,n*1.8-Math.sqrt(d)*.45));
    }
    ranked.sort(Comparator.comparingDouble(Frontier::score).reversed().thenComparingInt(f->f.cell().x()).thenComparingInt(f->f.cell().z()).thenComparingInt(f->f.cell().y()));
    // Offer distinct frontier sectors first, rather than filling the budget with adjacent stands.
