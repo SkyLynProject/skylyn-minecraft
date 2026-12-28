@@ -79,6 +79,19 @@ public final class MineSitePlan {
      ||EngineeringKnowledge.returnClearance(completedStands()).contains(cell)
      ||completedStands().stream().anyMatch(p->p.offset(0,-1,0).equals(cell));
  }
+ /** Ordered completed stands are L2 geometry, never navigation permission. */
+ public int serviceDistance(Cell at){var stands=completedStands();int i=stands.indexOf(at);return i<0?-1:stands.size()-1-i;}
+ public Optional<Cell> nextServiceStand(Cell at){var stands=completedStands();int i=stands.indexOf(at);return i<0||i+1>=stands.size()?Optional.empty():Optional.of(stands.get(i+1));}
+ public Optional<Cell> nextReturnStand(Cell at){var stands=completedStands();int i=stands.indexOf(at);return i<=0?Optional.empty():Optional.of(stands.get(i-1));}
+ /** A completed reverse sequence from native confirmed edges is historical
+  * traversal evidence only; it is never a permission or resource receipt. */
+ public boolean returnTraversed(List<Cell> observed){
+   var stands=completedStands();int n=stands.size();
+   if(n<2||observed.size()<n)return false;
+   int offset=observed.size()-n;
+   for(int i=0;i<n;i++)if(!stands.get(n-1-i).equals(observed.get(offset+i)))return false;
+   return true;
+ }
  public boolean completed(){return !blocked&&progress==cells.size();}
  public void block(){blocked=true;}
  /** Unknown native effects must not reopen this project. */

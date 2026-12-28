@@ -2507,6 +2507,12 @@ final class SettlementSession {
        boolean continuation=goal.purpose()==Purpose.CULTIVATE&&w.group.farm.get(dest).map(pl->pl.stage()==FarmLedger.Stage.PLANTED).orElse(false);
        String lead="district-trip:"+goal.key()+":"+(mineService?"mine-service:"+w.group.mineSite.id()+":":"")+dest.asLong();
        var next=facility?nextFacilityLeg(w,dest,lead):mineService&&dest.distSqr(origin)<=64&&expeditionStand(w,dest)?dest:nextDistrictLeg(w,dest,mineService);
+       // Once on the completed mine corridor, use its ordered next stand rather
+       // than jumping across turns by straight-line distance.
+       if(mineService){
+         var ordered=w.group.mineSite.nextServiceStand(resourceCell(origin));
+         if(ordered.isPresent()){var q=pos(ordered.get());next=expeditionStand(w,q)?q:null;}
+       }
        if(next==null||!leadAllowed(w,lead,next,false))continue;
        if(continuation&&(next.equals(dest)||w.group.farm.owns(next)))continue;
        int before=out.size();String target=lead+":"+next.asLong();
@@ -4743,7 +4749,8 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    if(w.group.roadHistory.contains(resourceCell(p)))return "CUT_ROAD_HISTORY";
    if(w.group.accessProject!=null&&w.group.accessProject.entries().stream().anyMatch(e->e.work().cell().equals(resourceCell(p))))return "CUT_ACCESS_PROJECT";
    if(prospective)return null;
-   if(workers.values().stream().anyMatch(x->x.level==w.level&&live(x)&&x.movementDestination!=null&&(x.movementDestination.equals(p)||x.movementDestination.equals(p.above()))))return "CUT_MOVEMENT_DESTINATION";
+   if(move.cutConflicts(w.level,p))return "CUT_MOVEMENT_DESTINATION";
+   if(workers.values().stream().anyMatch(x->x.level==w.level&&live(x)&&p.equals(x.actor.blockPosition().below())))return "CUT_ACTOR_FLOOR";
    return w.level.getEntities(w.actor,new AABB(p).inflate(.05,1,.05)).stream().noneMatch(e->e instanceof net.minecraft.world.entity.LivingEntity)
        ?null:"CUT_LIVING_ENTITY_OCCUPIED";
  }
@@ -4817,8 +4824,7 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    if(!known(w,floor)||!land(w,floor))return false;
    var st=w.level.getBlockState(floor);
    if(!st.isFaceSturdy(w.level,floor,Direction.UP)||!st.getFluidState().isEmpty()||st.getBlock() instanceof FallingBlock)return false;
-   if(workers.values().stream().anyMatch(x->x.level==w.level&&live(x)
-      &&(p.equals(x.actor.blockPosition().below())||p.above().equals(x.movementDestination))))return false;
+   if(move.cutConflicts(w.level,p)||workers.values().stream().anyMatch(x->x.level==w.level&&live(x)&&p.equals(x.actor.blockPosition().below())))return false;
    return w.level.getEntities(w.actor,new AABB(p).inflate(.05,1,.05)).stream().noneMatch(e->e instanceof net.minecraft.world.entity.LivingEntity);
  }
  private boolean mineralPose(Worker w,BlockPos q,BlockPos target){
@@ -4863,6 +4869,8 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    if(siteFenced(interactionSite(w,p)))return "CELL_TARGET_SITE_FENCED";
    var surfaceDenial=resourceSurfaceDenial(w,p);
    if(surfaceDenial!=null)return surfaceDenial;
+   if(move.cutConflicts(w.level,p))return "CUT_MOVEMENT_DESTINATION";
+   if(workers.values().stream().anyMatch(x->x.level==w.level&&live(x)&&p.equals(x.actor.blockPosition().below())))return "CUT_ACTOR_FLOOR";
    if(!land(w,service))return "CELL_SERVICE_LAND";
    if(!walkStand(w,service))return "CELL_SERVICE_STAND";
    if(!sight(w,p,false))return "CELL_NOT_VISIBLE";
@@ -5013,7 +5021,7 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    if(inBase(w,p)||farmNear(w,p,1)||farmNear(w,p.above(),1)||baseAccess(w,p,true)||baseAccess(w,p.above(),true))return false;
    if(!known(w,p.above())||!w.level.getBlockState(p.above()).isAir()||!sight(w,p.above(),true))return false;
    if(w.level.getEntities(w.actor,new AABB(p).inflate(.05,1,.05)).stream().anyMatch(e->e instanceof net.minecraft.world.entity.LivingEntity))return false;
-   if(workers.values().stream().anyMatch(x->x.level==w.level&&live(x)&&(p.equals(x.actor.blockPosition().below())||p.above().equals(x.movementDestination))))return false;
+   if(move.cutConflicts(w.level,p)||workers.values().stream().anyMatch(x->x.level==w.level&&live(x)&&p.equals(x.actor.blockPosition().below())))return false;
    var state=w.level.getBlockState(p);
    if(MiningResources.terrain(state)==null||!canMine(w,state))return false;
    for(var d:Direction.values()){
@@ -5711,13 +5719,28 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    if(MinecraftKnowledge.reach(ReachAdvisor.EXACT,request).orElseThrow().isEmpty()||!inside(w,target))return false;
    reportProcess(w,w.movementProcess);move.assign(w.actor,target);reportProcess(w,w.movementProcess);w.movementProcess=move.process(w.actor);
    w.movementDestination=w.movementProcess==null?null:target.immutable();
+   var project=w.group.mineSite;
+   if(w.movementProcess!=null&&project!=null){
+     var route=project.completedStands();var process=w.movementProcess;var origin=resourceCell(w.actor.blockPosition());var journey=w.returnJourney;
+     var trace=journey!=null?journey.mineTrace(project.id(),route,origin).orElse(null):
+       route.size()>=2&&project.service().equals(origin)?new ContinuousRoute.StepTrace(MineSitePlan.MAX_SECTIONS+1):null;
+     if(trace!=null)move.observeTraversal(w.actor,process,observed->{
+       if(!live(w)||w.group.mineSite!=project||w.movementProcess!=process||w.returnJourney!=journey||!route.equals(project.completedStands())){trace.clear();return;}
+       int n=observed.size();if(n<2)return;
+       trace.observed(observed.get(n-2),observed.get(n-1));
+       if(project.returnTraversed(trace.snapshot())){
+         report(w,"MINE_RETURN_TRAVERSED","project="+project.id()+" move="+process.snapshot().id()+" stands="+route.size()+" from="+pos(route.get(route.size()-1)).toShortString()+" to="+pos(route.get(0)).toShortString()+" traversal_proven=true credit=0");
+         trace.clear();
+       }
+     });
+   }
    return w.movementProcess!=null;
  }
  private boolean travelTerrainAuthority(Worker w){
    return w.task!=null&&w.selected!=null&&w.support==null&&w.activeAidDependency==null&&w.aid==null&&w.relay==null
      &&!w.group.cx0&&w.actor.onGround()&&!w.actor.isInWater()&&processLive(w)
      &&productionTerrain(w)
-     &&!ordinarySurvey(w.selected)&&!escapeTrip(w.selected);
+     &&!ordinarySurvey(w.selected)&&!escapeTrip(w.selected)&&!mineTask(w.selected)&&!mineDistrictTrip(w.selected);
  }
  private boolean travelEditAuthority(Worker w,WorkDirector.Kind kind){
    return travelTerrainAuthority(w)&&w.intent.permits(kind,w.selected.offer().target(),MissionIntent.Relation.DEPENDENCY,Set.of(MissionIntent.Effect.TEMPORARY_TERRAIN,MissionIntent.Effect.TERRAIN_MODIFICATION));
@@ -6291,7 +6314,7 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
       w.group.engineering.intact(EngineeringAssets.Kind.LIGHT,resourceCell(p),w.level.getGameTime())||
       w.group.accessProject!=null&&w.group.accessProject.pending(resourceCell(p)).isPresent())return false;
    if(w.group.board.snapshot().values().stream().anyMatch(q->q.distSqr(p)<=4)||w.group.facilityPlan.snapshot().values().stream().anyMatch(q->q.distSqr(p)<=4))return false;
-   if(workers.values().stream().anyMatch(x->x.level==w.level&&live(x)&&(p.equals(x.actor.blockPosition().below())||p.above().equals(x.movementDestination))))return false;
+   if(move.cutConflicts(w.level,p)||workers.values().stream().anyMatch(x->x.level==w.level&&live(x)&&p.equals(x.actor.blockPosition().below())))return false;
    if(w.level.getEntities(w.actor,new AABB(p).inflate(.05,1,.05)).stream().anyMatch(e->e instanceof net.minecraft.world.entity.LivingEntity))return false;
    for(var d:Direction.values()){
      var q=p.relative(d);if(!known(w,q))return false;var st=w.level.getBlockState(q);
@@ -6321,6 +6344,12 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
  private boolean returnLeg(Worker w){
    var journey=w.returnJourney;var origin=w.actor.blockPosition();
    if(journey==null||journey.expected()!=null)return false;
+   // The actual excavated corridor is a stronger return hint than an
+   // arbitrary remembered edge. All normal return admission still applies.
+   var project=w.group.mineSite;
+   if(project!=null){var previous=project.nextReturnStand(resourceCell(origin));
+     if(previous.isPresent()&&mineRouteUsable(w,project)&&beginReturnMove(w,pos(previous.get()),1))return true;
+   }
    BlockPos blockedNext=null,gapNext=null;
    for(int retry=0;retry<4;retry++){
      var path=w.group.travel.route(origin,p->journey.arrived(resourceCell(p)),
@@ -6927,6 +6956,7 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
      if(!movementResult(w).equals("ARRIVED")){
        String failure=movementResult(w);
        if(w.routeFrom!=null&&w.routeTo!=null)w.group.travel.failed(w.routeFrom,w.routeTo,now);
+       if(mineTask(c)){finish(w,false,"MINE_SERVICE_APPROACH_"+failure);return;}
        // Within this L3 task, try another actual stand for recoverable route failures.
        // Threat, execution errors and invalid/expired authority do not permit blind retry.
        if(c.pos()!=null&&live(w)&&Set.of("INSUFFICIENT_EVIDENCE","NOT_FOUND","BUDGET_EXHAUSTED","BLOCKED_RETRY_LIMIT","OUT_OF_RANGE","NO_PROGRESS").contains(failure)){
@@ -6954,6 +6984,10 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
          var poses=facility?facilityPoses(w,target):List.<VoxelTerrain.Cell>of();
          double before=facility?InteractionPoseAdvisor.remaining(from,poses):ExpeditionHints.approachCost(from,dest);
          double after=facility?InteractionPoseAdvisor.remaining(at,poses):ExpeditionHints.approachCost(at,dest);
+         if(mineDistrictTrip(c)&&w.group.mineSite!=null&&w.group.mineSite.id().equals(mineDistrictProject(c))){
+           int startSteps=w.group.mineSite.serviceDistance(from),endSteps=w.group.mineSite.serviceDistance(at);
+           if(startSteps>=0&&endSteps>=0){before=startSteps;after=endSteps;}
+         }
          boolean serviceReady=false;
          if(facility&&placeable(w,target)&&Double.isFinite(facilityScore(w,target,goal.subject()))){
            boolean novel=w.missionBudget.condition(w.taskMission,"facility_service:"+target.asLong());serviceReady=novel;

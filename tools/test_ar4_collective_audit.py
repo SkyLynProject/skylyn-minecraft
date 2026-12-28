@@ -23,6 +23,14 @@ class CollectiveAudit(unittest.TestCase):
         self.assertEqual(r["mine_return_geometry_reports"],{"USABLE_GEOMETRY":1})
         self.assertEqual(r["engineering_report_counts"]["L2_BASE_TEMPLATE_SELECTED"],1)
         self.assertIsNone(r["autonomy_pass"])
+    def test_traversal_report_separate_from_geometry(self):
+        proof=row("MINE_RETURN_TRAVERSED","project=p move=mv stands=4 from=1, 61, 0 to=0, 64, 0 traversal_proven=true credit=0")
+        r=audit([proof,proof,row("MINE_RETURN_GEOMETRY","project=p state=USABLE_GEOMETRY traversal_proven=false"),
+                 row("MINE_RETURN_TRAVERSED","project=p move=bad stands=1 traversal_proven=true credit=0"),
+                 row("MINE_RETURN_TRAVERSED","project=p move=bad2 stands=4 traversal_proven=false credit=0")])
+        self.assertEqual(r["mine_return_traversal_receipts"],1)
+        self.assertEqual(r["mine_return_geometry_reports"],{"USABLE_GEOMETRY":1})
+        self.assertIsNone(r["autonomy_pass"])
     def test_lifecycle_cost_and_use(self):
         cost=row("ENGINEERING_ACTION_COST","asset=p actor_ticks=40 placed=true includes_upstream=false")
         use=row("ENGINEERING_ROAD_USER","asset=p physical_transition=true saved_ticks=unknown")

@@ -41,6 +41,7 @@ final class MoveSession implements AutoCloseable {
  BlockPos lastBoundaryStep;Vec3 lastBoundaryVelocity;
  final ArrayDeque<Cell> route=new ArrayDeque<>();final Set<Cell> visitedWaypoints=new HashSet<>();
  Cell pendingWaypoint,lookaheadAttempted;int failures;
+ ContinuousRoute.StepTrace traversal;java.util.function.Consumer<List<Cell>> traversalObserver;
  Job(SkyLynMod.Actor a,ServerLevel l,BlockPos p,UUID ignored,long t,NavigationEvidence memory,PlayerMoveAuthority.Grant playerGrant){
    actor=a;level=l;target=p.immutable();ignoredThreat=ignored;deadline=t+2400;lastMotionTick=t;lastMotionPosition=a.position();this.memory=memory;this.playerGrant=playerGrant;this.process=new CapabilityProcess(a.getUUID(),"skylyn:move",l.dimension().location()+":"+p.toShortString(),t);this.operationId=playerGrant==null?null:process.snapshot().id();
  }
@@ -123,6 +124,23 @@ final class MoveSession implements AutoCloseable {
  boolean active(SkyLynMod.Actor a){return jobs.containsKey(a.getUUID());}
  CapabilityProcess process(SkyLynMod.Actor a){var j=jobs.get(a.getUUID());return j==null?null:j.process;}
  boolean ownsProcess(SkyLynMod.Actor a,CapabilityProcess p){return p!=null&&process(a)==p;}
+ /** Owner-thread protection from real movement jobs, including player movement. */
+ boolean cutConflicts(ServerLevel level,BlockPos cut){
+   var cell=cell(cut);
+   for(var j:jobs.values())if(j.level==level&&ContinuousRoute.protectsCut(cell,cell(j.target),j.step==null?null:cell(j.step),live(j)&&j.process.running()))return true;
+   return false;
+ }
+ void observeTraversal(SkyLynMod.Actor actor,CapabilityProcess process,java.util.function.Consumer<List<Cell>> observer){
+   var j=jobs.get(actor.getUUID());
+   if(j==null||j.actor!=actor||j.process!=process||!j.process.running())return;
+   j.traversal=new ContinuousRoute.StepTrace(MineSitePlan.MAX_SECTIONS+1);j.traversalObserver=Objects.requireNonNull(observer);
+ }
+ private void confirmTraversalStep(Job j){
+   if(j.traversal==null||j.stepOrigin==null||j.step==null||!j.actor.onGround()||!j.step.equals(j.actor.blockPosition()))return;
+   j.traversal.observed(cell(j.stepOrigin),cell(j.step));
+   // Diagnostics must not change the result or control of a native move.
+   try{j.traversalObserver.accept(j.traversal.snapshot());}catch(RuntimeException ex){SkyLynMod.LOG.warn("SKYLYN_MOVE_TRAVERSAL_DIAGNOSTIC_ERROR",ex);}
+ }
 
  String status(SkyLynMod.Actor a){return active(a)?"ACTIVE":statuses.getOrDefault(a.getUUID(),"IDLE");}
  String diagnostic(SkyLynMod.Actor a){var j=jobs.get(a.getUUID());return j==null?status(a):
@@ -555,6 +573,7 @@ final class MoveSession implements AutoCloseable {
  private boolean live(Job j){return liveActor(j.actor,j.level);}
  private boolean centered(Job j,BlockPos p){var a=j.actor;return a.onGround()&&a.blockPosition().equals(p)&&Math.abs(a.getX()-p.getX()-.5)<.3&&Math.abs(a.getZ()-p.getZ()-.5)<.3;}
  private void retry(Job j){
+   if(j.traversal!=null)j.traversal.clear();
    halt(j.actor);releaseStep(j);j.step=null;j.route.clear();j.pendingWaypoint=null;j.lookaheadAttempted=null;j.scan=null;j.waitSince=-1;j.shortcutChecked=false;j.cacheAttempted=true;j.fullScanWaits=0;cancelPlan(j);
    if(++j.failures>=4)finish(j,"BLOCKED_RETRY_LIMIT");
  }
@@ -679,12 +698,16 @@ final class MoveSession implements AutoCloseable {
        else if(j.shortcutChecked&&j.route.isEmpty())j.scanTicks++;
        else j.otherWaitTicks++;
      }
-     if(centered(j,j.target)||j.step==null&&j.actor.onGround()&&j.actor.blockPosition().equals(j.target)){finish(j,"ARRIVED");continue;}
+     if(centered(j,j.target)||j.step==null&&j.actor.onGround()&&j.actor.blockPosition().equals(j.target)){
+       if(j.target.equals(j.step))confirmTraversalStep(j);
+       finish(j,"ARRIVED");continue;
+     }
      if(j.step!=null){
        if(!planAllowed(j.actor,j.actor.blockPosition(),j.step)){finish(j,"OUTSIDE_SCOPE");continue;}
        var next=j.route.peekFirst();
        boolean reached=ContinuousRoute.advance(cell(j.stepOrigin),cell(j.step),next,cell(j.actor.blockPosition()),j.actor.onGround(),centered(j,j.step));
        if(reached){
+         confirmTraversalStep(j);
          releaseStep(j);
          if(j.route.isEmpty()&&j.pendingWaypoint!=null){
            j.visitedWaypoints.add(j.pendingWaypoint);j.pendingWaypoint=null;j.lookaheadAttempted=null;

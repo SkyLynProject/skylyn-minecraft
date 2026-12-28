@@ -36,6 +36,26 @@ public final class ContinuousRoute {
    }
    return List.copyOf(path);
  }
+ /** Only a currently owned native move may protect its requested destination
+  * and the immediate in-flight step. Historical target/receipt data is not a lease. */
+ public static boolean protectsCut(Cell cut,Cell target,Cell step,boolean active){
+   if(!active||cut==null)return false;
+   var above=cut.offset(0,1,0);
+   return cut.equals(target)||above.equals(target)||cut.equals(step)||above.equals(step);
+ }
+ /** Bounded evidence from confirmed native edges of one movement job, not a planned route. */
+ public static final class StepTrace {
+   private final int limit;private final ArrayDeque<Cell> cells=new ArrayDeque<>();
+   public StepTrace(int limit){if(limit<2)throw new IllegalArgumentException();this.limit=limit;}
+   public void clear(){cells.clear();}
+   public void observed(Cell from,Cell to){
+     Objects.requireNonNull(from);Objects.requireNonNull(to);
+     if(Math.abs((long)from.x()-to.x())+Math.abs((long)from.z()-to.z())!=1||Math.abs((long)from.y()-to.y())>1){clear();return;}
+     if(!from.equals(cells.peekLast())){clear();cells.add(from);}
+     cells.add(to);while(cells.size()>limit)cells.removeFirst();
+   }
+   public List<Cell> snapshot(){return List.copyOf(cells);}
+ }
  /** Short-lived exclusive next-cell reservation; it grants no movement authority. */
  public static final class Reservations {
    private record Lease(UUID actor,long until){}
