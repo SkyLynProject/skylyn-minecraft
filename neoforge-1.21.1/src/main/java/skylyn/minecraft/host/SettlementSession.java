@@ -100,7 +100,7 @@ final class SettlementSession {
    List<RecipeNeedAdvisor.Source> adviceSources=List.of();
    AidAdviceKey aidAdviceKey;Future<AdviceRuntime.Result> aidFuture;List<RecipeNeedAdvisor.Advice> aidAdvice=List.of();long aidAdviceAt=-100,lastAidPlanReport=-100;
    final Map<String,AidDependency> aidDependencies=new HashMap<>();AidDependency activeAidDependency;
-   final Set<String> restricted=new HashSet<>();final Map<String,Map<String,Integer>> scopes=new HashMap<>();
+   final Set<String> restricted=new HashSet<>();final Map<String,Map<String,Integer>> scopes=new HashMap<>();final Map<String,MaterialDemandBoard.Receipt> receiptOffers=new HashMap<>();
    final Map<String,Map<String,RecipeNeedAdvisor.Advice>> craftAdvice=new HashMap<>();
    final DirectedWorkMemory directedWork=new DirectedWorkMemory();final LeadContinuity leadContinuity=new LeadContinuity();String attentionLead;UUID attentionMission;BlockPos directedOrigin;boolean verifiedApproach,verifiedMineAdvance;long recipeGraceAt=-1,lastRecipeGrace=-100;int irrigationCursor,decisionFurnaces,decisionChests;final MissionProgressBudget missionBudget=new MissionProgressBudget();boolean verifiedPlanAdvance;final Set<UUID> reportedProcesses=new HashSet<>();LocalProductionPlan localPlan;RecipeNeedAdvisor.Step activePlanStep;Map<String,Integer> planBefore=Map.of();final Map<String,Map<String,RecipeNeedAdvisor.Advice>> planOffers=new HashMap<>();
    RecipeNeedAdvisor.Advice activeCraft;UUID activeCraftMission,interruptedMission,taskMission;boolean activeCraftEmergency;
@@ -3494,7 +3494,7 @@ final class SettlementSession {
      report(w,w.group.cx5?"CX5_ABORTED":w.group.cx4?"CX4_ABORTED":"CX0_ABORTED","reason=THREAT");revoke(w.actor);return;
    }
    var now=w.level.getGameTime();w.cooldown.entrySet().removeIf(e->e.getValue()<=now);
-   w.restricted.clear();w.scopes.clear();w.craftAdvice.clear();w.planOffers.clear();w.aidDependencies.clear();probeContinuation(w);refreshFacilities(w);reconcileSupport(w);w.goalCooldown.entrySet().removeIf(e->e.getValue()<=now);var decisionStock=CraftBackend.plainStock(w.actor.inventory().stage());w.decisionFurnaces=count(decisionStock,"minecraft:furnace");w.decisionChests=count(decisionStock,"minecraft:chest");refreshTableIntent(w,count(decisionStock,TablePlacementPort.ITEM));planGroup(w);refreshPreparations(w);var out=new ArrayList<Candidate>();var a=w.actor;
+   w.restricted.clear();w.scopes.clear();w.receiptOffers.clear();w.craftAdvice.clear();w.planOffers.clear();w.aidDependencies.clear();probeContinuation(w);refreshFacilities(w);reconcileSupport(w);w.goalCooldown.entrySet().removeIf(e->e.getValue()<=now);var decisionStock=CraftBackend.plainStock(w.actor.inventory().stage());w.decisionFurnaces=count(decisionStock,"minecraft:furnace");w.decisionChests=count(decisionStock,"minecraft:chest");refreshTableIntent(w,count(decisionStock,TablePlacementPort.ITEM));planGroup(w);refreshPreparations(w);var out=new ArrayList<Candidate>();var a=w.actor;
    if(threat!=null&&threat.isAlive()&&a.hasLineOfSight(threat)&&a.distanceToSqr(threat)<=64){
      boolean close=a.isWithinMeleeAttackRange(threat);
      boolean strong=a.getHealth()>a.getMaxHealth()*.65f&&a.hunger>6;
@@ -3685,7 +3685,7 @@ final class SettlementSession {
    if((w.group.mineSite==null||w.group.mineSite.terminal())&&now-w.lastMinePlanning>=40&&supports(w,Blocks.STONE.defaultBlockState())){
      w.lastMinePlanning=now;planMineSite(w);
    }
-   mineOffers(w,out);engineeringOffers(w,out,stock);shelterOffers(w,out,stock);lightingOffers(w,out,stock);relayOffers(w,out);aidOffers(w,out);aidRuleOffers(w,out,stock);boolean pendingRules=ruleOffers(w,out,stock);districtTripOffers(w,out,stock);expeditionOffers(w,out,stock);
+   mineOffers(w,out);engineeringOffers(w,out,stock);shelterOffers(w,out,stock);lightingOffers(w,out,stock);relayOffers(w,out);aidOffers(w,out);aidRuleOffers(w,out,stock);boolean pendingRules=ruleOffers(w,out,stock);materialReceiptOffers(w,out,stock);districtTripOffers(w,out,stock);expeditionOffers(w,out,stock);
    var waitingMission=w.group.commitments.current(a.getUUID()).orElse(null);
    boolean waitingAdvice=pendingRules&&w.adviceFuture!=null&&!w.adviceFuture.isDone();
    boolean usefulNow=waitingAdvice&&out.stream().anyMatch(c->{
@@ -4086,6 +4086,7 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
      if(w.blockedSince<0)w.blockedSince=now;
      boolean support=w.group.commitments.supporting(mission.id(),now);
      boolean material=w.group.materialDemands.waiting(mission.id(),now,n->materialDemandLive(w.group,n))
+       ||w.group.materialDemands.receipt(mission.id(),w.actor.getUUID(),now,n->materialDemandLive(w.group,n)).isPresent()
        ||w.facilityIntent!=null&&w.group.stock.dependency(w.facilityIntent.task(),now).isPresent();
      boolean recipe=pendingRecipe(w,mission,now);
      boolean heat=pendingHeat(w,mission);
@@ -4133,6 +4134,8 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
      return;
    }
    var o=decision.get().offer();var c=out.stream().filter(x->x.offer().equals(o)).findFirst().orElseThrow();
+   var receiptOffer=w.receiptOffers.get(c.offer().identity());
+   if(receiptOffer!=null&&(mission==null||!receiptOffer.original().mission().equals(mission.id())))w.receiptOffers.remove(c.offer().identity());
    w.withdrawAllowance=0;w.withdrawTarget=0;
    AidDependency dep=mission!=null&&mission.goal().purpose()==Purpose.PLAYER_AID&&aidScoped(w,mission.goal(),c)?w.aidDependencies.get(c.offer().identity()):null;
    if(mission!=null&&scoped(w,mission.goal(),c)){
@@ -4183,6 +4186,9 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
        UUID dependencyMission=mission!=null&&mission.id().equals(dependencyMission(w))&&allowed(w,mission.goal(),c,describe(w,c))?mission.id():null;
        int available=wh==null?0:dependencyMission==null?w.group.stock.available(wh.store(),c.item(),now,STOCK_AGE):w.group.stock.availableFor(wh.store(),c.item(),a.getUUID(),dependencyMission,now,STOCK_AGE);
        int qty=Math.min(Math.min(c.quantity(),need),available);
+       var receipt=w.receiptOffers.get(c.offer().identity());
+       if(receipt!=null)qty=wh!=null&&mission!=null&&receipt.original().mission().equals(mission.id())&&receipt.original().store().equals(wh.store())&&receipt.original().category().equals(wh.category())&&receipt.original().item().equals(c.item())?
+         materialReceiptLimit(w,receipt,CraftBackend.plainStock(a.inventory().stage()),qty,now):0;
        if(dep!=null)qty=Math.min(qty,aidSourceLimit(w,c,now));
        var reserved=qty>0?(dependencyMission==null?w.group.stock.reserve(wh.store(),c.item(),a.getUUID(),mission==null?null:mission.id(),qty,now,now+600,STOCK_AGE):
          w.group.stock.reserveFor(wh.store(),c.item(),a.getUUID(),dependencyMission,qty,now,now+600,STOCK_AGE)).orElse(null):null;
@@ -4289,6 +4295,34 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    if(goal==null||!eligibleGoal(w,goal))return 0;
    var t=w.group.facilityTasks.current("table").orElse(null);
    return t==null?0:w.group.stock.prospective(t.id(),store,item,now,STOCK_AGE);
+ }
+ /** A deposited ordinary demand may suggest an existing local withdrawal,
+  * but never reserve stock or create a new mission. Native recipe advice wins. */
+ private int materialReceiptLimit(Worker w,MaterialDemandBoard.Receipt expected,Map<String,Integer> stock,int available,long now){
+   var m=w.group.commitments.current(w.actor.getUUID()).orElse(null);
+   if(m==null||!live(w)||!currentObjective(w,m.goal())||w.intent==null||!w.intent.mission().equals(m.id()))return 0;
+   var receipt=w.group.materialDemands.receipt(m.id(),w.actor.getUUID(),now,n->materialDemandLive(w.group,n)).orElse(null);
+   if(receipt==null||!receipt.sameRequest(expected))return 0;
+   String item=receipt.original().item();
+   int target=w.intent.conditions().stream().filter(c->c.key().equals("recipe_input:"+item)).mapToInt(MissionIntent.Condition::required).findFirst().orElse(0);
+   return receipt.quantity(count(stock,item),target,available);
+ }
+ private void materialReceiptOffers(Worker w,List<Candidate> out,Map<String,Integer> stock){
+   var m=w.group.commitments.current(w.actor.getUUID()).orElse(null);if(m==null||pendingHeat(w,m))return;
+   long now=w.level.getGameTime();
+   var receipt=w.group.materialDemands.receipt(m.id(),w.actor.getUUID(),now,n->materialDemandLive(w.group,n)).orElse(null);
+   if(receipt==null)return;
+   var need=receipt.original();
+   for(var c:out){
+     if(c.offer().kind()!=WorkDirector.Kind.HAUL||!c.offer().target().startsWith("take:")||!need.item().equals(c.item())||
+        scoped(w,m.goal(),c)||protectedWithdrawal(w,c)||urgentFood(w,c)||!candidateLive(w,c))continue;
+     var wh=w.warehouses.get(c.offer().target().split(":",3)[1]);
+     if(wh==null||!need.store().equals(wh.store())||!need.category().equals(wh.category()))continue;
+     int qty=materialReceiptLimit(w,receipt,stock,Math.min(c.quantity(),w.group.stock.available(wh.store(),c.item(),now,STOCK_AGE)),now);
+     if(qty<=0)continue;
+     w.scopes.computeIfAbsent(c.offer().identity(),k->new HashMap<>()).put(m.goal().key(),qty);
+     w.receiptOffers.put(c.offer().identity(),receipt);
+   }
  }
  private Optional<MaterialDemandBoard.Need> materialDemand(Worker w,String key,String category,UUID store){
    return w.group.materialDemands.match(w.actor.getUUID(),store,key,category,w.level.getGameTime(),n->materialDemandLive(w.group,n));
@@ -8529,15 +8563,20 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
        if(!aidDependencyLive(w,w.activeAidDependency)||safe<ticket.quantity())return "AID_SHARED_RESERVE_CHANGED";
      }
    }
+   var receipt=take?w.receiptOffers.get(c.offer().identity()):null;
+   int receiptLimit=receipt==null?Integer.MAX_VALUE:processLive(w)&&receipt.original().store().equals(dest.store())&&receipt.original().category().equals(dest.category())&&receipt.original().item().equals(c.item())?
+     materialReceiptLimit(w,receipt,localStock,w.stockClaim.quantity(),now):0;
+   if(receiptLimit<=0)return "MATERIAL_RECEIPT_CHANGED";
    var src=take?chest:local;var dst=take?local:chest;
    for(int i=0;i<src.getContainerSize();i++){
      var s=src.getItem(i);if(s.isEmpty()||!item(s).equals(c.item())||!s.getComponentsPatch().isEmpty())continue;
      if(!take&&!Objects.equals(category(w,s),dest.category()))return "WAREHOUSE_CATEGORY_CHANGED";
-     int demand=reserve(w,s,local,localStock);int n=Math.min(s.getCount(),take?Math.min(w.stockClaim.quantity(),Math.min(c.quantity(),SettlementPolicy.withdrawalNeed(total,demand,w.withdrawTarget))):excess(total,demand,c.quantity()));if(n==0)return "NO_SURPLUS";
+     int demand=reserve(w,s,local,localStock);int n=Math.min(s.getCount(),take?Math.min(w.stockClaim.quantity(),Math.min(c.quantity(),SettlementPolicy.withdrawalNeed(total,demand,w.withdrawTarget))):excess(total,demand,c.quantity()));n=Math.min(n,receiptLimit);if(n==0)return "NO_SURPLUS";
      var shown=s.copyWithCount(1);var remainder=dst.addItem(s.copyWithCount(n));int moved=n-remainder.getCount();if(moved<=0){observeWarehouse(w,dest,chestBefore,now);return "WAREHOUSE_FULL";}
      s.shrink(moved);
      if(!warehouseLive(w,dest)||!StorageExecution.same(before,w.actor.inventory().stage())||!StorageExecution.same(chestBefore,StorageExecution.snapshot(dest.identity())))return "STALE_TRANSFER";
      if(stableWithdrawal.isPresent()&&(!processLive(w)||dependencyMission(w)==null||!w.group.stock.admission(w.stockClaim,sourceBefore,now)))return "DEPENDENCY_AUTHORITY_CHANGED";
+     if(receipt!=null&&(!processLive(w)||materialReceiptLimit(w,receipt,CraftBackend.plainStock(w.actor.inventory().stage()),w.stockClaim.quantity(),now)<moved))return "MATERIAL_RECEIPT_CHANGED";
      if(stableDeposit.isPresent()&&(!processLive(w)||stableDonorNeed(w,c.item(),dest.category(),dest.store()).filter(d->d.id().equals(stableDeposit.get().id())).isEmpty()))return "DEPENDENCY_DONOR_CHANGED";
      if(take){
        StorageExecution.write(dest.identity(),chest);if(!StorageExecution.same(chest,StorageExecution.snapshot(dest.identity())))return "TRANSFER_UNCONFIRMED";w.actor.inventory().commit(local);

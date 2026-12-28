@@ -17,7 +17,7 @@ public final class MaterialDemandBoard {
  private final Map<UUID,Delivered> delivery=new HashMap<>();
  private final Map<UUID,Integer> rounds=new HashMap<>();
  private final Map<UUID,Set<UUID>> receivedEffects=new HashMap<>();
- public boolean canRequest(UUID mission){return needs.size()<16&&!requested.contains(mission)&&(rounds.containsKey(mission)||rounds.size()<64)&&rounds.getOrDefault(mission,0)<4;}
+ public boolean canRequest(UUID mission){return delivery.size()<16&&!requested.contains(mission)&&(rounds.containsKey(mission)||rounds.size()<64)&&rounds.getOrDefault(mission,0)<4;}
  public boolean request(Need n){
   if(!canRequest(n.mission()))return false;
   needs.put(n.mission(),n);requested.add(n.mission());rounds.merge(n.mission(),1,Integer::sum);delivery.put(n.mission(),new Delivered(n,0,0));return true;
@@ -38,6 +38,20 @@ public final class MaterialDemandBoard {
  }
  public boolean waiting(UUID mission,long now,Predicate<Need> live){
   return active(now,live).stream().anyMatch(n->n.mission().equals(mission));
+ }
+ /** Advisory receipt state: a verified deposit is neither a reservation nor an inventory gain. */
+ public record Receipt(Need original,int round,int outstanding){
+  public Receipt{Objects.requireNonNull(original);if(round<1||round>4||outstanding<1||outstanding>original.quantity())throw new IllegalArgumentException();}
+  public boolean sameRequest(Receipt other){return other!=null&&round==other.round()&&original.equals(other.original());}
+  public int quantity(int held,int required,int available){
+   if(held<0||required<0||available<0)throw new IllegalArgumentException();
+   return Math.min(outstanding,Math.min(available,Math.max(0,required-held)));
+  }
+ }
+ public Optional<Receipt> receipt(UUID mission,UUID requester,long now,Predicate<Need> live){
+  var d=delivery.get(mission);if(d==null)return Optional.empty();var n=d.original();
+  if(!n.requester().equals(requester)||now<n.issued()||now>n.expires()||!live.test(n)||d.deposited()<=d.received())return Optional.empty();
+  return Optional.of(new Receipt(n,rounds.get(mission),d.deposited()-d.received()));
  }
  public Optional<Need> match(UUID donor,UUID store,String item,String category,long now,Predicate<Need> live){
   return active(now,live).stream().filter(n->!n.requester().equals(donor)&&n.store().equals(store)&&n.item().equals(item)&&n.category().equals(category))
