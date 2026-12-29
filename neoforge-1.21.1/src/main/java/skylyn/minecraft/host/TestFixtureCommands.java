@@ -26,6 +26,8 @@ final class TestFixtureCommands {
   private static final GameProfile FAKE_PROFILE = new GameProfile(
       UUID.fromString("5a17e6b2-1f4c-4d8e-9a34-7bd3c2f0e001"), "SkyLynFixture");
 
+  private static FarmSimulation tickFixture;
+  static void closeTickFixture(){if(tickFixture!=null){tickFixture.close();tickFixture=null;}}
   private TestFixtureCommands(){}
 
   static void register(CommandDispatcher<CommandSourceStack> dispatcher){
@@ -33,6 +35,8 @@ final class TestFixtureCommands {
       .requires(s->s.hasPermission(2))
       .then(Commands.literal("probe").executes(TestFixtureCommands::probe))
       .then(Commands.literal("fakeplayer").executes(TestFixtureCommands::fakeplayer))
+      .then(Commands.literal("tickticket").executes(c->tickTicket(c,true)))
+      .then(Commands.literal("untickticket").executes(c->tickTicket(c,false)))
       .then(Commands.literal("preseedplot").then(Commands.argument("target",
         net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos()).executes(TestFixtureCommands::preseedPlot)))
       .then(Commands.literal("clearwater").executes(TestFixtureCommands::clearWater)));
@@ -70,6 +74,16 @@ final class TestFixtureCommands {
       level.addNewPlayer(fake);
     }
     LOG.info("SKYLYN_TESTFIXTURE fakeplayer added={} already={} present={} {}",!already,already,level.players().contains(fake),fields(level,pos));
+    return 1;
+  }
+
+  // Test-only native backend probe, never registered in normal operation.
+  private static int tickTicket(CommandContext<CommandSourceStack> ctx,boolean add){
+    var level=ctx.getSource().getLevel();var pos=BlockPos.containing(ctx.getSource().getPosition());
+    if(add&&(!level.hasChunkAt(pos)||!level.getBlockState(pos).is(Blocks.WHEAT)))return 0;
+    if(tickFixture==null)tickFixture=new FarmSimulation(UUID.fromString("5a17e6b2-1f4c-4d8e-9a34-7bd3c2f0e029"));
+    tickFixture.reconcile(add?java.util.List.of(new FarmSimulation.Site(level,new ChunkPos(pos))):java.util.List.of());
+    LOG.info("SKYLYN_TESTFIXTURE tickticket requested={} {}",add,fields(level,pos));
     return 1;
   }
 

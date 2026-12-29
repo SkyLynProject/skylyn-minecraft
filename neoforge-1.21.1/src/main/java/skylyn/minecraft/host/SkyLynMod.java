@@ -28,6 +28,7 @@ public final class SkyLynMod {
  private PlayerMoveAuthority moveAuthority;
  private MaintenanceSession maintenance;
  private SettlementSession settlement;
+ private FarmSimulation farmSimulation;
  private PickupSession pickup;
  private MiningSession mining;
  private ProductionSession production;
@@ -40,7 +41,7 @@ public final class SkyLynMod {
  private StrategySession strategy;
  private java.util.concurrent.ThreadPoolExecutor cognition;
  public SkyLynMod(IEventBus bus){
-   instance=this;TYPES.register(bus);bus.addListener(this::attributes);
+   instance=this;TYPES.register(bus);bus.addListener(this::attributes);bus.addListener(FarmSimulation::register);
    NeoForge.EVENT_BUS.addListener(this::started);
    NeoForge.EVENT_BUS.addListener(this::stopping);
    NeoForge.EVENT_BUS.addListener(this::tick);
@@ -140,8 +141,8 @@ public final class SkyLynMod {
    }
  }
  private void scopedArrowDamage(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post e){if(combat!=null)combat.rangedDamage(e);}
- private void started(ServerStartedEvent e){perfSamples=0;perfSum=perfMax=perfMove=perfProduction=perfSettlement=perfWindowStart=0;HumanProtection.open(e.getServer());MiningAuthority.clear();cognition=new java.util.concurrent.ThreadPoolExecutor(2,2,0,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<>(64),new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());moveAuthority=new PlayerMoveAuthority();session=new MoveSession(cognition,moveAuthority,this::playerMoveIdle);maintenance=new MaintenanceSession(this::legacyBusy,this::legacyOtherBusy,session,cognition);pickup=new PickupSession(cognition,session);mining=new MiningSession(cognition);production=new ProductionSession(cognition);production.warm(e.getServer().overworld());gather=new GatherSession(session,mining,pickup,production);smelt=new SmeltSession();toolGoal=new ToolGoalSession(cognition,gather,production,session,smelt);combat=new CombatSession(session);guard=new GuardSession(session,this::busy);team=new TeamSession(session,this::busy);strategy=new StrategySession(team);settlement=new SettlementSession(session,mining,pickup,production,combat,smelt,e.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("skylyn-world-memory.bin"));}
- private void stopping(ServerStoppingEvent e){if(settlement!=null){settlement.close();settlement=null;}if(maintenance!=null){maintenance.close();maintenance=null;}HumanProtection.close();MiningAuthority.clear();if(session!=null){strategy.close();strategy=null;team.close();team=null;guard.close();guard=null;combat.close();combat=null;toolGoal.close();toolGoal=null;smelt.close();smelt=null;gather.close();gather=null;pickup.close();pickup=null;session.close();session=null;if(moveAuthority!=null){moveAuthority.clear();moveAuthority=null;}mining.close();mining=null;production.close();production=null;cognition.shutdownNow();cognition=null;}}
+ private void started(ServerStartedEvent e){farmSimulation=new FarmSimulation();LOG.info("SKYLYN_FARM_TICK_POLICY enabled={} max_chunks={}",FarmSimulation.enabled(),skylyn.minecraft.core.FarmTickBudget.MAX_CHUNKS);perfSamples=0;perfSum=perfMax=perfMove=perfProduction=perfSettlement=perfWindowStart=0;HumanProtection.open(e.getServer());MiningAuthority.clear();cognition=new java.util.concurrent.ThreadPoolExecutor(2,2,0,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<>(64),new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());moveAuthority=new PlayerMoveAuthority();session=new MoveSession(cognition,moveAuthority,this::playerMoveIdle);maintenance=new MaintenanceSession(this::legacyBusy,this::legacyOtherBusy,session,cognition);pickup=new PickupSession(cognition,session);mining=new MiningSession(cognition);production=new ProductionSession(cognition);production.warm(e.getServer().overworld());gather=new GatherSession(session,mining,pickup,production);smelt=new SmeltSession();toolGoal=new ToolGoalSession(cognition,gather,production,session,smelt);combat=new CombatSession(session);guard=new GuardSession(session,this::busy);team=new TeamSession(session,this::busy);strategy=new StrategySession(team);settlement=new SettlementSession(session,mining,pickup,production,combat,smelt,e.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("skylyn-world-memory.bin"));}
+ private void stopping(ServerStoppingEvent e){if(farmSimulation!=null){farmSimulation.close();farmSimulation=null;}TestFixtureCommands.closeTickFixture();if(settlement!=null){settlement.close();settlement=null;}if(maintenance!=null){maintenance.close();maintenance=null;}HumanProtection.close();MiningAuthority.clear();if(session!=null){strategy.close();strategy=null;team.close();team=null;guard.close();guard=null;combat.close();combat=null;toolGoal.close();toolGoal=null;smelt.close();smelt=null;gather.close();gather=null;pickup.close();pickup=null;session.close();session=null;if(moveAuthority!=null){moveAuthority.clear();moveAuthority=null;}mining.close();mining=null;production.close();production=null;cognition.shutdownNow();cognition=null;}}
  private long perfSum,perfMax,perfMove,perfProduction,perfSettlement,perfWindowStart;private int perfSamples;
  private void tick(ServerTickEvent.Post e){
    if(session==null)return;
@@ -150,7 +151,9 @@ public final class SkyLynMod {
    pickup.tick();mining.tick();stamp=System.nanoTime();production.tick();perfProduction+=System.nanoTime()-stamp;
    gather.tick();smelt.tick();toolGoal.tick();combat.tick();team.tick();strategy.tick();guard.tick();
    stamp=System.nanoTime();settlement.tick();perfSettlement+=System.nanoTime()-stamp;
-   if(e.getServer().getTickCount()%20==0){cognition.purge();maintenance.tick();}
+   if(e.getServer().getTickCount()%20==0){cognition.purge();maintenance.tick();
+     if(farmSimulation!=null)farmSimulation.reconcile(FarmSimulation.enabled()?settlement.farmSimulationSites():java.util.List.of());
+   }
    if(e.getServer().getTickCount()%1200==0)settlement.checkpointMemory();
    long elapsed=System.nanoTime()-start;perfSum+=elapsed;perfMax=Math.max(perfMax,elapsed);perfSamples++;
    if(perfSamples>=100){

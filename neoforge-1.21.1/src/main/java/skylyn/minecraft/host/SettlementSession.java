@@ -171,6 +171,29 @@ final class SettlementSession {
     }
     return false;
   }
+ /** Host-only world simulation eligibility. Native reads here never publish L0 knowledge or credit. */
+ Set<FarmSimulation.Site> farmSimulationSites(){
+   var result=new LinkedHashSet<FarmSimulation.Site>();
+   // One scan per live group, with any authorized member able to support its registered plot.
+   var groups=new LinkedHashMap<Group,List<Worker>>();
+   for(var w:workers.values())if(live(w)&&inside(w,w.actor.blockPosition())&&w.group.profile==DelegationProfile.FULL&&!w.group.cx0)
+     groups.computeIfAbsent(w.group,k->new ArrayList<>()).add(w);
+   for(var entry:groups.entrySet()){
+     var g=entry.getKey();var l=g.level;
+     for(var plot:g.farm.snapshot()){
+       if(plot.stage()!=FarmLedger.Stage.PLANTED)continue;
+       var p=plot.cell();
+       if(!l.hasChunkAt(p)||!l.hasChunkAt(p.below())||!l.getBlockState(p).is(Blocks.WHEAT)||!l.getBlockState(p.below()).is(Blocks.FARMLAND))continue;
+       if(l.getBlockState(p).getValue(CropBlock.AGE)>=7)continue;
+       if(entry.getValue().stream().noneMatch(w->land(w,p)&&land(w,p.below())))continue;
+       var chunk=new ChunkPos(p);
+       // A human (or another mod's simulated player) already enabling native ticks needs no new ticket.
+       if(!l.getChunkSource().chunkMap.getPlayersCloseForSpawning(chunk).isEmpty())continue;
+       result.add(new FarmSimulation.Site(l,chunk));
+     }
+   }
+   return result;
+ }
  /** Live OA is sampled on the server thread. Never uses a saved snapshot
   * to restore an inventory, native capability or execution lease. */
  private OrganizationKnowledge.Assets observeAssets(Worker w){

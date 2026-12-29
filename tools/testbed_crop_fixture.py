@@ -151,6 +151,19 @@ def evaluate(initial,control,ticks,after_fake=None,fake_after=None):
               f"{control.get('age')} -> {fake_after.get('age')}")
     return checks
 
+def evaluate_ticket(control, enabled, grown, released, ticks):
+    checks=[]
+    def check(name, ok, detail): checks.append({"name":name,"ok":bool(ok),"detail":detail})
+    for label, phase in (("enabled",enabled),("grown",grown),("released",released)):
+        check("ticket_"+label+"_no_players",phase.get("players")==0 and phase.get("playerList")==0 and phase.get("nearestFake") is False,str(phase))
+        check("ticket_"+label+"_native_rules",phase.get("randomTickSpeed")==3 and phase.get("block")=="minecraft:wheat",str(phase))
+    check("ticket_forces_ticks",enabled.get("forceTicks") is True and grown.get("forceTicks") is True,str(enabled))
+    check("ticket_elapsed",grown.get("tick",0)-enabled.get("tick",0)>=ticks,str(grown.get("tick")))
+    check("ticket_growth",grown.get("age",-1)>control.get("age",-1),f"{control.get('age')} -> {grown.get('age')}")
+    check("ticket_released",released.get("forceTicks") is False and released.get("loaded") is True,str(released))
+    return checks
+
+
 def safe_properties(fixture):
     keep=("level-name","level-seed","level-type","difficulty","gamemode","spawn-protection",
           "view-distance","simulation-distance","op-permission-level","enable-command-block",
@@ -172,7 +185,9 @@ def main(argv=None):
     ap.add_argument("--ticks",type=int,default=24000)
     ap.add_argument("--port",type=int,default=25576)
     ap.add_argument("--heap-gb",type=int,default=4)
-    ap.add_argument("--fakeplayer",action="store_true")
+    mode=ap.add_mutually_exclusive_group()
+    mode.add_argument("--fakeplayer",action="store_true")
+    mode.add_argument("--tickticket",action="store_true",help="Probe native NeoForge ticking ticket, without a FakePlayer")
     ap.add_argument("--startup-timeout",type=int,default=300)
     ap.add_argument("--tick-timeout",type=int,default=900)
     a=ap.parse_args(argv)
@@ -180,7 +195,7 @@ def main(argv=None):
     if out.exists():raise SystemExit(f"refuse existing output: {out}")
     out.mkdir(parents=True)
     result={"mode":"TEST_FIXTURE_ONLY_NOT_ACCEPTANCE","checked_at_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),
-            "ticks":a.ticks,"seed":a.seed,"port":a.port,"fakeplayer":a.fakeplayer,"checks":[],"passed":False}
+            "ticks":a.ticks,"seed":a.seed,"port":a.port,"fakeplayer":a.fakeplayer,"tickticket":a.tickticket,"checks":[],"passed":False}
     run=None
     try:
         template=pathlib.Path(a.template).resolve()
@@ -248,16 +263,37 @@ def main(argv=None):
             fake_after,fafter_line=probe(run,ox,oy,oz)
             result["phases"]["after_fakeplayer_sprint"]=fake_after
             result["after_fakeplayer_sprint_probe_line"]=fafter_line
+        ticket_checks=[]
+        if a.tickticket:
+            mark=run.mark(); run.send(execution+"skylyn_testfixture tickticket")
+            _,line=run.wait(r"SKYLYN_TESTFIXTURE tickticket requested=true",mark,60)
+            result["ticket_add_line"]=line
+            time.sleep(1.0)
+            enabled,_=probe(run,ox,oy,oz)
+            result["phases"]["ticket_enabled"]=enabled
+            mark=run.mark(); run.send(f"tick sprint {a.ticks+200}t")
+            _,line=run.wait(r"Sprint completed with",mark,a.tick_timeout)
+            result["ticket_sprint_completion_line"]=line
+            grown,_=probe(run,ox,oy,oz)
+            result["phases"]["ticket_after_sprint"]=grown
+            mark=run.mark(); run.send(execution+"skylyn_testfixture untickticket")
+            _,line=run.wait(r"SKYLYN_TESTFIXTURE tickticket requested=false",mark,60)
+            result["ticket_remove_line"]=line
+            time.sleep(1.0)
+            released,_=probe(run,ox,oy,oz)
+            result["phases"]["ticket_released"]=released
+            ticket_checks=evaluate_ticket(control,enabled,grown,released,a.ticks)
         result["ticks_per_phase"]=a.ticks
-        result["sprint_count"]=2 if a.fakeplayer else 1
-        result["checks"]=evaluate(initial,control,a.ticks,after_fake,fake_after)
+        result["sprint_count"]=2 if a.fakeplayer or a.tickticket else 1
+        result["checks"]=evaluate(initial,control,a.ticks,after_fake,fake_after)+ticket_checks
         result["passed"]=all(c["ok"] for c in result["checks"])
         result["notes"]=["Test-only fixture: daylight frozen at 1000, randomTickSpeed explicitly 3, 3x3 fertile farmland",
                          "with moisture 7 and one wheat age 0. Not acceptance evidence.",
                          "Observed runtime semantics: /forceload gives loaded/shouldTick/entityTicking true, but forceTicks=false,",
                          "so the no-player control is expected to leave age unchanged. Then --fakeplayer adds a FakePlayer",
                          "via ServerLevel.addNewPlayer and checks both nearby-player maps and whether a second sprint grows the crop.",
-                         "FakePlayer is not a client connection: playerList is reported separately from level.players/getNearestPlayer."
+                         "FakePlayer is not a client connection: playerList is reported separately from level.players/getNearestPlayer.",
+                         "--tickticket instead tests the native ticking ticket with no players; release must leave vanilla forceload intact."
                         ]
         code=run.stop(); result["server_exit_code"]=code; run=None
     except Exception as ex:
