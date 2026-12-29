@@ -4218,6 +4218,12 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
      var continuation=scoped.stream().filter(c->w.attentionLead.equals(leadIdentity(c))&&!w.cooldown.containsKey(c.offer().identity())).toList();
      if(!continuation.isEmpty())actionable=continuation;
    }
+   if(mission!=null&&w.group.profile==DelegationProfile.FULL&&!w.group.cx0){
+     // Only prefer verified receipt candidates within the already selected work face.
+     // Existing native recipe/plan, safety and facility priorities stay authoritative.
+     var receipts=actionable.stream().filter(c->w.receiptOffers.containsKey(c.offer().identity())).toList();
+     if(!receipts.isEmpty()&&actionable.stream().noneMatch(c->scoped(w,mission.goal(),c)&&!w.receiptOffers.containsKey(c.offer().identity())))actionable=receipts;
+   }
    var decision=emergency.isPresent()?emergency:retrieval.isPresent()?retrieval:economicChoice(w,actionable.isEmpty()?scoped:actionable);
    if(decision.isEmpty()){
      if(mission==null){w.blockedSince=-1;diagnoseIdle(w,out,descriptions);return;}
@@ -4512,8 +4518,9 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
          continue;
        }
        var need=new MaterialDemandBoard.Need(m.id(),w.actor.getUUID(),destination.store(),key,cat,qty,now,now+200);
-       if(g.materialDemands.request(need)){
-         report(w,"MATERIAL_DEMAND","parent="+m.id()+" item="+key+" category="+cat+" quantity="+qty+" store="+destination.store()+" expires="+(now+200));
+       int receiptGrace=g.profile==DelegationProfile.FULL&&!g.cx0?400:0;
+       if(g.materialDemands.request(need,receiptGrace)){
+         report(w,"MATERIAL_DEMAND","parent="+m.id()+" item="+key+" category="+cat+" quantity="+qty+" store="+destination.store()+" expires="+(now+200)+" receipt_grace="+receiptGrace);
          g.planDirty=true;return;
        }
      }
