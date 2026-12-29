@@ -1236,7 +1236,7 @@ final class SettlementSession {
    // Only choose the focus of an existing survey, never interrupt a mission or grant travel authority.
    if(FoodSecurityAdvisor.urgentSurveyFood(w.actor.hunger,g.foodNeed,
        ()->g.resources.values().stream().anyMatch(x->x.state().is(Blocks.SWEET_BERRY_BUSH)&&now>=x.at()&&now-x.at()<=400),
-       ()->heldNutrition(w,w.actor.inventory().stage())))return "food";
+       ()->heldNutrition(w,w.actor.inventory().stage()),g.profile==DelegationProfile.FULL&&!g.cx0?12:7))return "food";
    if(g.materialNeed>0&&g.resources.values().stream().noneMatch(x->x.state().is(BlockTags.LOGS)&&now>=x.at()&&now-x.at()<=400))return "materials";
    if(g.farm.planted()<g.desiredPlots&&g.heldSeeds+g.sharedSeeds==0&&g.seeds.values().stream().noneMatch(at->now>=at&&now-at<=400))return "cultivate";
    if(g.foodNeed>0&&g.resources.values().stream().noneMatch(x->x.state().is(Blocks.SWEET_BERRY_BUSH)&&now>=x.at()&&now-x.at()<=400)
@@ -2024,10 +2024,16 @@ final class SettlementSession {
    boolean naturalWater=g.water.entrySet().stream().anyMatch(e->now>=e.getValue()&&now-e.getValue()<=1200);
    int previousPlots=g.desiredPlots;
    int existingPlots=g.farm.snapshot().size();
-   // An existing plot means the natural-water start already happened. Fresh water is still
-   // required for every new plot by waterNear(); stale water evidence no longer collapses demand.
+   // Preserve legacy profile behavior; ordinary FULL distinguishes an actual
+   // water observation from an existing dry pilot below.
    g.desiredPlots=SurvivalDevelopment.plotTarget(bucketReady,naturalWater||existingPlots>0,needs.desiredPlots(),existingPlots);g.memberCount=n;
-   if(development!=null)g.desiredPlots=development.plotTarget(g.desiredPlots,existingPlots);
+   if(development!=null){
+     // Existing dry wheat is not evidence of a water source. A single pilot
+     // may start with real seeds and a registered table; no dry expansion.
+     g.desiredPlots=SurvivalDevelopment.earlyPlotTarget(bucketReady,naturalWater,needs.desiredPlots(),existingPlots,previousPlots,
+       heldSeeds>0&&g.board.site("table").isPresent());
+     g.desiredPlots=development.plotTarget(g.desiredPlots,existingPlots);
+   }
    if(previousPlots!=g.desiredPlots)report(w,"FARM_DEVELOPMENT","target="+g.desiredPlots+" bucket="+bucketReady+" observed_water="+naturalWater+" existing="+existingPlots);
    if(g.heldSeeds!=heldSeeds||g.sharedSeeds!=sharedSeeds)report(w,"FARM_SEED_SUPPLY","held="+heldSeeds+" shared_available="+sharedSeeds+" target="+CultivationSupplyAdvisor.target(g.desiredPlots,g.farm.planted()));
    g.heldSeeds=heldSeeds;g.sharedSeeds=sharedSeeds;
@@ -2860,7 +2866,7 @@ final class SettlementSession {
    var m=w.group.commitments.current(w.actor.getUUID()).orElse(null);
    boolean discoverAlternatives=m!=null&&m.goal().purpose()==Purpose.SURVEY&&w.group.profile!=DelegationProfile.EXPLORATION;
    var goals=new ArrayList<>(discoverAlternatives?w.group.goals.stream().filter(g->w.group.profile.permits(g)&&eligibleGoal(w,g)&&w.group.commitments.available(g)).toList():localOfferGoals(w));
-   if(!w.group.cx0&&w.actor.hunger<12&&goals.stream().noneMatch(g->g.purpose()==Purpose.SUPPLY&&g.subject().equals("food")))
+   if(!w.group.cx0&&w.actor.hunger<(w.group.profile==DelegationProfile.FULL?16:12)&&goals.stream().noneMatch(g->g.purpose()==Purpose.SUPPLY&&g.subject().equals("food")))
      goals.add(new Goal(Purpose.SUPPLY,"food",1,100,false,1)); // standing emergency advice, never an L2 assignment outside player scope
    var roots=new ArrayList<RecipeNeedAdvisor.Root>(workToolRoots(w,index,m,local));String chest=chestRole(w);
    var present=new HashSet<>(stock.keySet());for(var src:sources)present.add(src.item());
@@ -4091,7 +4097,9 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    var m=w.group.commitments.current(a.getUUID()).orElse(null);
    // Standard guard / eating is standing authority, not a new organization-level task.
    var safetyOptions=w.group.cx0?List.<Candidate>of():out.stream().filter(c->safety(descriptions.get(c))||urgentFood(w,c)).toList();
-   var emergency=WorkDirector.choose(safetyOptions.stream().map(Candidate::offer).toList(),w.cooldown.keySet());
+   var emergencyOffers=safetyOptions.stream().map(Candidate::offer).toList();
+   var emergency=w.group.profile==DelegationProfile.FULL&&!w.group.cx0
+     ?FoodSecurityAdvisor.survivalChoice(emergencyOffers,w.cooldown.keySet()):WorkDirector.choose(emergencyOffers,w.cooldown.keySet());
    // A brief defense/retreat retry cooldown is not an inability to do the
    // interrupted productive mission. Do not spend its blocked-work budget.
    if(emergency.isEmpty()&&!out.isEmpty()&&out.stream().allMatch(c->c.offer().kind()==WorkDirector.Kind.DEFEND||c.offer().kind()==WorkDirector.Kind.EVADE))return;
@@ -7981,11 +7989,18 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
      if(Math.abs(q.getX()-soil.getX())<=4&&Math.abs(q.getZ()-soil.getZ())<=4&&q.getY()>=soil.getY()&&q.getY()<=soil.getY()+1&&actualWater.test(q))return true;
    }return false;
  }
+ private static boolean dryPilot(Worker w){
+   var g=w.group;long now=w.level.getGameTime();
+   if(g.profile!=DelegationProfile.FULL||g.cx0||g.bucketReady||!g.farm.snapshot().isEmpty()||g.desiredPlots==0)return false;
+   boolean freshWater=g.water.entrySet().stream().anyMatch(e->now>=e.getValue()&&now-e.getValue()<=1200);
+   return SurvivalDevelopment.dryPilot(true,g.bucketReady,freshWater,g.farm.snapshot().size(),g.desiredPlots,
+     count(CraftBackend.plainStock(w.actor.inventory().stage()),"minecraft:wheat_seeds")>0,hoeSlot(w)>=0,true);
+ }
  private static boolean soilSuitable(Worker w,BlockPos crop){return soilRejection(w,crop,true,false).equals("READY");}
  private static String soilRejection(Worker w,BlockPos crop,boolean requireReach,boolean clearGrass){
-   return soilRejection(w,crop,requireReach,clearGrass,p->waterNear(w,p));
+   return soilRejection(w,crop,requireReach,clearGrass,p->waterNear(w,p),dryPilot(w));
  }
- private static String soilRejection(Worker w,BlockPos crop,boolean requireReach,boolean clearGrass,java.util.function.Predicate<BlockPos> hydration){
+ private static String soilRejection(Worker w,BlockPos crop,boolean requireReach,boolean clearGrass,java.util.function.Predicate<BlockPos> hydration,boolean dryPilot){
    var soil=crop.below();var l=w.level;
    if(!land(w,crop)||!land(w,soil)||!known(w,crop.above()))return "LAND";
    var cover=l.getBlockState(crop);
@@ -7993,8 +8008,11 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    if(!cover.isAir()&&!grass||!l.getBlockState(crop.above()).isAir())return "COVER";
    var state=l.getBlockState(soil);
    if(!(state.is(Blocks.GRASS_BLOCK)||state.is(Blocks.DIRT)))return "SOIL";
-   // Current development policy: new farmland requires actual nearby water.
-   if(!hydration.test(crop))return "WATER_REQUIRED";
+   // Dry wheat can grow slowly. Only a single, clear pilot is admitted,
+   // with a real seed/hoe and immediate planting in the same action.
+   boolean wet=hydration.test(crop);
+   if(!wet&&(!dryPilot||!cover.isAir()))return "WATER_REQUIRED";
+   if(!wet&&requireReach&&!reach(w,crop,true))return "DRY_PLANT_REACH";
    if(Math.max(l.getBrightness(LightLayer.SKY,crop),l.getBrightness(LightLayer.BLOCK,crop))<9)return "LIGHT";
    var target=grass?crop:soil;
    if(requireReach?!reach(w,target,false):!sight(w,target,false))return "SIGHT";
@@ -8061,6 +8079,7 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    // One read-only planning pass; neither memo is retained or used at execution.
    var actualWater=FarmProbeAdvisor.<BlockPos>decisionMemo(q->known(w,q)&&l.getBlockState(q).is(Blocks.WATER));
    var hydration=FarmProbeAdvisor.<BlockPos>decisionMemo(crop->waterNear(w,crop,actualWater));
+   boolean dryPilot=dryPilot(w);
    var waters=w.group.water.keySet().stream().filter(q->q.distSqr(origin)<=196&&actualWater.test(q))
      .sorted(Comparator.comparingDouble(q->q.distSqr(origin))).limit(4).toList();
    for(int i=0;i<24&&!waters.isEmpty();i++){
@@ -8100,7 +8119,7 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
    }
    int localProbeCount=localProbes.size(),probeCount=probes.size();
    for(var p:probes){
-     String rejection=soilRejection(w,p,false,true,hydration);
+     String rejection=soilRejection(w,p,false,true,hydration,dryPilot);
      if(rejection.equals("CLEAR_GRASS")){
        if(ledger.free(claim(w,p))&&!w.cooldown.containsKey("SEED_GATHER:farm-clear:"+p.toShortString()))grassSites.add(p);
        reportHintProbe(w,p,hintSoils,hintObserved,hintProbes,now,rejection);
@@ -8109,7 +8128,7 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
      if(!rejection.equals("READY")){rejects.merge(rejection,1,Integer::sum);probeExamples.putIfAbsent(rejection,p.immutable());reportHintProbe(w,p,hintSoils,hintObserved,hintProbes,now,rejection);continue;}
      if(!ledger.free(claim(w,p))||w.cooldown.containsKey("TILL:"+p.toShortString())){rejects.merge("RESERVED_OR_COOLDOWN",1,Integer::sum);probeExamples.putIfAbsent("RESERVED_OR_COOLDOWN",p.immutable());reportHintProbe(w,p,hintSoils,hintObserved,hintProbes,now,"RESERVED_OR_COOLDOWN");continue;}
      int near=0;for(var d:Direction.Plane.HORIZONTAL)if(w.group.farm.owns(p.relative(d)))near++;
-     var key=p.toShortString();cells.put(key,p);soils.add(new FoodSecurityAdvisor.Soil(key,true,true,true,true,false,false,false,near,Math.sqrt(p.distSqr(origin))));
+     var key=p.toShortString();cells.put(key,p);soils.add(new FoodSecurityAdvisor.Soil(key,true,hydration.test(p),true,true,false,false,false,near,Math.sqrt(p.distSqr(origin))));
      reportHintProbe(w,p,hintSoils,hintObserved,hintProbes,now,"READY");
    }
    if(soils.isEmpty()){
@@ -8129,10 +8148,10 @@ w.surveyOfferGate=null;   var admissibleGoals=active==null?w.group.goals.stream(
        report(w,"FARM_PROBE_SAMPLE","origin="+origin.toShortString()+" soil_cursor="+soilCursorBefore+" shore_cursor="+shoreCursorBefore+" waters="+waters.size()+" local_probes="+localProbeCount+" shore_probes="+(probeCount-localProbeCount)+" probes="+probeCount+" rejects="+rejects+" examples="+(examples.isEmpty()?"none":String.join(";",examples)));
      }
    }
-   var ranked=FoodSecurityAdvisor.rank(soils);
+   var ranked=FoodSecurityAdvisor.rank(soils,dryPilot);
    if(w.group.baseSite!=null){
      var plots=farmCells(w.group);var base=resourceCell(w.group.baseSite);
-     ranked=ranked.stream().sorted(Comparator.comparingDouble((FoodSecurityAdvisor.Soil soil)->soil.distance()-Math.min(4,soil.nearbyPlots())*2
+     ranked=ranked.stream().sorted(Comparator.<FoodSecurityAdvisor.Soil>comparingInt(soil->soil.observedWater()?0:1).thenComparingDouble(soil->soil.distance()-Math.min(4,soil.nearbyPlots())*2
        -SettlementSpaceAdvisor.farmCluster(resourceCell(cells.get(soil.id())),plots,base)-w.group.districts.farmBias(resourceCell(cells.get(soil.id())))).thenComparing(FoodSecurityAdvisor.Soil::id)).toList();
    }
    if(!soils.isEmpty()){

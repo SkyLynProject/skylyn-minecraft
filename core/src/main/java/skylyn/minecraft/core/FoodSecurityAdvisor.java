@@ -26,13 +26,28 @@ public final class FoodSecurityAdvisor {
   * existing profile, frontier, mission and native safety gates still apply. */
  public static boolean urgentSurveyFood(int hunger,int groupDeficit,java.util.function.BooleanSupplier recentSource,
                                         java.util.function.IntSupplier heldNutrition){
-   return hunger<=7&&groupDeficit>0&&!recentSource.getAsBoolean()&&heldNutrition.getAsInt()==0;
+   return urgentSurveyFood(hunger,groupDeficit,recentSource,heldNutrition,7);
+ }
+ public static boolean urgentSurveyFood(int hunger,int groupDeficit,java.util.function.BooleanSupplier recentSource,
+                                        java.util.function.IntSupplier heldNutrition,int threshold){
+   return hunger<=threshold&&groupDeficit>0&&!recentSource.getAsBoolean()&&heldNutrition.getAsInt()==0;
+ }
+ /** At a safe action boundary, consume available nutrition before gathering more.
+  * Threat/retreat remains higher priority; all offers still use normal admission. */
+ public static Optional<WorkDirector.Decision> survivalChoice(Collection<WorkDirector.Offer> offers,Set<String> cooling){
+   var safety=WorkDirector.choose(offers.stream().filter(o->o.kind()==WorkDirector.Kind.DEFEND||o.kind()==WorkDirector.Kind.EVADE).toList(),cooling);
+   if(safety.isPresent())return safety;
+   var eating=WorkDirector.choose(offers.stream().filter(o->o.kind()==WorkDirector.Kind.EAT).toList(),cooling);
+   return eating.isPresent()?eating:WorkDirector.choose(offers,cooling);
  }
  public record Soil(String id,boolean natural,boolean observedWater,boolean light,boolean clear,boolean protectedLand,boolean traveled,boolean adjacentFacility,int nearbyPlots,double distance){
   public Soil{Objects.requireNonNull(id);if(nearbyPlots<0||distance<0||!Double.isFinite(distance))throw new IllegalArgumentException();}
  }
  public static List<Soil> rank(Collection<Soil> soils){
-  return soils.stream().filter(x->x.natural()&&x.observedWater()&&x.light()&&x.clear()&&!x.protectedLand()&&!x.traveled()&&!x.adjacentFacility())
-   .sorted(Comparator.<Soil>comparingDouble(x->x.distance()-Math.min(4,x.nearbyPlots())*2).thenComparing(Soil::id)).toList();
+  return rank(soils,false);
+ }
+ public static List<Soil> rank(Collection<Soil> soils,boolean dryPilot){
+  return soils.stream().filter(x->x.natural()&&(x.observedWater()||dryPilot)&&x.light()&&x.clear()&&!x.protectedLand()&&!x.traveled()&&!x.adjacentFacility())
+   .sorted(Comparator.<Soil>comparingInt(x->x.observedWater()?0:1).thenComparingDouble(x->x.distance()-Math.min(4,x.nearbyPlots())*2).thenComparing(Soil::id)).toList();
  }
 }

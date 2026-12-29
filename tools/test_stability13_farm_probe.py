@@ -20,11 +20,11 @@ class Stability13FarmProbeTest(unittest.TestCase):
 
     def test_memo_only_planning_native_validation_remains(self):
         self.assertEqual(self.src.count('FarmProbeAdvisor.<BlockPos>decisionMemo'), 2)
-        self.assertIn('soilRejection(w,p,false,true,hydration)', self.farm)
-        self.assertIn('return soilRejection(w,crop,requireReach,clearGrass,p->waterNear(w,p));', self.src)
+        self.assertIn('soilRejection(w,p,false,true,hydration,dryPilot)', self.farm)
+        self.assertIn('return soilRejection(w,crop,requireReach,clearGrass,p->waterNear(w,p),dryPilot(w));', self.src)
         self.assertIn('soilRejection(w,c.pos(),true,true)', self.src)
         self.assertIn('soilRejection(w,crop,true,false)', self.src)
-        self.assertIn('if(!hydration.test(crop))return "WATER_REQUIRED";', self.src)
+        self.assertIn('if(!wet&&(!dryPilot||!cover.isAir()))return "WATER_REQUIRED";', self.src)
         self.assertIn('!land(w,crop)||!land(w,soil)', self.src)
         self.assertIn('if(requireReach?!reach(w,target,false):!sight(w,target,false))', self.src)
 
